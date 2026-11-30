@@ -60,6 +60,12 @@
 .btn:hover:not(:disabled) { background: var(--ice-btn-hover); }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 .btn:focus-visible { outline: 2px solid #9fe3ff; outline-offset: 2px; }
+/* Tabs and two-way switches share the button look; the chosen one is lit. */
+.tabs, .seg { display: flex; gap: 3px; }
+.tabs { margin: 0 0 5px; }
+.tabs .btn, .seg .btn { margin-left: 0; }
+.on, .on:hover:not(:disabled) { background: rgba(159, 227, 255, .3); color: #fff; }
+.hudLabel { color: var(--ice-muted); font-size: 11px; }
 
 /* ── Below the header: the water ──────────────────────────────── */
 .water { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--rig-right) + 442px); min-height: 178px; overflow: hidden;

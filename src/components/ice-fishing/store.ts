@@ -8,7 +8,7 @@
 import { useSyncExternalStore } from "react";
 import { BUCKET_CAPACITY, type Action, type Player, type Sale, type SpeciesId, type UpgradeKind } from "@/lib/ice-fishing/game";
 
-export interface BoardRow { name: string; earned: number; fish: number; you: boolean }
+export interface BoardRow { name: string; earned: number; catches: number; you: boolean }
 export interface GameState {
   status: "loading" | "ready" | "error";
   /** Plain-words reason shown in the header when something did not happen. */
@@ -153,3 +153,9 @@ export async function buy(kind: UpgradeKind) {
 }
 
 export const togglePause = () => set({ paused: !state.paused });
+
+/** Vegetarian play: only sea vegetables come up. Saved to the player's own record; never shown to others. */
+export async function setPlantsOnly(plantsOnly: boolean) {
+  if (state.player?.plantsOnly === plantsOnly) return;
+  await send({ type: "diet", plantsOnly });
+}

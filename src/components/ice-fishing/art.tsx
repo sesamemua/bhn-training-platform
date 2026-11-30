@@ -3,16 +3,21 @@ import type { SpeciesId } from "@/lib/ice-fishing/game";
 /**
  * Creature drawings. Underwater art is drawn facing left in jointed pieces
  * (data-rear / data-tail, data-legs-a / -b, data-claws, data-bell /
- * data-tentacles) that the water loop bends every frame. Mini art is the
- * catch as it comes out of the hole: nose up, mouth at the origin.
+ * data-tentacles) that the water loop bends every frame; plants mark each
+ * swaying part with data-sway and the point it pivots on (data-pivot).
+ * Mini art is the catch as it comes out of the hole: hanging from the hook at the origin.
  */
-export const ART_SIZE: Record<"fish" | "crab" | "lobster" | "jelly", { w: number; h: number }> = {
+export type Art = "fish" | "crab" | "lobster" | "jelly" | "seaweed" | "lettuce" | "grapes";
+export const ART_SIZE: Record<Art, { w: number; h: number }> = {
   fish: { w: 48, h: 20 }, crab: { w: 36, h: 22 }, lobster: { w: 56, h: 24 }, jelly: { w: 26, h: 36 },
+  seaweed: { w: 26, h: 46 }, lettuce: { w: 32, h: 18 }, grapes: { w: 24, h: 26 },
 };
-export const artFor = (s: SpeciesId) => (s === "crab" ? "crab" : s === "lobster" ? "lobster" : s === "jellyfish" ? "jelly" : "fish");
-/** On-screen length range in px. */
+const ART: Partial<Record<SpeciesId, Art>> = { crab: "crab", lobster: "lobster", jellyfish: "jelly", seaweed: "seaweed", sealettuce: "lettuce", seagrapes: "grapes" };
+export const artFor = (s: SpeciesId): Art => ART[s] ?? "fish";
+/** On-screen width range in px. */
 export const LENGTH: Record<SpeciesId, [number, number]> = {
   perch: [30, 38], walleye: [36, 44], pike: [50, 60], trout: [42, 50], crab: [26, 30], lobster: [44, 50], jellyfish: [22, 26],
+  seaweed: [24, 30], sealettuce: [26, 34], seagrapes: [20, 26],
 };
 
 type FishId = "perch" | "walleye" | "pike" | "trout";
@@ -34,6 +39,31 @@ function Marks({ look, rear }: { look: (typeof LOOK)[FishId]; rear?: boolean }) 
 
 export function CreatureArt({ species }: { species: SpeciesId }) {
   const kind = artFor(species), { w, h } = ART_SIZE[kind];
+  if (kind === "seaweed") return <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} style={{ overflow: "visible" }}>
+    <g data-sway="" data-pivot="13 46"><path d="M12 46C10 36 4 30 5 20S9 8 6 3C10 8 12 15 11 24S14 38 13 46Z" fill="#477d36" /></g>
+    <g data-sway="" data-pivot="13 46"><path d="M14 46C17 37 22 31 21 22S17 10 21 6C23 12 24 19 22 27S16 39 15 46Z" fill="#3f7330" /></g>
+    <g data-sway="" data-pivot="13 46">
+      <path d="M13 46C14 34 10 26 13 16S17 4 14 0C18 6 18 14 16 22S15 36 14 46Z" fill="#5d9a45" />
+      <path d="M13.6 44C14 34 12.4 26 14.4 16S16 6 15 2" stroke="#8cc46a" strokeWidth={0.6} fill="none" />
+    </g>
+    <ellipse cx={13} cy={45.4} rx={4} ry={1.6} fill="#3b4a2c" />
+  </svg>;
+  if (kind === "lettuce") return <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} style={{ overflow: "visible" }}>
+    <g data-sheet="">
+      <path d="M2 10C4 4 9 2 14 4S22 1 27 4 31 10 29 13 22 17 16 15 7 17 4 15 1 13 2 10Z" fill="rgba(143,209,106,.85)" stroke="rgba(196,240,160,.9)" strokeWidth={0.6} />
+      <path d="M5 10C10 8 15 9 20 8S26 7 28 9M8 13C12 11 17 12 22 11" stroke="rgba(214,248,190,.7)" strokeWidth={0.6} fill="none" />
+    </g>
+  </svg>;
+  if (kind === "grapes") return <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} style={{ overflow: "visible" }}>
+    <path d="M2 25.2H22" stroke="#3f7a3a" strokeWidth={1.6} strokeLinecap="round" />
+    {([[6, 5, 9], [12, 12, 4], [18, 19, 10]] as const).map(([x, tipX, tipY]) => <g key={x} data-sway="" data-pivot={`${x} 25`}>
+      <path d={`M${x} 25L${tipX} ${tipY}`} stroke="#3f7a3a" strokeWidth={1} />
+      {Array.from({ length: 6 }, (_, i) => { const k = (i + 1) / 7, bx = x + (tipX - x) * k, by = 25 + (tipY - 25) * k; return <g key={i}>
+        <circle cx={bx - 1.4} cy={by} r={1.6} fill="#69c35f" /><circle cx={bx + 1.4} cy={by - 0.8} r={1.6} fill="#5fb85a" />
+        <circle cx={bx - 1.8} cy={by - 0.5} r={0.5} fill="#c9f2b8" />
+      </g>; })}
+    </g>)}
+  </svg>;
   if (kind === "crab") return <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h}>
     <g data-legs-a="" stroke="#9e3522" strokeWidth={1.4} strokeLinecap="round" fill="none"><path d="M11 13 6 16 4 21M12 14.5 8 18 7 22M13.5 15.5 11 19 10.5 22" /></g>
     <g data-legs-b="" stroke="#9e3522" strokeWidth={1.4} strokeLinecap="round" fill="none"><path d="M25 13 30 16 32 21M24 14.5 28 18 29 22M22.5 15.5 25 19 25.5 22" /></g>
@@ -89,6 +119,12 @@ export function CreatureArt({ species }: { species: SpeciesId }) {
 
 /** The catch as it comes up out of a hole in the header: nose up, mouth at (0, 0). */
 export function MiniCatch({ species }: { species: SpeciesId }) {
+  if (species === "seaweed") return <path d="M0 0C2 4-1 8 1 13S-1 18 0 20C-2 16-3 12-1 8S-2 3 0 0Z" fill="#4f8a3c" />;
+  if (species === "sealettuce") return <path d="M0 0C3 2 5 6 3 10S-3 12-4 8-2 2 0 0Z" fill="#8fd16a" />;
+  if (species === "seagrapes") return <g>
+    <path d="M0 0V11" stroke="#3f7a3a" strokeWidth={0.8} />
+    {[2, 4.2, 6.4, 8.6, 10.8].map((y) => <g key={y}><circle cx={-1.2} cy={y} r={1.3} fill="#69c35f" /><circle cx={1.2} cy={y - 0.6} r={1.3} fill="#5fb85a" /></g>)}
+  </g>;
   if (species === "crab") return <g>
     <path d="M-3 4-6 7M3 4 6 7M-3 5.5-5.5 9M3 5.5 5.5 9" stroke="#9e3522" strokeWidth={0.8} />
     <ellipse cx={0} cy={4} rx={4} ry={2.8} fill="#cf4b2f" />

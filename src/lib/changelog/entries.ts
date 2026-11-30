@@ -23,6 +23,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    title: "Ice fishing: sea vegetables and a Plants only option",
+    body: "The lake now grows **seaweed** and **sea grapes** on the bed beside the lines, and **sea lettuce** drifts past. Jig next to one and the lure snags it; they sell at their own market prices on the new **Sea vegetables** tab. For the team\u2019s vegetarians there is a **Plants only** switch next to Pause: with it on, fish, crabs and lobsters are left alone, more plants grow, and only sea vegetables come up. It is saved on your own record and never shown on the team board.",
+    kind: "feature",
+    visibleTo: STAFF,
+    daysAgo: 0,
+  },
+  {
     title: "Home page: ice fishing is now a game",
     body: "The frozen lake on the staff home page is playable. **Click a line** when something swims close and the angler jigs the lure. Fish are wary: about half the time they bite and get hooked, sometimes they steal the bait, and sometimes they aren\u2019t fooled. Catches go in the **bucket** (it holds 10); click it and the snowmobile carries it to market. Each sale pays **BHN credit** at the current **seafood market price**, shown top right. A perch is about $1, a crab up to $15, a lobster up to $20, and a **jellyfish stings for \u2212$1**. Spend credit on **more holes**, a **faster snowmobile** and a **better shack** (more bites, more rare catches). Everyone keeps their own record, with a team leaderboard under the ice. Game money only: it never touches your real training credits.",
     kind: "feature",

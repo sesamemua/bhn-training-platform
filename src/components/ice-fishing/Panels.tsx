@@ -1,8 +1,8 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import {
-  SHACKS, SPECIES, SPECIES_IDS, TRIP_SECONDS, UPGRADES, fishCount, money, priceAt, priceChange, priceHistory, upgradeCost,
+  SHACKS, SPECIES, SPECIES_IDS, TRIP_SECONDS, UPGRADES, catchCount, isPlant, money, priceAt, priceChange, priceHistory, upgradeCost,
   type UpgradeKind,
 } from "@/lib/ice-fishing/game";
 import { buy, useGame, useNow } from "./store";
@@ -23,15 +23,25 @@ function Spark({ values }: { values: number[] }) {
   return <svg className={styles.spark} viewBox="0 0 40 12" aria-hidden="true"><polyline points={points} /></svg>;
 }
 
+type Aisle = "seafood" | "veg";
 function Market({ now }: { now: number }) {
+  const g = useGame();
+  const [picked, setPicked] = useState<Aisle | null>(null);
+  // Plants-only players land on the sea-vegetable aisle.
+  const aisle: Aisle = picked ?? (g.player?.plantsOnly ? "veg" : "seafood");
   const at = now || Date.now();
-  const rows = SPECIES_IDS.map((id) => ({ id, price: priceAt(id, at), change: priceChange(id, at), history: priceHistory(id, at, 40) }));
+  const rows = SPECIES_IDS.filter((id) => isPlant(id) === (aisle === "veg"))
+    .map((id) => ({ id, price: priceAt(id, at), change: priceChange(id, at), history: priceHistory(id, at, 40) }));
   const mover = rows.filter((r) => r.id !== "jellyfish").sort((a, b) => Math.abs(b.change) - Math.abs(a.change))[0];
   const headline = Math.abs(mover.change) >= 0.03
     ? <><b>{SPECIES[mover.id].name}</b> {mover.change > 0 ? "up" : "down"} {Math.round(Math.abs(mover.change) * 100)}% in 30 min</>
     : <>Prices steady</>;
   return <section className={styles.card} aria-label="Seafood market">
     <p className={styles.status}>Market · {headline} · simulated, same for everyone</p>
+    <div className={styles.tabs} role="tablist" aria-label="Market aisle">
+      {([["seafood", "Seafood"], ["veg", "Sea vegetables"]] as const).map(([id, label]) =>
+        <button key={id} type="button" role="tab" aria-selected={aisle === id} className={`${styles.btn} ${aisle === id ? styles.on : ""}`} onClick={() => setPicked(id)}>{label}</button>)}
+    </div>
     <table className={styles.market}>
       <tbody>{rows.map((r) => <tr key={r.id}>
         <th scope="row"><i style={{ background: SPECIES[r.id].color }} />{SPECIES[r.id].name}</th>
@@ -68,7 +78,7 @@ function Gear({ now }: { now: number }) {
         </div>;
       })}
     </div>
-    {fishCount(p.caught) < 3 && <p className={styles.hint}>Click a line when a fish swims close to jig the lure.</p>}
+    {catchCount(p.caught) < 3 && <p className={styles.hint}>{p.plantsOnly ? "Click a line next to a sea vegetable to snag it." : "Click a line when something swims close to jig the lure."}</p>}
   </section>;
 }
 
@@ -81,7 +91,7 @@ function Team() {
       {g.board.map((r, i) => <li key={`${r.name}-${i}`} className={r.you ? styles.me : undefined}>
         <span className={styles.rank}>{i + 1}</span>
         <span className={styles.name}>{r.you ? "You" : r.name}</span>
-        <span className={styles.flat}>{r.fish} fish</span>
+        <span className={styles.flat}>{r.catches} caught</span>
         <span>{money(r.earned)}</span>
       </li>)}
     </ol> : <p className={styles.flat}>No catches yet — be the first.</p>}

@@ -7311,6 +7311,8 @@ model IceFishingPlayer {
   shack         Int       @default(1)
   tripUntil     DateTime?
   lastCatchAt   DateTime?
+  /// Vegetarian play: only sea vegetables come up; fish, crabs and lobsters are left alone. Never shown to others.
+  plantsOnly    Boolean   @default(false)
   /// Optimistic-concurrency counter: two tabs cannot overwrite each other's catches.
   version       Int       @default(0)
   createdAt     DateTime  @default(now())

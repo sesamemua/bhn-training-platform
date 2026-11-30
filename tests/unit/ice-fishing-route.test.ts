@@ -19,7 +19,7 @@ function fakeDb(conflicts = 0) {
   const rows = new Map<string, any>();
   const fresh = (userId: string) => ({
     id: `p-${userId}`, userId, balanceCents: 0, earnedCents: 0, bestHaulCents: 0, deliveries: 0, caught: {}, bucket: [],
-    holes: 1, snowmobile: 1, shack: 1, tripUntil: null, lastCatchAt: null, version: 0, user: { preferredName: null, name: `User ${userId}` },
+    holes: 1, snowmobile: 1, shack: 1, tripUntil: null, lastCatchAt: null, plantsOnly: false, version: 0, user: { preferredName: null, name: `User ${userId}` },
   });
   const writes: any[] = [];
   return {
@@ -114,4 +114,18 @@ test("bad requests and impossible moves are refused with the reason and the curr
   const broke = await r.POST(post({ type: "upgrade", kind: "snowmobile" }));
   assert.equal(broke.status, 409);
   assert.equal(broke.body.error, "Not enough BHN credit yet.");
+});
+
+test("Plants only is saved on the player's own record and the server holds them to it", async () => {
+  const db = fakeDb();
+  const r = route(staff, db);
+  const on = await r.POST(post({ type: "diet", plantsOnly: true }));
+  assert.equal(on.status, 200);
+  assert.equal(db.rows.get("u1").plantsOnly, true);
+  assert.ok(!("plantsOnly" in on.body.board[0]), "the team board never shows who plays plants only");
+  const fish = await r.POST(post({ type: "catch", species: "perch" }));
+  assert.equal(fish.status, 409);
+  const kelp = await r.POST(post({ type: "catch", species: "seaweed" }));
+  assert.equal(kelp.status, 200);
+  assert.deepEqual(db.rows.get("u1").bucket, ["seaweed"]);
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  BUCKET_CAPACITY, SPECIES, SPECIES_IDS, TRIP_SECONDS, apply, fromStored, hookChance, newPlayer, parseAction, pickSpecies, priceAt, type Player,
+  BUCKET_CAPACITY, SPECIES, SPECIES_IDS, TRIP_SECONDS, apply, catchCount, fromStored, hookChance, isPlant, newPlayer, parseAction, pickSpecies, priceAt, type Player,
 } from "../../src/lib/ice-fishing/game";
 
 const T = Date.UTC(2026, 10, 29, 15, 0, 0);
@@ -94,4 +94,25 @@ test("only known actions are accepted and stored rows are cleaned before use", (
   assert.equal(p.holes, 4);
   assert.equal(p.snowmobile, 1);
   assert.equal(p.lastCatchAt, T);
+});
+
+test("sea vegetables are catches for everyone, and Plants only keeps the animals in the water", () => {
+  assert.deepEqual(SPECIES_IDS.filter(isPlant), ["seaweed", "sealettuce", "seagrapes"]);
+  assert.ok(hookChance("seaweed", 1) > hookChance("perch", 1), "plants don't swim off");
+  const everyone = apply(newPlayer(), { type: "catch", species: "seaweed" }, T);
+  assert.ok(everyone.ok);
+  assert.equal(catchCount(everyone.player.caught), 1);
+  const on = apply(newPlayer(), { type: "diet", plantsOnly: true }, T);
+  assert.ok(on.ok && on.player.plantsOnly);
+  assert.deepEqual(apply(on.player, { type: "catch", species: "perch" }, T), { ok: false, reason: "Plants only is on, so that one stays in the water." });
+  assert.equal(apply(on.player, { type: "catch", species: "lobster" }, T).ok, false);
+  assert.ok(apply(on.player, { type: "catch", species: "sealettuce" }, T).ok);
+  assert.ok(apply(on.player, { type: "catch", species: "jellyfish" }, T).ok, "a jellyfish can still sting");
+  const plants = (plantsOnly: boolean) => Array.from({ length: 1000 }, (_, i) => pickSpecies(1, (i + 0.5) / 1000, plantsOnly)).filter(isPlant).length;
+  assert.ok(plants(true) > plants(false) * 2, "Plants only grows far more plants");
+  assert.deepEqual(parseAction({ type: "diet", plantsOnly: true }), { type: "diet", plantsOnly: true });
+  assert.equal(parseAction({ type: "diet", plantsOnly: "yes" }), null);
+  const stored = fromStored({ balanceCents: 0, earnedCents: 0, bestHaulCents: 0, deliveries: 0, caught: {}, bucket: ["seaweed"], holes: 1, snowmobile: 1, shack: 1, tripUntil: null, lastCatchAt: null, plantsOnly: true });
+  assert.equal(stored.plantsOnly, true);
+  assert.deepEqual(stored.bucket, ["seaweed"]);
 });

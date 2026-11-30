@@ -39,9 +39,18 @@ export interface TourStep {
 
 /** Bump this whenever a new step is added below — used to re-trigger
  *  the tour for returning users with a friendlier "what's new" hint. */
-export const TOUR_VERSION = "2026.11.29b";
+export const TOUR_VERSION = "2026.11.30";
 
 export const TOUR_STEPS: TourStep[] = [
+  {
+    id: "home.ice-fishing-plants",
+    title: "Sea vegetables, and Plants only",
+    body: "Seaweed, sea grapes and sea lettuce now grow in the lake. Vegetarian? Turn on Plants only next to Pause: fish are left alone and only sea vegetables come up.",
+    path: "/dashboard",
+    placement: "center",
+    roles: ["instructor", "admin", "superadmin"],
+    since: "2026.11.30",
+  },
   {
     id: "home.ice-fishing-game",
     title: "Go ice fishing",

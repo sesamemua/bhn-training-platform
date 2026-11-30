@@ -11,8 +11,8 @@
  * the same price for the same minute without storing anything.
  */
 
-export type SpeciesId = "perch" | "walleye" | "pike" | "trout" | "crab" | "lobster" | "jellyfish";
-export type Kind = "fish" | "bottom" | "jelly";
+export type SpeciesId = "perch" | "walleye" | "pike" | "trout" | "crab" | "lobster" | "jellyfish" | "seaweed" | "sealettuce" | "seagrapes";
+export type Kind = "fish" | "bottom" | "jelly" | "plant";
 
 export interface Species {
   name: string;
@@ -23,9 +23,11 @@ export interface Species {
   /** Relative spawn weight before the shack's rare-catch boost. */
   weight: number;
   rare?: boolean;
-  /** Added to the hook chance: positive = easy, negative = wary. */
+  /** Added to the hook chance: positive = easy, negative = wary. Plants don't swim off, so they snag easily. */
   wary: number;
   color: string;
+  /** Plants that grow on the lake bed (the rest drift). */
+  anchored?: boolean;
 }
 
 export const SPECIES: Record<SpeciesId, Species> = {
@@ -36,9 +38,16 @@ export const SPECIES: Record<SpeciesId, Species> = {
   crab:      { name: "Crab",       kind: "bottom", min: 500,  max: 1500, weight: 3,  wary: -0.05, color: "#cf4b2f", rare: true },
   lobster:   { name: "Lobster",    kind: "bottom", min: 800,  max: 2000, weight: 1.2, wary: -0.1, color: "#b23a2a", rare: true },
   jellyfish: { name: "Jellyfish",  kind: "jelly",  min: -100, max: -100, weight: 10, wary: 0,     color: "#e796d8" },
+  // Sea vegetables, for everyone and for the team's vegetarians.
+  seaweed:    { name: "Seaweed",     kind: "plant", min: 100, max: 300,  weight: 7, wary: 0.25, color: "#4f8a3c", anchored: true },
+  sealettuce: { name: "Sea lettuce", kind: "plant", min: 50,  max: 150,  weight: 6, wary: 0.25, color: "#8fd16a" },
+  seagrapes:  { name: "Sea grapes",  kind: "plant", min: 400, max: 1200, weight: 2, wary: 0.15, color: "#5fb85a", anchored: true, rare: true },
 };
 export const SPECIES_IDS = Object.keys(SPECIES) as SpeciesId[];
 export const isSpecies = (v: unknown): v is SpeciesId => typeof v === "string" && v in SPECIES;
+export const isPlant = (s: SpeciesId) => SPECIES[s].kind === "plant";
+/** With Plants only on, plants grow this many times as often. */
+const PLANTS_ONLY_BOOST = 6;
 
 export const BUCKET_CAPACITY = 10;
 /** Fastest the server accepts two catches from one player. */
@@ -72,11 +81,13 @@ export interface Player {
   shack: number;
   tripUntil: number | null;
   lastCatchAt: number | null;
+  /** Vegetarian play: only sea vegetables come up; fish, crabs and lobsters are left alone. */
+  plantsOnly: boolean;
 }
 
 export const newPlayer = (): Player => ({
   balance: 0, earned: 0, bestHaul: 0, deliveries: 0, caught: {}, bucket: [],
-  holes: 1, snowmobile: 1, shack: 1, tripUntil: null, lastCatchAt: null,
+  holes: 1, snowmobile: 1, shack: 1, tripUntil: null, lastCatchAt: null, plantsOnly: false,
 });
 
 // ── Market ────────────────────────────────────────────────────────
@@ -93,7 +104,7 @@ function noise(seed: number, x: number): number {
   const a = hash01(i * 31 + seed * 1000003), b = hash01((i + 1) * 31 + seed * 1000003);
   return a + (b - a) * u;
 }
-const SEED: Record<SpeciesId, number> = { perch: 1, walleye: 2, pike: 3, trout: 4, crab: 5, lobster: 6, jellyfish: 7 };
+const SEED: Record<SpeciesId, number> = { perch: 1, walleye: 2, pike: 3, trout: 4, crab: 5, lobster: 6, jellyfish: 7, seaweed: 8, sealettuce: 9, seagrapes: 10 };
 
 /** Price in cents for the minute containing `ms`: a slow drift over ~an hour plus a faster wobble. */
 export function priceAt(species: SpeciesId, ms: number): number {
@@ -117,24 +128,25 @@ export function priceChange(species: SpeciesId, ms: number): number {
 /** The base 50% bite-and-hook chance, shifted by how wary the species is and the shack's gear. */
 export const hookChance = (species: SpeciesId, shack: number) =>
   Math.min(0.85, Math.max(0.15, 0.5 + SPECIES[species].wary + (SHACKS[shack - 1]?.hook ?? 0)));
-/** Spawn weights; a better shack draws more of the rare catches. */
-export function spawnWeights(shack: number): [SpeciesId, number][] {
+/** Spawn weights; a better shack draws more of the rare catches, and Plants only grows more plants. */
+export function spawnWeights(shack: number, plantsOnly = false): [SpeciesId, number][] {
   const boost = SHACKS[shack - 1]?.rare ?? 1;
-  return SPECIES_IDS.map((id) => [id, SPECIES[id].weight * (SPECIES[id].rare ? boost : 1)]);
+  return SPECIES_IDS.map((id) => [id, SPECIES[id].weight * (SPECIES[id].rare ? boost : 1) * (plantsOnly && isPlant(id) ? PLANTS_ONLY_BOOST : 1)]);
 }
-export function pickSpecies(shack: number, roll = Math.random()): SpeciesId {
-  const weights = spawnWeights(shack);
+export function pickSpecies(shack: number, roll = Math.random(), plantsOnly = false): SpeciesId {
+  const weights = spawnWeights(shack, plantsOnly);
   let r = roll * weights.reduce((sum, [, w]) => sum + w, 0);
   for (const [id, w] of weights) { r -= w; if (r < 0) return id; }
   return "perch";
 }
 export const upgradeCost = (p: Player, kind: UpgradeKind): number | null =>
   p[kind] >= UPGRADES[kind].max ? null : UPGRADES[kind].costs[p[kind] - 1];
-export const fishCount = (caught: Player["caught"]) =>
+/** Everything brought up and kept: fish, shellfish and sea vegetables (jellyfish only sting). */
+export const catchCount = (caught: Player["caught"]) =>
   SPECIES_IDS.reduce((n, id) => n + (id === "jellyfish" ? 0 : caught[id] ?? 0), 0);
 
 // ── Rules ─────────────────────────────────────────────────────────
-export type Action = { type: "catch"; species: SpeciesId } | { type: "ship" } | { type: "upgrade"; kind: UpgradeKind };
+export type Action = { type: "catch"; species: SpeciesId } | { type: "ship" } | { type: "upgrade"; kind: UpgradeKind } | { type: "diet"; plantsOnly: boolean };
 export interface Sale { total: number; lines: { species: SpeciesId; count: number; price: number }[] }
 export type Result = { ok: true; player: Player; sale?: Sale } | { ok: false; reason: string };
 
@@ -144,11 +156,14 @@ export function parseAction(body: unknown): Action | null {
   if (b.type === "catch" && isSpecies(b.species)) return { type: "catch", species: b.species };
   if (b.type === "ship") return { type: "ship" };
   if (b.type === "upgrade" && isUpgrade(b.kind)) return { type: "upgrade", kind: b.kind };
+  if (b.type === "diet" && typeof b.plantsOnly === "boolean") return { type: "diet", plantsOnly: b.plantsOnly };
   return null;
 }
 
 export function apply(p: Player, a: Action, now: number): Result {
+  if (a.type === "diet") return { ok: true, player: { ...p, plantsOnly: a.plantsOnly } };
   if (a.type === "catch") {
+    if (p.plantsOnly && !isPlant(a.species) && a.species !== "jellyfish") return { ok: false, reason: "Plants only is on, so that one stays in the water." };
     if (p.lastCatchAt !== null && now - p.lastCatchAt < CATCH_GAP_MS) return { ok: false, reason: "Catches are coming in too fast." };
     const caught = { ...p.caught, [a.species]: (p.caught[a.species] ?? 0) + 1 };
     if (a.species === "jellyfish") return { ok: true, player: { ...p, caught, balance: p.balance - 100, earned: p.earned - 100, lastCatchAt: now } };
@@ -182,7 +197,7 @@ export function apply(p: Player, a: Action, now: number): Result {
 export function fromStored(row: {
   balanceCents: number; earnedCents: number; bestHaulCents: number; deliveries: number;
   caught: unknown; bucket: unknown; holes: number; snowmobile: number; shack: number;
-  tripUntil: Date | null; lastCatchAt: Date | null;
+  tripUntil: Date | null; lastCatchAt: Date | null; plantsOnly?: boolean;
 }): Player {
   const caught: Player["caught"] = {};
   if (row.caught && typeof row.caught === "object") {
@@ -195,6 +210,7 @@ export function fromStored(row: {
     caught, bucket,
     holes: level(row.holes, UPGRADES.holes.max), snowmobile: level(row.snowmobile, UPGRADES.snowmobile.max), shack: level(row.shack, UPGRADES.shack.max),
     tripUntil: row.tripUntil ? row.tripUntil.getTime() : null, lastCatchAt: row.lastCatchAt ? row.lastCatchAt.getTime() : null,
+    plantsOnly: row.plantsOnly === true,
   };
 }
 export const toStored = (p: Player) => ({
@@ -202,6 +218,7 @@ export const toStored = (p: Player) => ({
   caught: p.caught, bucket: p.bucket, holes: p.holes, snowmobile: p.snowmobile, shack: p.shack,
   tripUntil: p.tripUntil === null ? null : new Date(p.tripUntil),
   lastCatchAt: p.lastCatchAt === null ? null : new Date(p.lastCatchAt),
+  plantsOnly: p.plantsOnly,
 });
 
 export const money = (cents: number) => `${cents < 0 ? "−" : ""}$${(Math.abs(cents) / 100).toFixed(2)}`;

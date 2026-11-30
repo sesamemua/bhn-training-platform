@@ -13,7 +13,7 @@
 import { NextResponse } from "next/server";
 import { requireSession, isStaff } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { apply, fishCount, fromStored, parseAction, toStored } from "@/lib/ice-fishing/game";
+import { apply, catchCount, fromStored, parseAction, toStored } from "@/lib/ice-fishing/game";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +39,7 @@ async function board(userId: string, earned: number) {
     board: rows.map((r) => ({
       name: r.user.preferredName || r.user.name || "Teammate",
       earned: r.earnedCents,
-      fish: fishCount(fromStored({ ...emptyRow, caught: r.caught }).caught),
+      catches: catchCount(fromStored({ ...emptyRow, caught: r.caught }).caught),
       you: r.userId === userId,
     })),
   };

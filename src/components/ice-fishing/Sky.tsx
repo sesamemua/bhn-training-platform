@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { WinterSnowfall } from "@/components/design-system/WinterSnowfall";
-import { BUCKET_CAPACITY, money, type SpeciesId } from "@/lib/ice-fishing/game";
+import { BUCKET_CAPACITY, isPlant, money, type SpeciesId } from "@/lib/ice-fishing/game";
 import { MiniCatch } from "./art";
 import { ANGLER_COLORS, BUCKET_X, HOLES, RIG, TIP_Y } from "./layout";
-import { bus, ensureLoaded, gameNow, readGame, recordCatch, ship, togglePause, useGame, useNow } from "./store";
+import { bus, ensureLoaded, gameNow, readGame, recordCatch, setPlantsOnly, ship, togglePause, useGame, useNow } from "./store";
 import styles from "./ice-fishing.module.css";
 
 /**
@@ -133,8 +133,8 @@ function Sled({ level, phase, distance }: { level: number; phase: SledPhase; dis
   </g>;
 }
 
-function Bucket({ count, hidden }: { count: number; hidden: boolean }) {
-  const full = count >= BUCKET_CAPACITY, w = full ? 42 : 28;
+function Bucket({ items, hidden }: { items: SpeciesId[]; hidden: boolean }) {
+  const count = items.length, full = count >= BUCKET_CAPACITY, w = full ? 42 : 28;
   if (hidden) return null;
   return <g className={styles.bucket} role="button" tabIndex={0}
     aria-label={full ? "Bucket full: ship it on the snowmobile" : `Bucket ${count} of ${BUCKET_CAPACITY}: ship it on the snowmobile`}
@@ -142,7 +142,10 @@ function Bucket({ count, hidden }: { count: number; hidden: boolean }) {
     <rect x={BUCKET_X - w / 2} y={56} width={w} height={11} rx={3} fill={full ? "#d99a1e" : "rgba(8,22,34,.85)"} />
     <text x={BUCKET_X} y={63.6} textAnchor="middle" fontSize={7} fontWeight={700} fill={full ? "#2a1a00" : "#e4f1f8"}>{full ? "Full · ship" : `${count}/${BUCKET_CAPACITY}`}</text>
     <g className={styles.fresh}>
-      {Array.from({ length: Math.min(count, 3) }, (_, i) => { const cx = BUCKET_X - 3 + i * 3; return <polygon key={i} fill="#b39d55" points={`${cx - 0.8},70 ${cx + 0.8},70 ${cx + 0.6},66.6 ${cx + 2.8},64 ${cx},65.4 ${cx - 2.8},64 ${cx - 0.6},66.6`} />; })}
+      {/* The last three things in: a tail for a fish, a frond for a sea vegetable. */}
+      {items.slice(-3).map((sp, i) => { const cx = BUCKET_X - 3 + i * 3; return isPlant(sp)
+        ? <path key={i} d={`M${cx} 70.5C${cx - 1.6} 68 ${cx + 1.4} 66 ${cx - 0.4} 62.5C${cx + 1.8} 65 ${cx + 0.6} 68 ${cx + 1} 70.5Z`} fill="#5d9a45" />
+        : <polygon key={i} fill="#b39d55" points={`${cx - 0.8},70 ${cx + 0.8},70 ${cx + 0.6},66.6 ${cx + 2.8},64 ${cx},65.4 ${cx - 2.8},64 ${cx - 0.6},66.6`} />; })}
       <rect className={styles.bucketBody} x={BUCKET_X - 7} y={70} width={14} height={12} rx={1.5} fill="#3f6f99" />
       <rect x={BUCKET_X - 7.8} y={69} width={15.6} height={2.2} rx={1} fill="#5d8db8" />
     </g>
@@ -164,12 +167,19 @@ function Hud() {
       {g.delta && <span key={g.delta.id} className={`${styles.delta} ${g.delta.cents < 0 ? styles.deltaBad : styles.deltaGood}`}>{g.delta.cents > 0 ? "+" : ""}{money(g.delta.cents)}</span>}
       <button type="button" className={styles.btn} onClick={togglePause}>{g.paused ? "Resume" : "Pause"}</button>
     </div>
+    {p && <div className={styles.hudRow}>
+      <span className={styles.hudLabel}>Catch</span>
+      <div className={styles.seg} role="group" aria-label="What you catch">
+        <button type="button" className={`${styles.btn} ${!p.plantsOnly ? styles.on : ""}`} aria-pressed={!p.plantsOnly} onClick={() => void setPlantsOnly(false)}>Everything</button>
+        <button type="button" className={`${styles.btn} ${p.plantsOnly ? styles.on : ""}`} aria-pressed={p.plantsOnly} onClick={() => void setPlantsOnly(true)}>Plants only</button>
+      </div>
+    </div>}
   </div>;
 }
 
 export function IceFishingSky() {
   const g = useGame(), p = g.player;
-  const holes = p?.holes ?? 1, count = p?.bucket.length ?? 0;
+  const holes = p?.holes ?? 1;
   const [landing, setLanding] = useState<(SpeciesId | null)[]>([null, null, null, null]);
   const [sled, setSled] = useState<SledPhase>("parked");
   const distance = useRef(1600);
@@ -281,7 +291,7 @@ export function IceFishingSky() {
       {HOLES.map((h, i) => <g key={h.x} ref={(el) => { catches.current[i] = el; }} style={{ opacity: 0 }}>
         {landing[i] && <MiniCatch species={landing[i]!} />}
       </g>)}
-      <Bucket count={count} hidden={sled === "loading"} />
+      <Bucket items={p?.bucket ?? []} hidden={sled === "loading"} />
       <Sled level={p?.snowmobile ?? 1} phase={sled} distance={distance.current} />
     </svg>
     <div className={styles.snow}><WinterSnowfall paused={g.paused} controls={false} /></div>
