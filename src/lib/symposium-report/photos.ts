@@ -114,6 +114,7 @@ export function workshopPhotos(page: ReportPage, row?: string) {
 }
 
 export function workshopTileHeight(page: ReportPage) {
+  if (page.id === "symposium-at-a-glance") return 168;
   if (page.id === "venturelift") return 180;
   if (page.id === "program-impact") return 72;
   if (page.id === "training-week") return 116;
@@ -145,5 +146,6 @@ export function trainingPhotoGridSpace(page: ReportPage, index: number) {
 
 /** Keep compact three-photo session groups in one row in print and its measuring ruler. */
 export function workshopPhotoColumns(page: ReportPage, row?: string) {
+  if (page.id === "symposium-at-a-glance") return 1;
   return workshopPhotos(page, row).length === 3 && ["training-week", "pitch-competition"].includes(page.id) ? 3 : 2;
 }

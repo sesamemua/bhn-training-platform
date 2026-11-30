@@ -1051,3 +1051,20 @@
 .chapter[data-section="publication-leadership"][data-team-spread="true"] .chapterHead>span { display:none; }
 
 .chapter[data-section="annual-symposium"] [data-report-heading-kind="talk-title"] { font-size:16px;line-height:1.35;font-style:italic;background:transparent;border:0;padding:8px 0 10px;color:#1e3765; }
+
+/* Round 12: requested emphasis and a wide context photo after the attendee charts. */
+.chapter[data-section="program-impact"] .pageIntro { font-size:14px;font-weight:700;line-height:1.35; }
+.chapter[data-section="program-impact"] [data-report-role="milestone"] { font-size:14px; }
+.chapter[data-section="publication-leadership"][data-team-spread="true"] .pageIntro { font-weight:700; }
+.chartTotal { font-weight:800; }
+.workshopPhotos[data-layout="wide"] { grid-template-columns:minmax(0,1fr); }
+.chapter[data-section="symposium-at-a-glance"] .registration { margin-bottom:12px; }
+.chapter[data-section="symposium-at-a-glance"] .registration[data-dual="true"] .chartRow { grid-row:1; }
+.chapter[data-section="symposium-at-a-glance"] .audienceChart { grid-row:1; }
+.chapter[data-section="symposium-at-a-glance"][data-audience="true"] { --figure-height:280px; }
+.chapter[data-section="symposium-at-a-glance"][data-audience="true"][data-review-draft="true"] { --figure-height:280px; }
+
+.chapter[data-section="symposium-at-a-glance"][data-audience="true"][data-review-draft="true"][data-figure="chart"]:not([data-continued="true"]) { --figure-height:280px; }
+.chapter[data-section="symposium-at-a-glance"][data-audience="true"][data-figure="chart"]:not([data-continued="true"]) { --figure-height:280px; }
+
+.chapter[data-section="symposium-at-a-glance"] .registration[data-dual="true"] svg { width:160px;height:160px; }

@@ -7,7 +7,7 @@ export function editorialParts(page: ReportPage, block: Block): { text: string; 
   if (/^(Moderator|Panelists|Discussion Leads?):/.test(block.text)) {
     return block.text.split(/((?:^|\n)(?:Moderator|Panelists|Discussion Leads?):)/).filter(Boolean).map(text => ({ text, kind: /^(Moderator|Panelists|Discussion Leads?):$/.test(text.trim()) ? 'panelLabel' : '' }));
   }
-  if (page.id === 'executive-summary' && block.kind === 'bullet' && /^(Keynote Address|Panel Sessions|Innovation Showcase|Structured Networking|Interactive Discussions|Ecosystem Engagement):/.test(block.text)) {
+  if (block.kind === 'bullet' && (page.id === 'annual-symposium' && block.text.includes(':') || page.id === 'executive-summary' && /^(Keynote Address|Panel Sessions|Innovation Showcase|Structured Networking|Interactive Discussions|Ecosystem Engagement):/.test(block.text))) {
     const at = block.text.indexOf(':') + 1;
     return [{ text: block.text.slice(0, at), kind: 'panelLabel' }, { text: block.text.slice(at), kind: '' }];
   }

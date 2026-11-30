@@ -26,10 +26,10 @@ function RegistrationChart({ chart, showSource, inline, change }: {
   const updateCategory = (index: number, patch: Partial<Registration["categories"][number]>) =>
     change({ ...chart, categories: chart.categories.map((item, i) => i === index ? { ...item, ...patch } : item) });
   return (
-    <figure className={styles.registration} data-dual={chart.audience ? "true" : undefined}>
-      <figcaption>{chart.percentagesOnly ? "Organization profile" : "Primary organizational affiliation"} {!chart.percentagesOnly && <span>{total.toLocaleString("en-CA")}{" "}
+    <figure className={styles.registration} data-dual={chart.audience ? "true" : undefined} aria-label={`${total} attendees · organizational affiliation and HQP/professional participation`}>
+      {!chart.percentagesOnly && <figcaption>Primary organizational affiliation <span>{total.toLocaleString("en-CA")}{" "}
         <span {...inline(chart.unit, "What was counted?", (unit) => change({ ...chart, unit }))}>{chart.unit}</span>
-      </span>}</figcaption>
+      </span></figcaption>}
       <div className={styles.chartRow}>
         <svg width="146" height="146" viewBox="0 0 42 42" aria-hidden="true">
           {chart.categories.map(({ count }, index) => {
@@ -38,7 +38,7 @@ function RegistrationChart({ chart, showSource, inline, change }: {
             return <circle key={index} cx="21" cy="21" r="15.9154943" fill="none" stroke={categoryColors[index]} strokeWidth="8"
               pathLength="100" strokeDasharray={`${share} ${100 - share}`} strokeDashoffset={-offset} transform="rotate(-90 21 21)" />;
           })}
-          {!chart.percentagesOnly && <text x="21" y="23" textAnchor="middle" className={styles.chartTotal}>{total}</text>}
+          <text x="21" y="21" dominantBaseline="central" textAnchor="middle" className={styles.chartTotal}>{total}</text>
         </svg>
         <dl className={styles.chartLegend}>
           {chart.categories.map(({ count, label }, index) => (
@@ -52,7 +52,7 @@ function RegistrationChart({ chart, showSource, inline, change }: {
         </dl>
       </div>
       {chart.audience && <div className={styles.audienceChart}>
-        <h3>HQP and professional participation</h3>
+        {!chart.percentagesOnly && <h3>HQP and professional participation</h3>}
         <div className={styles.chartRow}>
           <svg width="146" height="146" viewBox="0 0 42 42" aria-hidden="true">
             <circle cx="21" cy="21" r="15.9154943" fill="none" stroke={sectorColors[1]} strokeWidth="8" />
@@ -144,7 +144,7 @@ function Blocks({ page, blocks, inline, change, tracked, heights = {} }: { page:
     if (block.kind !== "heading" && pairedProfile(page) && !editorialAction(page, block) && (photos.length || publicationPage(page))) return <div key={index} data-team-group={teamGroup(page,block)} className={`${styles.ventureProfile}${publicationPage(page) ? ` ${styles.publicationProfile}` : ""}${!photos.length ? ` ${styles.noPortrait}` : ""}`}>{heading ? <div className={styles.ventureText}>{renderCopy(heading)}{copy}</div> : copy}{photos.length > 0 && <div>{figures}</div>}</div>;
     return <Fragment key={index}>
       {copy}
-      {photos.length > 0 && <div className={styles.workshopPhotos} data-layout={page.id === "training-week" && block.photoRow === "2" && photos.length === 2 ? "stacked" : workshopPhotoColumns(page, block.photoRow) === 3 ? "three" : undefined} role="group" aria-label="Workshop photographs">{figures}</div>}
+      {photos.length > 0 && <div className={styles.workshopPhotos} data-layout={page.id === "training-week" && block.photoRow === "2" && photos.length === 2 ? "stacked" : workshopPhotoColumns(page, block.photoRow) === 1 ? "wide" : workshopPhotoColumns(page, block.photoRow) === 3 ? "three" : undefined} role="group" aria-label="Workshop photographs">{figures}</div>}
     </Fragment>;
   });
 }
