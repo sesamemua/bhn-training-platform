@@ -73,9 +73,10 @@ test("keyboard actions, modal focus trap and Escape preserve the semantic item",
   try {
     const item = f.doc.querySelector("#funding") as HTMLElement; item.focus();
     item.dispatchEvent(new f.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-    f.click(f.button("Edit text")); const dialog = f.doc.querySelector("dialog")!, input = dialog.querySelector("textarea")!;
+    assert.equal(f.doc.activeElement, f.doc.querySelector('[data-bhn-rv-inline-text]'));
+    f.click(f.button("More text tools")); const dialog = f.doc.querySelector("dialog")!, input = dialog.querySelector("textarea")!;
     assert.equal(input.value, "Master’s and PhD trainees receive $25,000.");
-    const apply = f.button("Apply changes", dialog); apply.focus();
+    const apply = f.button("Done", dialog); apply.focus();
     apply.dispatchEvent(new f.window.KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
     assert.equal(f.doc.activeElement, f.button("Close", dialog));
     input.focus(); input.dispatchEvent(new f.window.KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true }));

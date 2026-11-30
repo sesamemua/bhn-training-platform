@@ -33,7 +33,7 @@ export function surfaceAdaptersSource(): string {
   }
   function openSurfaceText(target,options,quick,event){
     if(event){
-      if((!target.closest('p')&&!(htmlReview&&htmlTargets.isVerbatimBlock(target)))||
+      if((!target.closest('p,li,h1,h2,h3,h4,h5,h6,blockquote,figcaption,td,th,dt,dd')&&!target.matches('[data-bhn-review-text],[data-copy-part]')&&!(htmlReview&&htmlTargets.isVerbatimBlock(target)))||
         target.closest('a,form')||target.querySelector('img,picture,svg,iframe,object,embed,video,audio,input,textarea,button'))return false;
       openInPlaceText(target,Object.assign({},options,{autosave:true}),event);
     }else openReviewText(target,options,quick);

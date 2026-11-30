@@ -2,10 +2,14 @@ import { reportBlocks, type Block } from './paginate';
 import type { ReportPage } from './document';
 
 export const publicationPage = (page: ReportPage) => page.id === 'publication-leadership' || page.id === 'publication-team';
-export const pairedProfile = (page: ReportPage) => page.id === 'venturelift' || page.id === 'program-impact' || publicationPage(page);
+export const pairedProfile = (page: ReportPage) => page.id === 'venturelift' || page.id === 'annual-symposium' || page.id === 'program-impact' || publicationPage(page);
 export function editorialParts(page: ReportPage, block: Block): { text: string; kind: string }[] {
   if (/^(Moderator|Panelists|Discussion Leads?):/.test(block.text)) {
     return block.text.split(/((?:^|\n)(?:Moderator|Panelists|Discussion Leads?):)/).filter(Boolean).map(text => ({ text, kind: /^(Moderator|Panelists|Discussion Leads?):$/.test(text.trim()) ? 'panelLabel' : '' }));
+  }
+  if (page.id === 'executive-summary' && block.kind === 'bullet' && /^(Keynote Address|Panel Sessions|Innovation Showcase|Structured Networking|Interactive Discussions|Ecosystem Engagement):/.test(block.text)) {
+    const at = block.text.indexOf(':') + 1;
+    return [{ text: block.text.slice(0, at), kind: 'panelLabel' }, { text: block.text.slice(at), kind: '' }];
   }
   if (page.id === 'career-conversations' && block.kind === 'paragraph') {
     return block.text.split(/(?<=\n)/).map((text, i) => ({ text, kind: i === 0 ? 'profileName' : i === 1 ? 'profileTitle' : 'profileAffiliation' }));
@@ -37,4 +41,4 @@ export const editorialAction = (page: ReportPage, block: Block) => page.id === '
   : publicationPage(page) && block.text.startsWith('BioHubNet is funded by the Canada Biomedical Research Fund (CBRF).') ? 'https://sshrc-crsh.canada.ca/funding-financement/cbrf-frbc/index-eng.aspx' : undefined;
 
 /** Venture titles belong to the same row as their description and swappable photo. */
-export const ventureHeading = (page: ReportPage, blocks: Block[], index: number) => page.id === 'venturelift' && blocks[index]?.photoRow && blocks[index - 1]?.kind === 'heading' ? blocks[index - 1] : undefined;
+export const ventureHeading = (page: ReportPage, blocks: Block[], index: number) => ['venturelift', 'annual-symposium'].includes(page.id) && blocks[index]?.photoRow && blocks[index - 1]?.kind === 'heading' ? blocks[index - 1] : undefined;

@@ -83,6 +83,10 @@ export function portraitPhotos(page: ReportPage) {
 }
 
 export function stripPhotos(page: ReportPage, index: number) {
+  if (page.id === "career-conversations" && index === 0) {
+    const session = workshopPhotos(page, "1");
+    if (session.length) return session;
+  }
   const portraits = index === 0 ? portraitPhotos(page) : [];
   if (portraits.length) return portraits;
   return Object.entries(page.photos ?? {}).filter(([key]) => key.startsWith(`photo-${index}-`)).sort(([a], [b]) => a.localeCompare(b));
@@ -112,7 +116,10 @@ export function workshopPhotos(page: ReportPage, row?: string) {
 export function workshopTileHeight(page: ReportPage) {
   if (page.id === "venturelift") return 180;
   if (page.id === "program-impact") return 72;
-  if (page.id === "training-week") return 140;
+  if (page.id === "training-week") return 116;
+  if (page.id === "pitch-competition") return 142;
+  if (page.id === "annual-symposium") return 175;
+  if (page.id === "structured-networking") return 140;
   if (page.id === "professional-development") return 214;
   return 180;
 }
@@ -134,4 +141,9 @@ export const TRAINING_TILE_PREVIEW_HEIGHT = portraitHeight(3);
 export function trainingPhotoGridSpace(page: ReportPage, index: number) {
   const rows = Math.ceil((stripPhotos(page, index).length + 1) / 3);
   return rows * (photoRowHeight(3) + (page.showCaptions === false ? 0 : 34)) + (rows - 1) * 10 + PHOTO_GAP;
+}
+
+/** Keep compact three-photo session groups in one row in print and its measuring ruler. */
+export function workshopPhotoColumns(page: ReportPage, row?: string) {
+  return workshopPhotos(page, row).length === 3 && ["training-week", "pitch-competition"].includes(page.id) ? 3 : 2;
 }

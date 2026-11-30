@@ -3,7 +3,7 @@
 import { Fragment, useLayoutEffect, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode, type RefCallback } from "react";
 import type { Registration, Report, ReportPage, ReportPhoto } from "@/lib/symposium-report/document";
 import { paginate, replaceReportBlock, reportBlocks, type Block } from "@/lib/symposium-report/paginate";
-import { hasLeadPhoto, hasPairedPhotos, hasTrainingPhotoGrid, MAX_PHOTO_HEIGHT, MIN_FILL_PHOTO, pagePhoto, photoLabel, photoRemoved, PHOTO_CAPTION_SPACE, PHOTO_GAP, photoPreset, photoRowHeight, portraitHeight, portraitPhotos, REPORT_ASSETS, stripPhotos, trainingPhotoGridSpace, TRAINING_TILE_PREVIEW_HEIGHT, workshopPhotos, workshopTileHeight } from "@/lib/symposium-report/photos";
+import { hasLeadPhoto, hasPairedPhotos, hasTrainingPhotoGrid, MAX_PHOTO_HEIGHT, MIN_FILL_PHOTO, pagePhoto, photoLabel, photoRemoved, PHOTO_CAPTION_SPACE, PHOTO_GAP, photoPreset, photoRowHeight, portraitHeight, portraitPhotos, REPORT_ASSETS, stripPhotos, trainingPhotoGridSpace, TRAINING_TILE_PREVIEW_HEIGHT, workshopPhotos, workshopTileHeight, workshopPhotoColumns } from "@/lib/symposium-report/photos";
 import { marks as diffMarks, marksByRange, reportFields, type Mark, type ReportChanges } from "@/lib/symposium-report/changes";
 import { changePassages } from "@/lib/symposium-report/change-passages";
 import { ReportChangePopup } from "./ReportChangePopup";
@@ -107,13 +107,13 @@ function Blocks({ page, blocks, inline, change, tracked, heights = {} }: { page:
     const list = block.kind === "paragraph" && !block.continued && !block.photoRow && !action && !panelLabels &&
       fullBlocks.some(part => part.start === block.start && part.text === block.text);
     const editProps = inline(block.text, block.kind === "heading" ? "Story subheading" : "Story text", (text) => change(block, text), block.kind !== "heading", list);
-    return block.text && <Tag className={`${blockClassName(block, rosterStart)}${publicationPage(page) && action ? ` ${styles.fundingAcknowledgement}` : ""}${block.kind === "bullet" && block.continued ? ` ${styles.continuedBullet}` : ""}`} data-report-field={`page:${page.id}:text`} data-report-text-start={block.start} data-report-text-end={block.start + block.text.length} data-list-continuation={block.kind === "bullet" && block.continued || undefined} data-quote-role={position?.role} style={position ? { gridColumn: position.column, gridRow: position.row } : undefined} onClick={(event: MouseEvent<HTMLElement>) => {
+    return block.text && <Tag className={`${blockClassName(block, rosterStart)}${publicationPage(page) && action ? ` ${styles.fundingAcknowledgement}` : ""}${block.kind === "bullet" && block.continued ? ` ${styles.continuedBullet}` : ""}`} data-report-heading-kind={block.kind === "heading" && /^(Key takeaways|Challenges|Opportunities|Discussion notes)$/.test(block.text) ? "label" : undefined} data-report-role={/^(Moderator|Panelists):/.test(block.text) ? "participants" : undefined} data-report-field={`page:${page.id}:text`} data-report-text-start={block.start} data-report-text-end={block.start + block.text.length} data-list-continuation={block.kind === "bullet" && block.continued || undefined} data-quote-role={position?.role} style={position ? { gridColumn: position.column, gridRow: position.row } : undefined} onClick={(event: MouseEvent<HTMLElement>) => {
       if (!(event.target as HTMLElement).closest('[contenteditable]')) event.currentTarget.querySelector<HTMLElement>('[contenteditable]')?.focus();
     }}>
       {page.id === "structured-networking" && block.kind === "quote" && <small className={styles.quoteRole}>{blockQuoteRole(page, block)}</small>}
-      {panelLabels && editProps.contentEditable ? <span className={styles.textFrame}>{parts.map((part, i) => <span key={i} className={part.kind ? styles[part.kind] : undefined} {...inline(part.text, part.kind === "panelLabel" ? "Panel label" : "Panel participants", (text) => change(block, parts.map((value, at) => at === i ? text : value.text).join("")), true)}>{part.text}</span>)}</span> : action ? <a href={action} className={styles.trainingLink} onClick={(event) => { if ((event.target as HTMLElement).closest("[contenteditable]")) event.preventDefault(); }}><span {...editProps}>{block.text}</span><span aria-hidden="true"> ↗</span></a> : <span className={styles.textFrame}
+      {action ? <a href={action} className={styles.trainingLink} onClick={(event) => { if ((event.target as HTMLElement).closest("[contenteditable]")) event.preventDefault(); }}><span {...editProps}>{block.text}</span><span aria-hidden="true"> ↗</span></a> : <span className={styles.textFrame}
         {...editProps}>
-        {tracked?.get(block.start) ? <Marked parts={tracked.get(block.start)!} /> : editProps.contentEditable ? block.text : editorialParts(page, block).map((part, i) => <span key={i} className={part.kind ? styles[part.kind] : undefined}>{part.text}</span>)}
+        {tracked?.get(block.start) ? <Marked parts={tracked.get(block.start)!} /> : editProps.contentEditable && !parts.some(part => part.kind) ? block.text : editorialParts(page, block).map((part, i) => <span key={i} className={part.kind ? styles[part.kind] : undefined}>{part.text}</span>)}
       </span>}
     </Tag>;
   };
@@ -134,16 +134,15 @@ function Blocks({ page, blocks, inline, change, tracked, heights = {} }: { page:
     return <div className={styles.mentorGroups}>{groups.map((group, i) => <section key={i} className={styles.mentorGroup}>{group.map(block => renderCopy(block))}</section>)}</div>;
   }
   return blocks.map((block, index) => {
-    if (page.id === "venturelift" && block.kind === "heading" && blocks[index + 1]?.photoRow) return null;
+    if (["venturelift", "annual-symposium"].includes(page.id) && block.kind === "heading" && blocks[index + 1]?.photoRow) return null;
     const photos = workshopPhotos(page, block.photoRow);
-    const copy = renderCopy(block);
+    const copy = block.kind === "bullet" && !block.continued ? <ul className={styles.list}>{renderCopy(block)}</ul> : renderCopy(block);
     const heading = ventureHeading(page, blocks, index);
-    if (block.kind === "bullet" && !block.continued) return <ul key={index} className={styles.list}>{copy}</ul>;
-    const figures = photos.map(([key, photo]) => <PhotoFigure key={key} slot={key} photo={photo} caption={page.showCaptions !== false} height={684 * (heights[block.photoRow ?? ""] ?? workshopTileHeight(page)) / (page.id === "training-week" && block.photoRow === "2" && photos.length === 2 ? 684 : 337)} />);
+    const figures = photos.map(([key, photo]) => <PhotoFigure key={key} slot={key} photo={photo} caption={page.showCaptions !== false} height={684 * (heights[block.photoRow ?? ""] ?? workshopTileHeight(page)) / (page.id === "training-week" && block.photoRow === "2" && photos.length === 2 ? 684 : (684 - 10 * (workshopPhotoColumns(page, block.photoRow) - 1)) / workshopPhotoColumns(page, block.photoRow))} />);
     if (block.kind !== "heading" && pairedProfile(page) && !editorialAction(page, block) && (photos.length || publicationPage(page))) return <div key={index} data-team-group={teamGroup(page,block)} className={`${styles.ventureProfile}${publicationPage(page) ? ` ${styles.publicationProfile}` : ""}${!photos.length ? ` ${styles.noPortrait}` : ""}`}>{heading ? <div className={styles.ventureText}>{renderCopy(heading)}{copy}</div> : copy}{photos.length > 0 && <div>{figures}</div>}</div>;
     return <Fragment key={index}>
       {copy}
-      {photos.length > 0 && <div className={styles.workshopPhotos} data-layout={page.id === "training-week" && block.photoRow === "2" && photos.length === 2 ? "stacked" : undefined} role="group" aria-label="Workshop photographs">{figures}</div>}
+      {photos.length > 0 && <div className={styles.workshopPhotos} data-layout={page.id === "training-week" && block.photoRow === "2" && photos.length === 2 ? "stacked" : workshopPhotoColumns(page, block.photoRow) === 3 ? "three" : undefined} role="group" aria-label="Workshop photographs">{figures}</div>}
     </Fragment>;
   });
 }
@@ -178,8 +177,10 @@ export function useReportLayout(report: Report, approved: boolean) {
       pageNode.dataset.photoPair = String(hasPairedPhotos(page, index));
       const rosterStart = page.id === "structured-networking" ? reportBlocks(page.text).findLast((block) => block.kind === "heading" && block.text === "Participating industry professionals")?.start : undefined;
       story.replaceChildren(...blocks.flatMap((block, blockIndex) => {
-        if (page.id === "venturelift" && block.kind === "heading" && blocks[blockIndex + 1]?.photoRow) return [];
+        if (["venturelift", "annual-symposium"].includes(page.id) && block.kind === "heading" && blocks[blockIndex + 1]?.photoRow) return [];
         const node = document.createElement(block.kind === "heading" && !block.continued ? "h3" : block.kind === "quote" ? "blockquote" : block.kind === "bullet" && !block.continued ? "li" : "p");
+        if (block.kind === "heading" && /^(Key takeaways|Challenges|Opportunities|Discussion notes)$/.test(block.text)) node.dataset.reportHeadingKind = "label";
+        if (/^(Moderator|Panelists):/.test(block.text)) node.dataset.reportRole = "participants";
         node.className = `${blockClassName(block, rosterStart)}${publicationPage(page) && editorialAction(page, block) ? ` ${styles.fundingAcknowledgement}` : ""}${block.kind === "bullet" && block.continued ? ` ${styles.continuedBullet}` : ""}`;
         if (page.id === "structured-networking" && block.kind === "quote") { node.dataset.quoteRole = blockQuoteRole(page, block); const role = document.createElement("small"); role.className = styles.quoteRole; role.textContent = blockQuoteRole(page, block); node.append(role); }
         const text = document.createElement("span");
@@ -204,6 +205,7 @@ export function useReportLayout(report: Report, approved: boolean) {
         if (photos.length) {
           const space = document.createElement("div");
           const height = workshopTileHeight(page);
+          if (page.id === "structured-networking") space.className = styles.workshopPhotos;
           if (pairedProfile(page)) {
             const row = document.createElement("div");
             row.className = `${styles.ventureProfile}${publicationPage(page) ? ` ${styles.publicationProfile}` : ""}`;
@@ -218,7 +220,7 @@ export function useReportLayout(report: Report, approved: boolean) {
             } else row.append(...nodes, space);
             return [row];
           }
-          const rows = page.id === "training-week" && block.photoRow === "2" && photos.length === 2 ? 2 : Math.ceil(photos.length / 2);
+          const rows = page.id === "training-week" && block.photoRow === "2" && photos.length === 2 ? 2 : Math.ceil(photos.length / workshopPhotoColumns(page, block.photoRow));
           space.style.height = `${rows * (height + (page.showCaptions === false ? 0 : PHOTO_CAPTION_SPACE)) + (rows - 1) * 10 + PHOTO_GAP}px`;
           nodes.push(space);
         }
@@ -265,12 +267,13 @@ export function useReportLayout(report: Report, approved: boolean) {
       const stripSpace = (index: number) => {
         if (hasTrainingPhotoGrid(page, index)) return trainingPhotoGridSpace(page, index);
         const count = stripPhotos(page, index).length;
+        if (page.id === "career-conversations" && count) return Math.ceil(count / 3) * ((684 - 20) / 3 * 3 / 5) + (Math.ceil(count / 3) - 1) * 10 + PHOTO_GAP;
         return count && !hasPairedPhotos(page, index) ? (page.id === "discussion" && [1, 3].includes(index) ? 320 : page.id === "discussion" && index === 2 ? 270 : photoRowHeight(count)) + (page.showCaptions === false ? 0 : 34) + PHOTO_GAP : 0;
       };
       const hasPortraits = portraitPhotos(page).length > 0;
       pageNode.dataset.portraits = String(hasPortraits);
       const workshopHeads = blocks.filter(b => b.kind === "heading");
-      const breaks = page.id === "training-week" ? new Set(workshopHeads.slice(2).map(b => b.start)) : page.id === "discussion" ? new Set(workshopHeads.filter(b => !["Challenges", "Opportunities", "Discussion notes"].includes(b.text)).slice(1).map(b => b.start)) : undefined;
+      const breaks = page.id === "training-week" ? new Set(workshopHeads.slice(2, 3).map(b => b.start)) : page.id === "pitch-competition" ? new Set(workshopHeads.filter(b => b.text.startsWith("Founder Journey Panel")).map(b => b.start)) : page.id === "discussion" ? new Set(workshopHeads.filter(b => !["Challenges", "Opportunities", "Discussion notes"].includes(b.text)).slice(1).map(b => b.start)) : undefined;
       const keepWhole = ["career-conversations", "structured-networking"].includes(page.id) ? new Set(blocks.filter(b => b.kind !== "heading").map(b => b.start)) : undefined;
       const frames = paginate(blocks, page.frames, (candidate, index) => {
         const reserve = !hasLeadPhoto(page, index) && !hasTrainingPhotoGrid(page, index) && page.photos?.[String(index)] && !photoRemoved(page, index)
@@ -284,7 +287,7 @@ export function useReportLayout(report: Report, approved: boolean) {
         if (hasWorkshops && !page.photos?.[String(index)] && !hasLeadPhoto(page, index)) return 0;
         if (index === 0 && !blocks.length && !page.photos?.["0"] && !hasLeadPhoto(page, 0)) return 0;
         if (hasTrainingPhotoGrid(page, index)) return TRAINING_TILE_PREVIEW_HEIGHT;
-        if (hasPairedPhotos(page, index)) return page.id === "program-impact" ? 350 : page.id === "annual-symposium" ? 740 : portraitHeight(2);
+        if (hasPairedPhotos(page, index)) return page.id === "program-impact" ? 200 : page.id === "annual-symposium" ? 740 : portraitHeight(2);
         const strip = stripSpace(index);
         const freeSpace = measureText(page, blocks, index, strip > 0) - strip;
         const maximum = page.photos?.[String(index)]?.fit === "whole" ? Infinity : MAX_PHOTO_HEIGHT;
@@ -297,7 +300,7 @@ export function useReportLayout(report: Report, approved: boolean) {
       });
       const workshopHeights = frames.map((frame, index) => {
         if (page.id !== "training-week") return {};
-        const rows = frame.flatMap(b => b.photoRow ? [[b.photoRow, b.photoRow === "2" && workshopPhotos(page, b.photoRow).length === 2 ? 2 : Math.ceil(workshopPhotos(page, b.photoRow).length / 2)] as const] : []);
+        const rows = frame.flatMap(b => b.photoRow ? [[b.photoRow, b.photoRow === "2" && workshopPhotos(page, b.photoRow).length === 2 ? 2 : Math.ceil(workshopPhotos(page, b.photoRow).length / workshopPhotoColumns(page, b.photoRow))] as const] : []);
         const count = rows.reduce((sum, [, n]) => sum + n, 0);
         const extra = count ? Math.max(0, Math.min(240, (measureText(page, frame, index, false) - 2) / count)) : 0;
         return Object.fromEntries(rows.map(([row]) => [row, workshopTileHeight(page) + extra]));
@@ -389,7 +392,7 @@ export function ReportPaper({ report, layout, active, ready, onSelect, edit, onT
     onInput: () => onTyping(true),
     onBlur: ({ currentTarget }) => {
       onTyping(false);
-      if (currentTarget.textContent === value && !currentTarget.firstElementChild) return;
+      if (currentTarget.textContent === value) return;
       const next = multiline ? currentTarget.innerText : currentTarget.textContent ?? "";
       currentTarget.textContent = value;
       if (next !== value) apply(next);
