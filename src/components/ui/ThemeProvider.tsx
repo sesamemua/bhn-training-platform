@@ -126,6 +126,14 @@ export const THEMES = [
     endsOn: "2027-02-28",
     limited: true,
   },
+  {
+    id: "icefishing",
+    name: "Ice Fishing",
+    description: "Clear black ice and lake teal, with perch drifting under the ice and a line jigging through the hole. A limited winter engagement.",
+    category: "limited",
+    endsOn: "2027-03-15",
+    limited: true,
+  },
 ] as const;
 
 /** Display labels for each category — surfaced as section headers

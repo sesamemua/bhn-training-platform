@@ -23,6 +23,7 @@ const SWATCH: Record<ThemeId, [string, string, string]> = {
   harvest:     ["#f6efe2", "#a3481c", "#2b1f14"],
   pumpkin:     ["#fbf3e8", "#b8530a", "#1f1426"],
   winter:      ["#f4f8fc", "#22659f", "#0f2236"],
+  icefishing:  ["#eef4f3", "#1c6a69", "#0d2328"],
 };
 
 // Each theme picks its own corner-roundness for the swatch, mirroring
@@ -42,6 +43,7 @@ const SWATCH_RADIUS: Record<ThemeId, string> = {
   harvest:     "14px",
   pumpkin:     "14px",
   winter:      "14px",
+  icefishing:  "8px",
 };
 
 function Swatch({ id, size = 24 }: { id: ThemeId; size?: number }) {
