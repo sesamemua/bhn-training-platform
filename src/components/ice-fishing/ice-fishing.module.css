@@ -1,0 +1,123 @@
+/* Ice-fishing game: a frozen lake in the header (.sky) and the water under the ice below it (.water).
+   Both share --rig-right, so lines leave the holes and carry on below the header in line, and one set of
+   tokens, so cards, pills, buttons and labels look and respond the same everywhere in the game. */
+.sky, .water {
+  --ice-card: linear-gradient(160deg, rgba(18, 46, 66, .95), rgba(6, 19, 30, .95));
+  --ice-radius: 5px;
+  --ice-shadow: 0 6px 18px rgba(0, 0, 0, .32);
+  --ice-fg: #e4f1f8;
+  --ice-muted: #9dbccc;
+  --ice-good: #86e3ad;
+  --ice-bad: #ff9d8c;
+  --ice-warn: #ffd27a;
+  --ice-btn: rgba(255, 255, 255, .12);
+  --ice-btn-hover: rgba(255, 255, 255, .22);
+}
+
+/* ── Header: the lake ─────────────────────────────────────────── */
+.sky { position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+  background: linear-gradient(180deg, #0a1626 0%, #13283f 45%, #2d4b69 78%, #5f7f9c 100%); }
+.stars { position: absolute; inset: 0 0 45% 0; opacity: .5;
+  background-image: radial-gradient(1px 1px at 12% 22%, #fff, transparent), radial-gradient(1px 1px at 37% 12%, #fff, transparent),
+    radial-gradient(1px 1px at 58% 30%, #fff, transparent), radial-gradient(1px 1px at 73% 9%, #fff, transparent),
+    radial-gradient(1px 1px at 88% 26%, #fff, transparent), radial-gradient(1px 1px at 95% 6%, #fff, transparent); }
+.shore { position: absolute; left: 0; right: 0; bottom: 30px; height: 26px; color: #172a3d; }
+.shore svg { display: block; width: 100%; height: 100%; }
+.ice { position: absolute; left: 0; right: 0; bottom: 0; height: 30px;
+  background: linear-gradient(180deg, #a9c0d3 0%, #cddceb 35%, #dfe9f2 100%); }
+.ice::after { content: ""; position: absolute; inset: 0; opacity: .35;
+  background: repeating-linear-gradient(100deg, transparent 0 60px, rgba(120,150,175,.5) 61px, transparent 62px 140px); }
+.camp { position: absolute; bottom: 0; right: var(--rig-right); z-index: 3; width: 480px; height: 96px; display: block; overflow: visible; pointer-events: none; }
+.snow { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.smoke { fill: #c9d6e2; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.sky[data-paused] .smoke { animation-play-state: paused; }
+@keyframes smoke { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 15% { opacity: .55; }
+  100% { transform: translate(14px, -30px) scale(1.8); opacity: 0; } }
+.rod { transform-box: view-box; }
+.sled { transform-box: fill-box; transform-origin: center; }
+.hop { animation: hop .7s ease-out both; }
+@keyframes hop { 0% { translate: 26px 9px; } 45% { translate: 13px -12px; } 100% { translate: 0 0; } }
+.fresh { animation: fresh .5s ease-out both; }
+@keyframes fresh { from { opacity: 0; } to { opacity: 1; } }
+.bucket { pointer-events: auto; cursor: pointer; outline: none; }
+.bucket:hover .bucketBody { filter: brightness(1.25); }
+.bucket:focus-visible .bucketBody { stroke: #9fe3ff; stroke-width: 1.2; }
+
+/* BHN credit, top-right of the header. Status first, as plain text. */
+.hud { position: absolute; top: 12px; right: max(16px, 2%); z-index: 5; display: grid; gap: 5px; min-width: 230px; padding: 7px 10px 8px;
+  pointer-events: auto; border-radius: var(--ice-radius); background: var(--ice-card); box-shadow: var(--ice-shadow); color: var(--ice-fg); font-size: 11.5px; }
+.hudStatus { margin: 0; color: var(--ice-muted); }
+.hudRow { display: flex; align-items: center; gap: 8px; }
+.pill { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: var(--ice-radius); background: rgba(255, 210, 122, .16);
+  color: var(--ice-warn); font-size: 10.5px; font-weight: 600; letter-spacing: .02em; white-space: nowrap; }
+.balance { color: #fff; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.delta { font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; animation: delta 2.6s ease-out forwards; }
+.deltaGood { color: var(--ice-good); }
+.deltaBad { color: var(--ice-bad); }
+@keyframes delta { 0% { opacity: 0; translate: 0 4px; } 12% { opacity: 1; translate: 0 0; } 80% { opacity: 1; } 100% { opacity: 0; translate: 0 -6px; } }
+.btn { margin-left: auto; padding: 3px 9px; border: 0; border-radius: var(--ice-radius); background: var(--ice-btn); color: var(--ice-fg);
+  font: inherit; font-size: 11px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .15s; }
+.btn:hover:not(:disabled) { background: var(--ice-btn-hover); }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.btn:focus-visible { outline: 2px solid #9fe3ff; outline-offset: 2px; }
+
+/* ── Below the header: the water ──────────────────────────────── */
+.water { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--rig-right) + 442px); min-height: 178px; overflow: hidden;
+  background: linear-gradient(180deg, #3f7f99 0%, #22566f 22%, #123a52 50%, #082236 76%, #030f1a 100%); }
+.underside { position: absolute; inset: 0 0 auto 0; height: 10px; background: linear-gradient(180deg, rgba(214, 232, 244, .55), rgba(214, 232, 244, 0)); }
+.rays { position: absolute; inset: 0; opacity: .5; pointer-events: none;
+  background: repeating-linear-gradient(103deg, rgba(190, 230, 250, .10) 0 18px, transparent 18px 70px);
+  mask-image: linear-gradient(180deg, #000, transparent 70%); }
+.bed { position: absolute; left: 0; right: 0; bottom: 0; height: 12px; background: linear-gradient(180deg, rgba(40, 52, 50, 0), rgba(52, 60, 48, .7) 40%, rgba(36, 40, 34, .95)); }
+
+.panels { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 10px;
+  padding: 12px 12px 16px max(56px, calc((100vw - var(--full-bleed-inset, 0px) - 1536px) / 2 + 56px)); }
+.card { flex: 1 1 200px; min-width: 0; max-width: 250px; padding: 8px 10px 9px; border-radius: var(--ice-radius); background: var(--ice-card);
+  box-shadow: var(--ice-shadow); color: var(--ice-fg); font-size: 11.5px; line-height: 1.35; }
+.card p { margin: 0; }
+.card .status { margin: 0 0 6px; color: var(--ice-muted); font-size: 11px; }
+.status b { color: var(--ice-fg); font-weight: 600; }
+.fold { margin-left: 0; align-self: flex-start; }
+.market { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.market th { font-weight: 500; text-align: left; white-space: nowrap; }
+.market th i { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 2px; vertical-align: 1px; }
+.market td { padding: 1px 0 1px 6px; text-align: right; white-space: nowrap; }
+.spark { display: block; width: 40px; height: 12px; margin-left: auto; }
+.spark polyline { fill: none; stroke: #9fd8ef; stroke-width: 1.2; }
+.up { color: var(--ice-good); }
+.down { color: var(--ice-bad); }
+.flat { color: var(--ice-muted); }
+.gear { display: grid; gap: 6px; }
+.gearRow { display: flex; align-items: center; gap: 8px; }
+.gearRow > span { flex: 1; min-width: 0; }
+.gearRow small { display: block; color: var(--ice-muted); font-size: 10.5px; }
+.card .hint { margin-top: 7px; color: var(--ice-warn); font-size: 10.5px; }
+.team { display: grid; gap: 2px; margin: 0 0 4px; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.team li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto auto; gap: 6px; padding: 1px 4px; border-radius: 3px; }
+.me { background: rgba(255, 210, 122, .14); }
+.rank { color: var(--ice-muted); }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.zone { position: relative; min-height: 178px; }
+.line { position: absolute; top: 0; width: 1px; background: rgba(230, 240, 248, .55); pointer-events: none; }
+.lure { position: absolute; left: -3px; bottom: -4px; width: 7px; height: 5px; border-radius: 9999px; background: #f08a2c;
+  box-shadow: 0 0 6px rgba(240, 138, 44, .6); }
+.jigBtn { position: absolute; top: 0; bottom: 0; z-index: 3; width: 60px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.jigBtn:hover { background: linear-gradient(180deg, rgba(159, 227, 255, .12), rgba(159, 227, 255, 0) 75%); }
+.jigBtn:focus-visible { outline: 2px solid #9fe3ff; outline-offset: -2px; }
+.holeNo { position: absolute; top: 6px; left: 50%; translate: -50% 0; padding: 0 5px; border-radius: var(--ice-radius);
+  background: rgba(4, 20, 32, .6); color: var(--ice-fg); font-size: 10px; font-weight: 600; line-height: 15px; }
+.creature { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
+.creature svg { display: block; overflow: visible; }
+.say { position: absolute; z-index: 4; translate: -50% 0; padding: 2px 7px; border-radius: var(--ice-radius); font-size: 10.5px; font-weight: 600;
+  white-space: nowrap; pointer-events: none; animation: say 2.4s ease-out forwards; }
+.good { background: rgba(32, 110, 70, .92); color: #e9fff2; }
+.bad { background: rgba(140, 40, 32, .92); color: #fff0ec; }
+.warn { background: rgba(130, 92, 20, .94); color: #fff6e0; }
+.muted { background: rgba(4, 20, 32, .85); color: var(--ice-fg); }
+@keyframes say { 0% { opacity: 0; translate: -50% 4px; } 10% { opacity: 1; translate: -50% 0; } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .smoke { animation: smoke 6s ease-out infinite; }
+}
+@media print { .water, .sky { display: none; } }

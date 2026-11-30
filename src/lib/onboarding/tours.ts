@@ -39,9 +39,18 @@ export interface TourStep {
 
 /** Bump this whenever a new step is added below — used to re-trigger
  *  the tour for returning users with a friendlier "what's new" hint. */
-export const TOUR_VERSION = "2026.11.29";
+export const TOUR_VERSION = "2026.11.29b";
 
 export const TOUR_STEPS: TourStep[] = [
+  {
+    id: "home.ice-fishing-game",
+    title: "Go ice fishing",
+    body: "The lake on the home page is a game now. Click a line when a fish swims close, fill the bucket, and ship it by snowmobile for BHN credit. Prices move with the seafood market, so watch for a good moment to sell.",
+    path: "/dashboard",
+    placement: "center",
+    roles: ["instructor", "admin", "superadmin"],
+    since: "2026.11.29b",
+  },
   {
     id: "home.ice-fishing",
     title: "Ice fishing on the home page",

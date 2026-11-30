@@ -27,7 +27,11 @@ import type { ReactNode } from "react";
 import { useDesignSystem } from "@/components/ui/DesignSystemProvider";
 import { DSEyebrow } from "./DSEyebrow";
 import { WinterSnowfall } from "./WinterSnowfall";
-import { IceFishingSky, IceFishingWater } from "./IceFishingScene";
+import dynamic from "next/dynamic";
+
+// The home-page game only loads where a header asks for it, not on every page.
+const IceFishingSky = dynamic(() => import("@/components/ice-fishing/Sky").then((m) => m.IceFishingSky));
+const IceFishingWater = dynamic(() => import("@/components/ice-fishing/Water").then((m) => m.IceFishingWater));
 import { LayoutBannersSlot } from "@/components/layout/LayoutBanners";
 
 interface Props {
@@ -202,8 +206,7 @@ export function DSPageHeader({ eyebrow, title, description, icon, aside, actions
           <div className="absolute inset-x-0 bottom-0 h-px" style={{ background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.22) 30%, rgba(255,255,255,0.22) 70%, transparent)" }} />
         </div>
 
-        {scene === "icefishing" && <IceFishingSky />}
-        <WinterSnowfall />
+        {scene === "icefishing" ? <IceFishingSky /> : <WinterSnowfall />}
 
         {/* CONTENT — compact banner. `min-h` is small (10/11/12rem)
             so the gradient never eats the viewport; content takes

@@ -11,6 +11,7 @@ datasource db {
 // Roles: user | admin | superadmin | evaluating
 model User {
   reviewTextCheckpoints PageReviewTextCheckpoint[]
+  iceFishing             IceFishingPlayer?
   id                     String    @id @default(cuid())
   name                   String?
   email                  String    @unique
@@ -7289,4 +7290,31 @@ model ReviewFeedbackMemory {
 
   @@index([reviewId, recordedAt])
   @@index([recordedAt])
+}
+
+/// Ice-fishing game on the staff home page: one record per player.
+/// Game money only (cents, shown as "BHN credit"); never touches User.credits.
+model IceFishingPlayer {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  balanceCents  Int       @default(0)
+  earnedCents   Int       @default(0)
+  bestHaulCents Int       @default(0)
+  deliveries    Int       @default(0)
+  /// Lifetime catches by species id, e.g. {"perch": 12, "lobster": 1}.
+  caught        Json      @default("{}")
+  /// Species ids currently in the bucket (at most 10).
+  bucket        Json      @default("[]")
+  holes         Int       @default(1)
+  snowmobile    Int       @default(1)
+  shack         Int       @default(1)
+  tripUntil     DateTime?
+  lastCatchAt   DateTime?
+  /// Optimistic-concurrency counter: two tabs cannot overwrite each other's catches.
+  version       Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([earnedCents])
 }

@@ -23,6 +23,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    title: "Home page: ice fishing is now a game",
+    body: "The frozen lake on the staff home page is playable. **Click a line** when something swims close and the angler jigs the lure. Fish are wary: about half the time they bite and get hooked, sometimes they steal the bait, and sometimes they aren\u2019t fooled. Catches go in the **bucket** (it holds 10); click it and the snowmobile carries it to market. Each sale pays **BHN credit** at the current **seafood market price**, shown top right. A perch is about $1, a crab up to $15, a lobster up to $20, and a **jellyfish stings for \u2212$1**. Spend credit on **more holes**, a **faster snowmobile** and a **better shack** (more bites, more rare catches). Everyone keeps their own record, with a team leaderboard under the ice. Game money only: it never touches your real training credits.",
+    kind: "feature",
+    visibleTo: STAFF,
+    daysAgo: 0,
+  },
+  {
     title: "Home page: an ice-fishing scene",
     body: "The header on the staff home page is now a frozen lake at dusk \u2014 a shack with a smoking chimney, an auger and drill on the ice, and anglers in parkas with their lines down two holes. Under the header, the lines carry on into the water, where light fades with depth, a sonar pings, and now and then a perch swims through and sends an echo back. The sonar pill names the depth of the last fish it found. Nothing moves for anyone who has reduced motion turned on.",
     kind: "feature",

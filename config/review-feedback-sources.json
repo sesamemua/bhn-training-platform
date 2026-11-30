@@ -214,7 +214,8 @@
     "XapiStatement"
   ],
   "excludedModels": {
-    "PageReviewTextCheckpoint": "Private crash-recovery buffer, not submitted wording, feedback, approval, or revision evidence. Final edits and posted comments use the existing registered history paths."
+    "PageReviewTextCheckpoint": "Private crash-recovery buffer, not submitted wording, feedback, approval, or revision evidence. Final edits and posted comments use the existing registered history paths.",
+    "IceFishingPlayer": "Game scores for the staff home-page ice-fishing game: balances, catch counts and upgrade levels. No wording, comments, approvals or revisions."
   },
   "sources": {
     "PageReview": {
