@@ -27,6 +27,7 @@ import type { ReactNode } from "react";
 import { useDesignSystem } from "@/components/ui/DesignSystemProvider";
 import { DSEyebrow } from "./DSEyebrow";
 import { WinterSnowfall } from "./WinterSnowfall";
+import { IceFishingSky, IceFishingWater } from "./IceFishingScene";
 import { LayoutBannersSlot } from "@/components/layout/LayoutBanners";
 
 interface Props {
@@ -56,9 +57,11 @@ interface Props {
   /** Studio-only call-to-action buttons rendered below the
    *  description. Classic + Cinematic ignore. */
   actions?: ReactNode;
+  /** Cinematic-only illustrated scene: the header becomes a frozen lake and the water under the ice runs below it. */
+  scene?: "icefishing";
 }
 
-export function DSPageHeader({ eyebrow, title, description, icon, aside, actions }: Props) {
+export function DSPageHeader({ eyebrow, title, description, icon, aside, actions, scene }: Props) {
   const { designSystem } = useDesignSystem();
 
   if (designSystem === "studio") {
@@ -149,7 +152,7 @@ export function DSPageHeader({ eyebrow, title, description, icon, aside, actions
           take the theme's hero colours (and needs none of the
           per-theme text overrides that go with them). */}
       <header
-        className="full-bleed relative overflow-hidden -mt-8 mb-10 pb-8 text-white"
+        className={`full-bleed relative overflow-hidden -mt-8 ${scene ? "mb-0" : "mb-10"} pb-8 text-white`}
         style={{
           backgroundColor: "#1b1d20",
           backgroundImage: "linear-gradient(118deg, #15171a 0%, #26292e 42%, #1d1f23 68%, #131517 100%)",
@@ -199,6 +202,7 @@ export function DSPageHeader({ eyebrow, title, description, icon, aside, actions
           <div className="absolute inset-x-0 bottom-0 h-px" style={{ background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.22) 30%, rgba(255,255,255,0.22) 70%, transparent)" }} />
         </div>
 
+        {scene === "icefishing" && <IceFishingSky />}
         <WinterSnowfall />
 
         {/* CONTENT — compact banner. `min-h` is small (10/11/12rem)
@@ -281,6 +285,7 @@ export function DSPageHeader({ eyebrow, title, description, icon, aside, actions
           </section>
         )}
       </header>
+      {scene === "icefishing" && <div className="!mt-0 mb-10"><IceFishingWater /></div>}
       {/* Platform rule: hero is the absolute top. Layout-level
           banners render immediately after via the context slot. */}
       <LayoutBannersSlot />

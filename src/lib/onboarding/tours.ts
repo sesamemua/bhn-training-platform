@@ -39,9 +39,18 @@ export interface TourStep {
 
 /** Bump this whenever a new step is added below — used to re-trigger
  *  the tour for returning users with a friendlier "what's new" hint. */
-export const TOUR_VERSION = "2026.11.26";
+export const TOUR_VERSION = "2026.11.29";
 
 export const TOUR_STEPS: TourStep[] = [
+  {
+    id: "home.ice-fishing",
+    title: "Ice fishing on the home page",
+    body: "The home page header is a frozen lake now. Watch the water under it: a sonar pings, and fish swim through now and then.",
+    path: "/dashboard",
+    placement: "center",
+    roles: ["instructor", "admin", "superadmin"],
+    since: "2026.11.29",
+  },
   {
     id: "newsletter.review-redesign",
     title: "Newsletter review, tidied up",

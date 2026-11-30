@@ -13,6 +13,8 @@ interface Props {
   side?: ReactNode;
   /** Optional icon — passes through to DSPageHeader. */
   icon?: ReactNode;
+  /** Illustrated header scene — passes through to DSPageHeader. */
+  scene?: "icefishing";
 }
 
 /**
@@ -45,6 +47,7 @@ export function PageHero({
   actions,
   side,
   icon,
+  scene,
 }: Props) {
   // Side content (legacy stat-counter slot) folds into the actions row
   // so it renders alongside any explicit actions buttons.
@@ -72,6 +75,7 @@ export function PageHero({
       description={description}
       icon={icon}
       actions={composedActions}
+      scene={scene}
     />
   );
 }

@@ -23,6 +23,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    title: "Home page: an ice-fishing scene",
+    body: "The header on the staff home page is now a frozen lake at dusk \u2014 a shack with a smoking chimney, an auger and drill on the ice, and anglers in parkas with their lines down two holes. Under the header, the lines carry on into the water, where light fades with depth, a sonar pings, and now and then a perch swims through and sends an echo back. The sonar pill names the depth of the last fish it found. Nothing moves for anyone who has reduced motion turned on.",
+    kind: "feature",
+    visibleTo: STAFF,
+    daysAgo: 0,
+  },
+  {
     title: "Newsletter review: a cleaner panel and a short version history",
     body: "The newsletter Review tab has been redesigned. The issue status, **Open full-page review** and **Send review request** now sit together, and **Version history** is a dated list beside them instead of a wall of buttons.\n\n**Fewer versions.** Edits made directly in the full-page reviewer autosave every few seconds, and each autosave used to create a new version. That is how one issue reached 17 versions. Now only the first edit after a save starts a new version; later autosaves are added to it. Earlier runs of autosaves show as one row, for example \"v6–16 · 11 inline edits\".\n\n**One tools card.** Share, Revise and Mailchimp actions now sit in one card with matching buttons, with the sign-off line at the bottom. Opening the next team review asks for confirmation beside the button, not in a browser pop-up.",
     kind: "improvement",
