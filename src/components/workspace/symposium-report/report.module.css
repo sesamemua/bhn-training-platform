@@ -1073,3 +1073,12 @@
 .photoMat[data-photo-aspect] { aspect-ratio:var(--photo-original-ratio)!important;height:auto!important; }
 .chartCenterLabel { fill:var(--report-teal);font:600 3.1px var(--sans); }
 @media(pointer:coarse) { .photoDialog [data-crop-handle] { width:44px!important;height:44px!important; } }
+
+/* Winner labels share the story's reading size, retaining their heading/edit semantics. */
+.chapter[data-section="pitch-competition"] [data-report-heading-kind="label"] { font-size:13px;line-height:1.32;font-weight:750;padding-top:5px;padding-bottom:5px; }
+
+/* Keep the founder-panel photograph with its complete editable session copy. */
+.founderPanel { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-bottom:13px;align-items:start; }
+.founderVisual,.founderCopy { min-width:0; }
+.founderVisual figure { margin:0; }
+.founderVisual figcaption { height:34px;overflow:hidden;overflow-wrap:anywhere; }

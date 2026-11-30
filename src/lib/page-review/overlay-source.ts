@@ -1137,9 +1137,9 @@ export function overlaySource(endpoint: string, title: string, accountRequired =
           var confirmed = state.confirmedCopy;
           state.confirmedCopy = false;
           try {
+            if (reportReview && reportHasPageDrafts()) throw new Error("Wait for page feedback to finish saving, or resolve its save error before copying and locking this round.");
             if (reportReview && (reportAnnotationDraft() || state.saving || state.draft.trim() || state.replyTo !== null || state.editingId !== null)) throw new Error("Finish or cancel your comment or reply before copying and locking this round.");
             if (reportReview && document.querySelector('[data-report-unsaved="true"]')) throw new Error("Wait for autosave, or finish the open photo edit, before copying and locking this round.");
-            if (reportReview && reportHasPageDrafts()) throw new Error("Finish or cancel your page feedback before copying and locking this round.");
             if (reportReview && !isLocked() && !confirmed) { state.confirmCopy = true; render(); commentActionDock.querySelector('.bhn-rv-copy-confirm button').focus(); return; }
             this.disabled = true;
             var response = reportReview
@@ -1641,6 +1641,7 @@ export function overlaySource(endpoint: string, title: string, accountRequired =
   }
 
   function cleanup() {
+    pageFeedbackCleanup();
     window.removeEventListener('beforeunload',beforeInlineUnload);
     window.removeEventListener('beforeunload',beforeReviewUnload);
     if(commentActionDock)commentActionDock.remove();

@@ -113,12 +113,12 @@ export function workshopPhotos(page: ReportPage, row?: string) {
   return row ? Object.entries(page.photos ?? {}).filter(([key]) => key.startsWith(`workshop-${row}-`)).sort(([a], [b]) => a.localeCompare(b)) : [];
 }
 
-export function workshopTileHeight(page: ReportPage) {
+export function workshopTileHeight(page: ReportPage, row?: string) {
   if (page.id === "symposium-at-a-glance") return 168;
   if (page.id === "venturelift") return 180;
   if (page.id === "program-impact") return 72;
   if (page.id === "training-week") return 116;
-  if (page.id === "pitch-competition") return 142;
+  if (page.id === "pitch-competition") return row === "4" ? 230 : 142;
   if (page.id === "annual-symposium") return 175;
   if (page.id === "structured-networking") return 140;
   if (page.id === "professional-development") return 214;
@@ -157,7 +157,7 @@ export function workshopPhotoSpace(page: ReportPage, row?: string) {
   const width = (684 - 10 * (columns - 1)) / columns;
   let total = 0;
   for (let i = 0; i < photos.length; i += columns) {
-    total += Math.max(...photos.slice(i, i + columns).map(([, photo]) => photo.aspectRatio ? width / photo.aspectRatio : workshopTileHeight(page))) + (page.showCaptions === false ? 0 : PHOTO_CAPTION_SPACE);
+    total += Math.max(...photos.slice(i, i + columns).map(([, photo]) => photo.aspectRatio ? width / photo.aspectRatio : workshopTileHeight(page, row))) + (page.showCaptions === false ? 0 : PHOTO_CAPTION_SPACE);
     if (i > 0) total += 10;
   }
   return total + (photos.length ? PHOTO_GAP : 0);

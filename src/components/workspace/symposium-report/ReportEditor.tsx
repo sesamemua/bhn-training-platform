@@ -266,7 +266,7 @@ export function ReportEditor({ report: initial, revision, history, review: initi
     if (entry && slot?.startsWith("workshop-") && !pairedProfile(entry.page)) {
       const row = slot.split("-")[1];
       const columns = entry.page.id === "training-week" && row === "2" && workshopPhotos(entry.page, row).length === 2 ? 1 : workshopPhotoColumns(entry.page, row);
-      height = 684 * (entry.workshopHeights?.[frame.index]?.[row] ?? workshopTileHeight(entry.page)) / ((684 - 10 * (columns - 1)) / columns);
+      height = 684 * (entry.workshopHeights?.[frame.index]?.[row] ?? workshopTileHeight(entry.page, row)) / ((684 - 10 * (columns - 1)) / columns);
     }
     const pageFrameHeight = height;
     // The printed CSS can override a nominal figure height (pairs, logos, portraits).

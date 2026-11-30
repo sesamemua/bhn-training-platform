@@ -18,6 +18,7 @@
  * not what every intermediate wording was.
  */
 import { captureReviewFeedback } from "@/lib/page-review/feedback-memory";
+import { createHash } from "node:crypto";
 import { isCurrentTeamFeedback, visibleTeamRound } from "@/lib/page-review/team-round";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -36,6 +37,7 @@ export const dynamic = "force-dynamic";
 const AddSchema = z.object({
   action: z.literal("addComment"),
   body: z.string().trim().min(2, "Say a little more.").max(4000),
+  requestKey: z.string().uuid().optional(),
   parentId: z.string().min(1).optional().nullable(),
   anchorQuote: z.string().trim().max(600).optional().nullable(),
   anchorKey: z.string().trim().max(300).optional().nullable(),
@@ -46,6 +48,7 @@ const EditSchema = z.object({
   action: z.literal("editComment"),
   commentId: z.string().min(1),
   body: z.string().trim().min(2).max(4000),
+  expectedBody: z.string().max(4000).optional(),
 });
 const DeleteSchema = z.object({ action: z.literal("deleteComment"), commentId: z.string().min(1) });
 const StatusSchema = z.object({
@@ -145,6 +148,14 @@ async function mutate(
     if (!p.success) {
       return NextResponse.json({ error: p.error.issues[0]?.message ?? "Check the comment." }, { status: 400 });
     }
+    const requestId = p.data.requestKey ? 'feedback-' + createHash('sha256').update(JSON.stringify([id, review.round, meId, p.data.requestKey])).digest('hex').slice(0, 40) : undefined;
+    if (requestId) {
+      const existing = await db.pageComment.findFirst({ where: { id: requestId, reviewId: id } });
+      if (existing) {
+        if (existing.body !== p.data.body) return NextResponse.json({ error: "That feedback was already saved with different wording. Reload before editing it." }, { status: 409 });
+        return NextResponse.json({ ok: true, comment: { id: existing.id }, ...(await load(id, db)) });
+      }
+    }
     const commentCount = await db.pageComment.count({ where: { reviewId: id } });
     if (commentCount >= PAGE_REVIEW_COMMENT_LIMIT) {
       return NextResponse.json(
@@ -169,6 +180,7 @@ async function mutate(
     }
     const created = await db.pageComment.create({
       data: {
+        ...(requestId ? { id: requestId } : {}),
         reviewId: id,
         parentId: p.data.parentId ?? null,
         round: review.round,
@@ -182,7 +194,7 @@ async function mutate(
     await captureReviewFeedback(db, id, [created], "created", { id: meId, name: meName, verified: true });
     if (p.data.body.includes("@")) mentions.push({ reviewId: id, commentId: created.id, round: review.round, title: review.title, url: review.url, body: p.data.body, actor });
     await touch(id, db);
-    return NextResponse.json({ ok: true, ...(await load(id, db)) });
+    return NextResponse.json({ ok: true, ...(requestId ? { comment: { id: created.id } } : {}), ...(await load(id, db)) });
   }
 
   // ── edit ─────────────────────────────────────────────────────
@@ -193,6 +205,8 @@ async function mutate(
       where: { id: p.data.commentId, reviewId: id },
     });
     if (!c) return NextResponse.json({ error: "No such comment." }, { status: 404 });
+    if (p.data.expectedBody !== undefined && c.status !== "open") return NextResponse.json({ error: "This feedback was resolved. Your text is retained; add it as a new comment." }, { status: 409 });
+    if (p.data.expectedBody !== undefined && p.data.expectedBody !== c.body) return NextResponse.json({ error: "This comment changed elsewhere. Your text is retained; reload before replacing it." }, { status: 409 });
     // Any reviewer can edit any comment — corrections land in place instead
     // of as a reply nobody reads. Because that means the author's name no
     // longer accounts for the wording, the editor is recorded and shown

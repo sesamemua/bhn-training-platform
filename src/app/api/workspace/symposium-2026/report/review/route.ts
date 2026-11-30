@@ -68,7 +68,7 @@ export async function GET(request: Request) {
     return json({ ok: true, brief: buildBrief({ ...review, comments, url: new URL(REPORT_REVIEW_PATH, origin).href }) });
   }
   const anchored = pastedHtml ? await commentsWithReportTargets(comments, reportSchema.parse(JSON.parse(pastedHtml)), review.round, versions) : comments.map(comment => ({ ...comment, anchorTarget: null }));
-  return json({ ok: true, review, viewer: { name: user.name || "Team member" }, comments: anchored.map(({
+  return json({ ok: true, review, viewer: { id: user.id, name: user.name || "Team member" }, comments: anchored.map(({
     id, parentId, round, anchorQuote, anchorKey, anchorPath, anchorBlock, anchorState, anchorTarget, authorUserId, authorName, body, status, createdAt, editedAt, editedByName,
   }) => ({ id, parentId, round, anchorQuote, anchorKey, anchorPath, anchorBlock, anchorState, anchorTarget, authorName, body, status, createdAt, editedAt, editedByName, isMine: authorUserId === user.id })) });
 }

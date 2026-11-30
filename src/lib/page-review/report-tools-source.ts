@@ -1,11 +1,13 @@
 import { reportUnifiedSource } from "./report-unified-source";
 import { reportPanelSizeSource } from "./report-panel-size-source";
+import { pageFeedbackSource } from "./page-feedback-source";
 
 /** Report-only review tools. Uses the overlay's existing comment API and anchor format. */
 export function reportToolsSource(): string {
   return String.raw`
   ${reportPanelSizeSource()}
   ${reportUnifiedSource()}
+  ${pageFeedbackSource()}
   var reportDrawMode = null;
   var reportDrawDrag = null;
   var reportDrawPreview = null;
@@ -111,34 +113,7 @@ export function reportToolsSource(): string {
       if (!page) return;
       var frame = host.getAttribute('data-report-page-notes');
       var label = page.getAttribute('aria-label') || frame;
-      if (host.getAttribute('data-notes-round') !== String(state.pageRound)) {
-        host.textContent = '';
-        host.setAttribute('data-notes-round', String(state.pageRound));
-        var title = make('label', '', 'Page feedback');
-        var box = make('textarea', '');
-        box.id = 'page-feedback-' + frame;
-        title.htmlFor = box.id;
-        box.setAttribute('aria-label', 'Page feedback: ' + label);
-        box.placeholder = 'Anything to add or change on this page?';
-        box.maxLength = 7900;
-        box.value = reportPageDrafts.get(frame) || '';
-        box.addEventListener('input', function(){ reportPageDrafts.set(frame, box.value); reportDraftStatus(); });
-        var save = addButton('Add page comment', '', async function(){
-          if (isLocked() || state.saving || box.value.trim().length < 2) return;
-          var anchors = anchorsFor(page);
-          anchors.anchorQuote = null;
-          anchors.anchorBlock = (page.getAttribute('aria-label') || frame) + ' · Page feedback';
-          var ok = await submitComment(box.value, null, anchors);
-          if (ok) { box.value = ''; reportPageDrafts.delete(frame); }
-          reportDraftStatus(); reportPageNotes();
-        });
-        var cancel = addButton('Clear draft', '', function(){ box.value = ''; reportPageDrafts.delete(frame); reportDraftStatus(); });
-        host.appendChild(title); host.appendChild(box); host.appendChild(save); host.appendChild(cancel);
-      }
-      var textarea=host.querySelector('textarea'),ariaLabel='Page feedback: '+label;
-      if(textarea.getAttribute('aria-label')!==ariaLabel)textarea.setAttribute('aria-label',ariaLabel);
-      var disabled=!state.viewer||isLocked()||state.saving;
-      host.querySelectorAll('textarea,button').forEach(function(el){if(el.disabled!==disabled)el.disabled=disabled;});
+      attachPageFeedback(host,page,frame);
     });
     reportDrawRefresh();reportDraftStatus();
   }
