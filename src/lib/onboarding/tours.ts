@@ -39,9 +39,18 @@ export interface TourStep {
 
 /** Bump this whenever a new step is added below — used to re-trigger
  *  the tour for returning users with a friendlier "what's new" hint. */
-export const TOUR_VERSION = "2026.11.30";
+export const TOUR_VERSION = "2026.11.30b";
 
 export const TOUR_STEPS: TourStep[] = [
+  {
+    id: "home.ice-fishing-shop",
+    title: "The lake goes deeper",
+    body: "Click the lake on the home page to open it. Shop & market, top right, has lures, fuel, gear, a lure lab and things to build on the ice. Photograph the ancient creatures, and never hook a diver.",
+    path: "/dashboard",
+    placement: "center",
+    roles: ["instructor", "admin", "superadmin"],
+    since: "2026.11.30b",
+  },
   {
     id: "home.ice-fishing-plants",
     title: "Sea vegetables, and Plants only",

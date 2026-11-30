@@ -72,8 +72,8 @@ export async function POST(req: Request) {
       data: { ...toStored(result.player), version: { increment: 1 } },
     });
     if (count === 1) {
-      const extra = action.type === "catch" ? {} : await board(userId, result.player.earned);
-      return NextResponse.json({ player: result.player, sale: result.sale ?? null, ...extra, now });
+      const extra = (action.type === "catch" && result.bail === undefined) || action.type === "lose_lure" ? {} : await board(userId, result.player.earned);
+      return NextResponse.json({ player: result.player, sale: result.sale ?? null, bail: result.bail ?? null, grant: result.grant ?? null, ...extra, now });
     }
   }
   return NextResponse.json({ error: "Busy — try again." }, { status: 409 });

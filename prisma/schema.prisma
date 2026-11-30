@@ -7309,6 +7309,29 @@ model IceFishingPlayer {
   holes         Int       @default(1)
   snowmobile    Int       @default(1)
   shack         Int       @default(1)
+  /// 0 = rack only (1 bucket a trip), 1 = small trailer (2), 2 = big trailer (4).
+  trailer       Int       @default(0)
+  /// Buckets on the ice, 10 catches each.
+  buckets       Int       @default(1)
+  /// 2 = double-hook rig (two catches on one line).
+  hooks         Int       @default(1)
+  /// Lures in the tackle box; one is lost when a fish steals it.
+  lures         Int       @default(5)
+  /// Fuel cans; one per trip to market.
+  fuel          Int       @default(3)
+  /// Things built on the ice by level, e.g. {"snowman": 2, "castle": 1}.
+  decor         Json      @default("{}")
+  /// Times the police came for hooking a diver.
+  busts         Int       @default(0)
+  /// Lure-lab ingredients on hand, e.g. {"garlic": 3, "spam": 1}.
+  pantry        Json      @default("{}")
+  /// Special lures on hand: ready-made ids or crafted recipes ("c:garlic+spam") with counts.
+  tackle        Json      @default("{}")
+  /// The lure on the line; null means a plain jig.
+  equipped      String?
+  /// Ancient creatures photographed, e.g. {"coelacanth": 1}.
+  sightings     Json      @default("{}")
+  lastSightAt   DateTime?
   tripUntil     DateTime?
   lastCatchAt   DateTime?
   /// Vegetarian play: only sea vegetables come up; fish, crabs and lobsters are left alone. Never shown to others.

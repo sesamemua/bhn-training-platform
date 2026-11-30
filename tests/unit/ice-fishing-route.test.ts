@@ -109,7 +109,7 @@ test("bad requests and impossible moves are refused with the reason and the curr
   Object.assign(db.rows.get("u1"), { bucket: Array(10).fill("perch") });
   const full = await r.POST(post({ type: "catch", species: "pike" }));
   assert.equal(full.status, 409);
-  assert.equal(full.body.error, "The bucket is full. Ship it first.");
+  assert.equal(full.body.error, "The buckets are full. Ship them first.");
   assert.equal(full.body.player.bucket.length, 10);
   const broke = await r.POST(post({ type: "upgrade", kind: "snowmobile" }));
   assert.equal(broke.status, 409);
@@ -128,4 +128,17 @@ test("Plants only is saved on the player's own record and the server holds them 
   const kelp = await r.POST(post({ type: "catch", species: "seaweed" }));
   assert.equal(kelp.status, 200);
   assert.deepEqual(db.rows.get("u1").bucket, ["seaweed"]);
+});
+
+test("hooking a diver costs the whole balance in bail and the reply says how much", async () => {
+  const db = fakeDb();
+  const r = route(staff, db);
+  await r.GET();
+  Object.assign(db.rows.get("u1"), { balanceCents: 4321, earnedCents: 9000 });
+  const res = await r.POST(post({ type: "catch", species: "diver" }));
+  assert.equal(res.status, 200);
+  assert.equal(res.body.bail, 4321);
+  assert.equal(db.rows.get("u1").balanceCents, 0);
+  assert.equal(db.rows.get("u1").busts, 1);
+  assert.ok(Array.isArray(res.body.board), "the team board refreshes after a bust");
 });

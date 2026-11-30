@@ -23,6 +23,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    title: "Ice fishing: a deeper lake, a shop, a lure lab and things to build",
+    body: "The home-page lake now starts folded to a strip of shallows; **click it** to open the depths. There are **30 kinds** of catch down there: herring and mackerel schools, salmon, cod, tuna and sturgeon, squid, octopus, shrimp, flounder and sea urchins, plus 13 sea vegetables (kelp, wakame, dulse, Irish moss, sea grapes, sea lettuce, nori, sea spaghetti, bladderwrack, hijiki, arame, agar weed and samphire) that drift in slowly from the side. **Hover over anything** to see its name, what it's worth right now and a fun fact. **Shop & market** in the panel at top right opens one card with everything to spend on: plain jigs and fuel, ready-made lures, gear (more holes, a faster snowmobile, a trailer for more buckets per trip, extra buckets, a better shack and a **double hook** that can land two at once), and things to build on the ice (snowmen, a snow castle, an igloo, a hockey rink, an ice sculpture). In the **lure lab**, mix two or three odd baits real anglers use, such as SPAM, garlic, marshmallows or salted fish eyes, and see how much each recipe raises your bite chance. A fish that bites and gets away takes your lure. About one lake in five, an **ancient creature** swims through: photograph it for a museum grant. And never hook a **diver**: the police come, and bail costs everything you have.",
+    kind: "feature",
+    visibleTo: STAFF,
+    daysAgo: 0,
+  },
+  {
     title: "Ice fishing: sea vegetables and a Plants only option",
     body: "The lake now grows **seaweed** and **sea grapes** on the bed beside the lines, and **sea lettuce** drifts past. Jig next to one and the lure snags it; they sell at their own market prices on the new **Sea vegetables** tab. For the team\u2019s vegetarians there is a **Plants only** switch next to Pause: with it on, fish, crabs and lobsters are left alone, more plants grow, and only sea vegetables come up. It is saved on your own record and never shown on the team board.",
     kind: "feature",
