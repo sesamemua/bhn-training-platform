@@ -87,10 +87,11 @@ async function photoForUpload(file: File) {
   } finally { image.close(); }
 }
 
-export function PhotoEditor({ initial, automatic, height, section, cover, secondary, portrait, originalFrame = false, onApply, onRemove, onCancel }: {
+export function PhotoEditor({ initial, automatic, height, pageFrameHeight, section, cover, secondary, portrait, originalFrame = false, onApply, onRemove, onCancel }: {
   initial?: ReportPhoto;
   automatic: ReportPhoto;
   height: number;
+  pageFrameHeight?: number;
   section: string;
   cover: boolean;
   secondary: boolean;
@@ -130,7 +131,7 @@ export function PhotoEditor({ initial, automatic, height, section, cover, second
   const [imageSize, setImageSize] = useState<ImageSize | null>(null);
   const [manual, setManual] = useState(false);
   const regionDrag = useRef<{ x: number; y: number } | null>(null);
-  const previewHeight = !fixedCrop && photo.aspectRatio ? 684 / photo.aspectRatio : height;
+  const previewHeight = !fixedCrop && photo.aspectRatio ? 684 / photo.aspectRatio : originalFrame ? pageFrameHeight ?? height : height;
   const frameSize = useMemo(() => ({ width: 684, height: previewHeight }), [previewHeight]);
   const risk = photo.subject && imageSize ? headCropRisk(photo.subject, imageSize, frameSize, fixedCrop ? { ...photo, fit: "cover" } : photo) : null;
   const safe = photo.subject && imageSize && risk?.clipped ? headSafeCrop(photo.subject, imageSize, frameSize, fixedCrop ? { ...photo, fit: "cover" } : photo) : null;

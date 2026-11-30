@@ -9,7 +9,7 @@ import { REPORT_API, reportSchema, type Report, type ReportPhoto } from "@/lib/s
 import { Marked, ReportPaper, ReportRuler, useReportLayout, type Frame } from "./ReportPaper";
 import { baselineOf, reportFields, type ReportChanges } from "@/lib/symposium-report/changes";
 import { mergeReports } from "@/lib/symposium-report/merge";
-import { hasTrainingPhotoGrid, MIN_FILL_PHOTO, pagePhoto, photoPreset, portraitHeight, stripPhotos, TRAINING_TILE_PREVIEW_HEIGHT, workshopTileHeight } from "@/lib/symposium-report/photos";
+import { hasTrainingPhotoGrid, MIN_FILL_PHOTO, pagePhoto, photoPreset, portraitHeight, stripPhotos, TRAINING_TILE_PREVIEW_HEIGHT, workshopTileHeight, workshopPhotoColumns, workshopPhotos } from "@/lib/symposium-report/photos";
 import { pairedProfile } from "@/lib/symposium-report/editorial";
 import { PhotoEditor } from "./ReportPhoto";
 import { ReportCropCheck } from "./ReportCropCheck";
@@ -29,7 +29,7 @@ type Props = {
   isAdmin: boolean;
   fullPageReview?: boolean;
 };
-type PhotoEdit = { frame: Frame; initial?: ReportPhoto; automatic: ReportPhoto; height: number; slot?: string };
+type PhotoEdit = { frame: Frame; initial?: ReportPhoto; automatic: ReportPhoto; height: number; pageFrameHeight: number; slot?: string };
 const cover: Frame = { id: "cover", index: 0 };
 
 export function ReportEditor({ report: initial, revision, history, review: initialReview, recommendations, meId, isAdmin, fullPageReview = false }: Props) {
@@ -263,6 +263,12 @@ export function ReportEditor({ report: initial, revision, history, review: initi
         ? TRAINING_TILE_PREVIEW_HEIGHT
         : portraitHeight(stripPhotos(entry.page, frame.index).length);
     }
+    if (entry && slot?.startsWith("workshop-") && !pairedProfile(entry.page)) {
+      const row = slot.split("-")[1];
+      const columns = entry.page.id === "training-week" && row === "2" && workshopPhotos(entry.page, row).length === 2 ? 1 : workshopPhotoColumns(entry.page, row);
+      height = 684 * (entry.workshopHeights?.[frame.index]?.[row] ?? workshopTileHeight(entry.page)) / ((684 - 10 * (columns - 1)) / columns);
+    }
+    const pageFrameHeight = height;
     // The printed CSS can override a nominal figure height (pairs, logos, portraits).
     // Preview exactly the clicked frame rather than a generic gallery aspect ratio.
     const clicked = Array.from(window.document.getElementById(`report-frame-${frame.id}-${frame.index}`)?.querySelectorAll<HTMLElement>("[data-photo-slot]") ?? []).find(node => node.dataset.photoSlot === (slot ?? ""));
@@ -272,7 +278,7 @@ export function ReportEditor({ report: initial, revision, history, review: initi
     setEdit({
       frame, automatic, slot,
       initial: entry ? current ?? (existingHeight ? undefined : automatic) : report.cover.photo,
-      height,
+      height, pageFrameHeight,
     });
     requestAnimationFrame(() => {
       window.document.getElementById(`report-frame-${frame.id}-${frame.index}`)?.scrollIntoView({ block: "start" });
@@ -375,7 +381,7 @@ export function ReportEditor({ report: initial, revision, history, review: initi
   const controlsDisabled = !editable || !!edit || busy;
   const removable = chapter && (active.index === 0 ? report.pages.length > 1 : active.index === chapter.frames.length - 1 && chapter.page.frames === chapter.frames.length && !chapter.frames.at(-1)?.length);
   const editForm = edit && (
-    <PhotoEditor initial={edit.initial} automatic={edit.automatic} height={edit.height} section={edit.frame.id}
+    <PhotoEditor initial={edit.initial} automatic={edit.automatic} height={edit.height} pageFrameHeight={edit.pageFrameHeight} section={edit.frame.id}
       cover={edit.frame.id === "cover"} secondary={!!edit.slot} portrait={edit.slot?.startsWith("portrait-") ?? false}
       originalFrame={!!edit.slot?.startsWith("workshop-") && !!chapter && !pairedProfile(chapter.page) && !["career-conversations", "structured-networking"].includes(chapter.page.id)}
       onApply={applyPhoto} onRemove={edit.frame.id === "cover" ? undefined : removePhoto} onCancel={() => setEdit(null)} />

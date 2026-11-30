@@ -1072,4 +1072,4 @@
 /* Crop interactions are shared; original proportions are saved per photograph. */
 .photoMat[data-photo-aspect] { aspect-ratio:var(--photo-original-ratio)!important;height:auto!important; }
 .chartCenterLabel { fill:var(--report-teal);font:600 3.1px var(--sans); }
-@media(pointer:coarse) { [data-crop-handle] { width:44px!important;height:44px!important; } }
+@media(pointer:coarse) { .photoDialog [data-crop-handle] { width:44px!important;height:44px!important; } }
