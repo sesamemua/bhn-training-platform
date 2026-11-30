@@ -1,5 +1,5 @@
 /* ═════════════════════════════════════════════════════════════════
- *  Seasonal themes — Winter, Ice Fishing and Pumpkin (Halloween).
+ *  Seasonal themes — Winter and Pumpkin (Halloween).
  *
  *  Kept in their own stylesheet (imported from the root layout after
  *  globals.css) so a new season can be added or retired as one file.
@@ -111,55 +111,6 @@
   --color-amber-100:  rgba(240, 125, 31, 0.16);
 }
 
-/* ── Ice Fishing: clear black ice, lake teal, a lantern on the hut ─ */
-[data-theme="icefishing"] {
-  --popover-bg: #e6efee;
-  --bg:        #eef4f3;
-  --bg-mesh:
-    radial-gradient(at 10% 6%,   rgba(58, 154, 149, 0.12) 0px, transparent 50%),
-    radial-gradient(at 90% 18%,  rgba(157, 212, 207, 0.24) 0px, transparent 46%),
-    radial-gradient(at 78% 92%,  rgba(224, 131, 42, 0.06) 0px, transparent 40%),
-    radial-gradient(at 50% 100%, rgba(13, 52, 58, 0.10) 0px, transparent 60%);
-  --card:      rgba(251, 253, 253, 0.92);
-  --card-solid: #fbfdfd;
-  --elevated:  #e2ecea;
-  --raised:    #d4e2e0;
-  --fg:        #0d2328;        /* deep-lake ink */
-  --fg-muted:  #3d5a5f;
-  --fg-subtle: #46636a;        /* AA: 4.8:1 on raised */
-  --line:      rgba(13, 35, 40, 0.11);
-  --line-strong: rgba(13, 35, 40, 0.21);
-  --backdrop:  rgba(13, 35, 40, 0.44);
-
-  /* Lake teal. 600 (#1c6a69) + white = 6.3:1. */
-  --brand-50:  #e8f5f4;
-  --brand-100: #cceae7;
-  --brand-200: #9dd4cf;
-  --brand-300: #66b8b2;
-  --brand-400: #3a9a95;
-  --brand-500: #24807d;
-  --brand-600: #1c6a69;
-  --brand-700: #175656;
-  --brand-800: #134344;
-  --brand-900: #0e3132;
-
-  /* Crisp, cut-ice corners — tighter than any other season. */
-  --radius-sm:  5px;
-  --radius:     8px;
-  --radius-md:  8px;
-  --radius-lg:  12px;
-  --radius-xl:  16px;
-  --radius-2xl: 16px;
-  --radius-3xl: 18px;
-
-  /* Dashboard hero — the lake after dark, one lantern lit. */
-  --hero-bg:     #0c2a30;
-  --hero-mesh-1: #3a9a95;
-  --hero-mesh-2: #e0832a;
-  --hero-mesh-3: #175656;
-  --hero-mesh-4: #061719;
-}
-
 /* ── Atmospheres ─────────────────────────────────────────────────── */
 @keyframes winter-flake-fall {
   0%   { transform: translate3d(0, -8vh, 0); opacity: 0; }
@@ -211,55 +162,6 @@
   animation: seasonal-breathe 16s ease-in-out infinite;
 }
 
-/* Ice Fishing — the water under the ice along the bottom edge. */
-@keyframes icefish-swim {
-  0%   { transform: translate3d(-12vw, 0, 0); }
-  50%  { transform: translate3d(50vw, -6px, 0); }
-  100% { transform: translate3d(112vw, 0, 0); }
-}
-@keyframes icefish-bubble-rise {
-  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
-  12%  { opacity: 0.8; }
-  88%  { opacity: 0.5; }
-  100% { transform: translate3d(4px, -14vh, 0); opacity: 0; }
-}
-@keyframes icefish-jig-line { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.8); } }
-@keyframes icefish-jig-lure { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.6vh); } }
-.icefish-water {
-  position: absolute; inset: auto 0 0 0; height: 15vh;
-  background: linear-gradient(to top, rgba(13, 52, 58, 0.16), rgba(58, 154, 149, 0.07) 75%, rgba(58, 154, 149, 0));
-}
-.icefish-ice {
-  position: absolute; left: 0; right: 0; bottom: calc(15vh - 5px); height: 10px;
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(214, 236, 234, 0.65), rgba(255, 255, 255, 0));
-  animation: seasonal-breathe 14s ease-in-out infinite;
-}
-.icefish-bubble {
-  position: absolute; bottom: 0; display: block; border-radius: 9999px;
-  border: 1px solid rgba(28, 106, 105, 0.3);
-  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.9), rgba(204, 234, 231, 0.2));
-  animation: icefish-bubble-rise ease-in infinite;
-  will-change: transform;
-}
-.icefish-fish {
-  position: absolute; left: 0; display: block; color: rgba(14, 49, 50, 0.22);
-  animation: icefish-swim linear infinite;
-  will-change: transform;
-}
-.icefish-fish svg { display: block; transform: scaleX(-1); }   /* drawn facing left; swims right */
-.icefish-fish-reverse { animation-direction: reverse; }
-.icefish-fish-reverse svg { transform: none; }
-.icefish-rig { position: absolute; left: 74%; bottom: 7vh; width: 1px; height: 8vh; }
-.icefish-line {
-  position: absolute; inset: 0; background: rgba(13, 35, 40, 0.28); transform-origin: top;
-  animation: icefish-jig-line 3.2s ease-in-out infinite;
-}
-.icefish-lure {
-  position: absolute; left: -3px; bottom: -2px; width: 7px; height: 4px; border-radius: 9999px;
-  background: #e0832a;
-  animation: icefish-jig-lure 3.2s ease-in-out infinite;
-}
-
 @keyframes seasonal-breathe {
   0%, 100% { opacity: 0.7; }
   50%      { opacity: 1; }
@@ -274,5 +176,4 @@
 }
 .winter-caption  { color: rgba(27, 82, 130, 0.62); }
 .pumpkin-caption { color: rgba(110, 49, 11, 0.62); }
-.icefish-caption { color: rgba(23, 86, 86, 0.62); }
 .seasonal-caption-text { display: inline-block; animation: seasonal-caption-in 1.2s ease-out both; }

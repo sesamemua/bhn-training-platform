@@ -34,7 +34,6 @@ export const VALID_THEME_IDS = [
   "harvest",
   "pumpkin",
   "winter",
-  "icefishing",
 ] as const;
 
 export type ThemeId = (typeof VALID_THEME_IDS)[number];

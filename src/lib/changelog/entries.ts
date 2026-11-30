@@ -23,13 +23,6 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
-    title: "New theme: Ice Fishing",
-    body: "A limited-time theme is in the theme picker. **Ice Fishing** \u2014 clear black ice and lake teal, with perch drifting under the ice along the bottom of the screen, bubbles rising and a line jigging through the hole \u2014 runs until **15 March**. Nothing moves for anyone who has reduced motion turned on.",
-    kind: "feature",
-    visibleTo: ALL,
-    daysAgo: 0,
-  },
-  {
     title: "Newsletter review: a cleaner panel and a short version history",
     body: "The newsletter Review tab has been redesigned. The issue status, **Open full-page review** and **Send review request** now sit together, and **Version history** is a dated list beside them instead of a wall of buttons.\n\n**Fewer versions.** Edits made directly in the full-page reviewer autosave every few seconds, and each autosave used to create a new version. That is how one issue reached 17 versions. Now only the first edit after a save starts a new version; later autosaves are added to it. Earlier runs of autosaves show as one row, for example \"v6–16 · 11 inline edits\".\n\n**One tools card.** Share, Revise and Mailchimp actions now sit in one card with matching buttons, with the sign-off line at the bottom. Opening the next team review asks for confirmation beside the button, not in a browser pop-up.",
     kind: "improvement",

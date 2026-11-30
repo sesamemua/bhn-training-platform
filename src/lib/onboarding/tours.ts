@@ -39,18 +39,9 @@ export interface TourStep {
 
 /** Bump this whenever a new step is added below — used to re-trigger
  *  the tour for returning users with a friendlier "what's new" hint. */
-export const TOUR_VERSION = "2026.11.29";
+export const TOUR_VERSION = "2026.11.26";
 
 export const TOUR_STEPS: TourStep[] = [
-  {
-    id: "themes.icefishing",
-    title: "Ice Fishing theme",
-    body: "A new seasonal theme is in the theme picker: **Ice Fishing**, with perch drifting under the ice and a line jigging through the hole.",
-    path: "/dashboard",
-    placement: "center",
-    roles: ["trainee", "evaluating", "employer", "instructor", "admin", "superadmin"],
-    since: "2026.11.29",
-  },
   {
     id: "newsletter.review-redesign",
     title: "Newsletter review, tidied up",
