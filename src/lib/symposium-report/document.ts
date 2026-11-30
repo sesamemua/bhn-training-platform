@@ -24,6 +24,7 @@ const reportPhoto = z.object({
   y: z.number().int().min(0).max(100),
   fit: z.enum(["cover", "portrait", "whole"]),
   // Optional, so copies saved before these existed still load.
+  aspectRatio: z.number().min(.1).max(10).optional(),
   zoom: z.number().int().min(50).max(300).optional(),
   rotate: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).optional(),
   flip: z.boolean().optional(),

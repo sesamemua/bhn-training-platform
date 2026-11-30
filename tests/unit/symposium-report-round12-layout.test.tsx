@@ -30,9 +30,9 @@ test('percentage charts retain legends and data while showing an accurate center
   const report={cover:{title:'Report',theme:'Theme',date:'October'},pages:[page],back:{title:'Connect',text:'Community'}};
   const html=renderToStaticMarkup(React.createElement(mod.exports.ReportPaper,{report,layout:[{page,columns:1,frames:[[]],photoHeights:[0],hasWorkshops:false}],active:{id:'cover',index:0},ready:false,edit:null,recommendations:{},onSelect(){},onTyping(){}}));
   const doc=new JSDOM(html).window.document,chart=doc.querySelector('[data-dual="true"]')!;
-  assert.equal(chart.querySelector('svg text')?.textContent,'258');
+  assert.deepEqual([...chart.querySelectorAll('svg text')].map(n=>n.textContent),['Attendees','258','Participant','mix']);
   assert.doesNotMatch(chart.textContent!,/Organization profile|HQP and professional participation/);
   assert.match(chart.getAttribute('aria-label')! ,/258 attendees/);
-  assert.match(chart.textContent!,/Academic77%Industry18%Government5%HQP64%Professional36%/);
+  assert.match(chart.textContent!,/Academic77%Industry18%Government5%ParticipantmixHQP64%Professional36%/);
   assert.deepEqual(page.registration!.categories.map(c=>c.count),[198,46,14]);
 });

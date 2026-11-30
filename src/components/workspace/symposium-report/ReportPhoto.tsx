@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from "react";
 import { FlipHorizontal2, RotateCcw, RotateCw, Trash2, Undo2 } from "lucide-react";
 import type { ReportPhoto } from "@/lib/symposium-report/document";
 import { photoAdjust, photoCaption, photoLabel, REPORT_ASSETS } from "@/lib/symposium-report/photos";
 import { REPORT_API } from "@/lib/symposium-report/document";
 import { PHOTO_UPLOAD_LIMIT, type GalleryEntry, type GalleryGroup } from "@/lib/symposium-report/gallery";
+import { createCropBox } from "@/lib/images/crop-box";
+import { reportCropRect, reportCropPlacement } from "@/lib/images/report-crop-box";
 import { headCropRisk, headSafeCrop, primaryHead, clamp, type HeadRegion, type ImageSize } from "@/lib/images/head-crop";
 import { detectHeads } from "@/lib/images/detect-heads";
 import styles from "./report.module.css";
@@ -34,13 +36,14 @@ export function PhotoFigure({ photo, height, lead = false, caption = true, slot 
     return () => observer.disconnect();
   }, [photo, size]);
   const style = {
-    aspectRatio: `684 / ${height}`,
+    aspectRatio: photo.aspectRatio ? String(photo.aspectRatio) : `684 / ${height}`,
+    "--photo-original-ratio": photo.aspectRatio ? String(photo.aspectRatio) : undefined,
     "--photo-background": `url("${source}")`,
     "--photo-focus": `${photo.x}% ${photo.y}%`,
   } as CSSProperties;
   return (
     <figure className={lead ? styles.photo : styles.fillPhoto} data-report-photo={photo.file} data-photo-slot={slot} data-head-clipped={photo.subject && clipped || undefined}>
-      <div ref={mat} className={styles.photoMat} style={style} data-fit={photo.fit} data-turned={photoAdjust(photo).turned || undefined}>
+      <div ref={mat} className={styles.photoMat} style={style} data-fit={photo.fit} data-photo-aspect={photo.aspectRatio || undefined} data-turned={photoAdjust(photo).turned || undefined}>
         {/* eslint-disable-next-line @next/next/no-img-element -- same authenticated artwork for preview and print */}
         <img src={source} alt={label} style={adjustStyle(photo)} onLoad={event => { const img = event.currentTarget; setSize({ width: img.naturalWidth, height: img.naturalHeight }); }} />
         {photo.subject && clipped && <span className={`${styles.headWarning} report-screen-only`}>Main head is cropped · adjust photo</span>}
@@ -84,7 +87,7 @@ async function photoForUpload(file: File) {
   } finally { image.close(); }
 }
 
-export function PhotoEditor({ initial, automatic, height, section, cover, secondary, portrait, onApply, onRemove, onCancel }: {
+export function PhotoEditor({ initial, automatic, height, section, cover, secondary, portrait, originalFrame = false, onApply, onRemove, onCancel }: {
   initial?: ReportPhoto;
   automatic: ReportPhoto;
   height: number;
@@ -92,6 +95,8 @@ export function PhotoEditor({ initial, automatic, height, section, cover, second
   cover: boolean;
   secondary: boolean;
   portrait: boolean;
+  /** Only free session-photo rows can change frame shape; covers and designed grids retain theirs. */
+  originalFrame?: boolean;
   onApply: (photo: ReportPhoto | undefined) => void;
   /** Take the photo off the page; absent on the cover. */
   onRemove?: () => void;
@@ -125,9 +130,31 @@ export function PhotoEditor({ initial, automatic, height, section, cover, second
   const [imageSize, setImageSize] = useState<ImageSize | null>(null);
   const [manual, setManual] = useState(false);
   const regionDrag = useRef<{ x: number; y: number } | null>(null);
-  const frameSize = { width: 684, height };
+  const previewHeight = !fixedCrop && photo.aspectRatio ? 684 / photo.aspectRatio : height;
+  const frameSize = useMemo(() => ({ width: 684, height: previewHeight }), [previewHeight]);
   const risk = photo.subject && imageSize ? headCropRisk(photo.subject, imageSize, frameSize, fixedCrop ? { ...photo, fit: "cover" } : photo) : null;
   const safe = photo.subject && imageSize && risk?.clipped ? headSafeCrop(photo.subject, imageSize, frameSize, fixedCrop ? { ...photo, fit: "cover" } : photo) : null;
+  const cropHost = useRef<HTMLDivElement>(null);
+  const cropBox = useRef<ReturnType<typeof createCropBox> | null>(null);
+  const cropModel = useRef({ photo, imageSize, frameSize, manual });
+  useEffect(() => { cropModel.current = { photo, imageSize, frameSize, manual }; cropBox.current?.refresh(); }, [photo, imageSize, frameSize, manual]);
+  useEffect(() => {
+    const host = cropHost.current;
+    if (!host) return;
+    const api = createCropBox({ host,
+      read: () => { const m = cropModel.current; return m.imageSize ? reportCropRect(m.photo, m.imageSize, m.frameSize) : { left: 0, top: 0, width: 1, height: 1 }; },
+      write: rect => { const m = cropModel.current; if (m.imageSize) setSelected({ ...m.photo, ...reportCropPlacement(rect, m.photo, m.imageSize, m.frameSize) }); },
+      ratio: () => { const m = cropModel.current, turned = m.photo.rotate === 90 || m.photo.rotate === 270; return m.imageSize ? (turned ? m.frameSize.height / m.frameSize.width : m.frameSize.width / m.frameSize.height) / (m.imageSize.width / m.imageSize.height) : undefined; },
+      minimum: () => { const m = cropModel.current; if (!m.imageSize) return { width: .1, height: .1 }; const base = reportCropRect({ ...m.photo, fit: "cover", zoom: 300 }, m.imageSize, m.frameSize); return { width: base.width, height: base.height }; },
+      disabled: () => cropModel.current.manual || !cropModel.current.imageSize,
+    });
+    cropBox.current = api;
+    return () => { api.destroy(); cropBox.current = null; };
+  }, [photo.file]);
+  const resetOriginal = () => {
+    setSelected({ ...photo, x: 50, y: 50, zoom: undefined, rotate: undefined, flip: undefined,
+      fit: fixedCrop ? "cover" : "whole", aspectRatio: originalFrame && imageSize ? imageSize.width / imageSize.height : undefined });
+  };
   async function analyze() {
     const image = original.current;
     if (!image?.complete || !image.naturalWidth) return;
@@ -247,8 +274,8 @@ export function PhotoEditor({ initial, automatic, height, section, cover, second
           {error && <p role="alert" className={styles.error}>{error}</p>}
         </div>
         <div className={styles.photoPreview}>
-          <p className={styles.photoPreviewLabel}>Full source · choose the main subject</p>
-          <div className={styles.sourcePreview} data-mark-head={manual || undefined}
+          <p className={styles.photoPreviewLabel}>Full source · drag or resize the crop box</p>
+          <div ref={cropHost} className={styles.sourcePreview} data-mark-head={manual || undefined}
             onPointerDown={event => { if (!manual) return; regionDrag.current = markPoint(event); event.currentTarget.setPointerCapture(event.pointerId); }}
             onPointerUp={event => { const from = regionDrag.current; regionDrag.current = null; if (!manual || !from) return; const to = markPoint(event); const width = Math.abs(to.x - from.x), headHeight = Math.abs(to.y - from.y); if (width > .01 && headHeight > .01) adjust({ subject: { x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), width, height: headHeight, source: "manual" } }); setManual(false); }} onPointerCancel={() => { regionDrag.current = null; }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- same-origin source analyzed entirely in the browser */}
@@ -268,10 +295,10 @@ export function PhotoEditor({ initial, automatic, height, section, cover, second
             head[key] = clamp(Number(event.target.value) / 100, key === "width" || key === "height" ? .01 : 0, maximum); adjust({ subject: head });
           }} /></label>)}</fieldset>}
           <p role="status" className={styles.detectionNote}>{checking ? "Checking source faces locally…" : detectionNote}</p>
-          <p className={styles.photoPreviewLabel}>Actual report frame · {Math.round(684 / height * 100) / 100}:1</p>
-          <div className={styles.photoDrag} style={{ "--photo-preview-ratio": 684 / height } as CSSProperties} onPointerDown={startDrag} onPointerMove={moveDrag}
+          <p className={styles.photoPreviewLabel}>Actual report frame · {Math.round(684 / previewHeight * 100) / 100}:1</p>
+          <div className={styles.photoDrag} style={{ "--photo-preview-ratio": 684 / previewHeight } as CSSProperties} onPointerDown={startDrag} onPointerMove={moveDrag}
             onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} title="Drag to move the crop">
-            <PhotoFigure photo={fixedCrop ? { ...photo, fit: "cover" } : photo} height={height} caption={false} />
+            <PhotoFigure photo={fixedCrop ? { ...photo, fit: "cover" } : photo} height={previewHeight} caption={false} />
           </div>
           {risk && <div role="status" className={risk.clipped ? styles.cropRisk : styles.cropSafe}>
             {risk.clipped ? "The selected main head is cut off in the report frame." : "The selected main head fits inside the report frame."}
@@ -286,8 +313,14 @@ export function PhotoEditor({ initial, automatic, height, section, cover, second
               <button type="button" onClick={() => turn(90)} title="Rotate right"><RotateCw size={14} aria-hidden /> Rotate right</button>
             </>}
             <button type="button" aria-pressed={!!photo.flip} onClick={() => adjust({ flip: photo.flip ? undefined : true })}><FlipHorizontal2 size={14} aria-hidden /> Flip</button>
-            <button type="button" onClick={() => adjust({ x: 50, y: 50, zoom: undefined, rotate: undefined, flip: undefined })}><Undo2 size={14} aria-hidden /> Reset</button>
+            <button type="button" onClick={resetOriginal}><Undo2 size={14} aria-hidden /> Reset to original</button>
           </div>
+          {originalFrame && <label>Frame proportions
+            <select aria-label="Frame proportions" value={photo.aspectRatio ? "original" : "page"} onChange={event => { if (event.target.value === "original") resetOriginal(); else adjust({ aspectRatio: undefined, fit: "cover" }); }}>
+              <option value="page">Page frame</option><option value="original">Original photo</option>
+            </select>
+          </label>}
+          <p className={styles.detectionNote}>Drag inside the crop box to move it, or resize a corner. Arrow keys also adjust the focused box or corner. Apply photo saves the result.</p>
           {!cover && <label>Caption
             <input type="text" maxLength={120} value={photo.caption ?? ""} placeholder="Optional caption"
               onChange={(e) => adjust({ caption: e.target.value })} />

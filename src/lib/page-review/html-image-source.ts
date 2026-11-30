@@ -1,6 +1,9 @@
+import { createCropBox } from '../images/crop-box';
+
 /** Newsletter image controls stage safe document edits; Save revision remains explicit. */
 export function htmlImageSource(): string {
   return String.raw`
+  var createReviewCropBox = (function(__name){return (${createCropBox.toString()});})(function(value){return value;});
   var htmlImagePatches=new Map(),htmlImageEditor=null;
   var htmlImageOriginals=originalReviewImages.map(function(img){return {node:img,attrs:Array.from(img.attributes).map(function(a){return [a.name,a.value];}),sources:img.closest('picture')?Array.from(img.closest('picture').querySelectorAll('source')).map(function(source){return {node:source,media:source.getAttribute('media')};}):[],src:img.getAttribute('src')||'',alt:img.getAttribute('alt')||''};});
   function htmlImageDirty(){return htmlImagePatches.size>0;}
@@ -30,6 +33,7 @@ export function htmlImageSource(): string {
   function transformedHtmlImage(editor){var t=imageTransform(editor);return t.rotate!==0||t.flipX||t.flipY||t.crop.left!==0||t.crop.top!==0||t.crop.width!==1||t.crop.height!==1;}
   function refreshHtmlImagePreview(editor){
     if(htmlImageEditor!==editor)return;
+    if(editor.cropBox)editor.cropBox.refresh();
     var image=editor.source,t;
     try{t=imageTransform(editor);}catch(error){showHtmlImageError(editor,error.message);return;}
     editor.rotateLabel.textContent=t.rotate+'°';editor.flipHorizontal.setAttribute('aria-pressed',String(t.flipX));editor.flipVertical.setAttribute('aria-pressed',String(t.flipY));
@@ -50,7 +54,7 @@ export function htmlImageSource(): string {
     Object.keys(editor.cropFields).forEach(function(key){editor.cropFields[key].value=key==='width'||key==='height'?'100':'0';});refreshHtmlImagePreview(editor);
   }
   function loadHtmlImageSource(editor,url){
-    editor.src=url;editor.canvas.hidden=true;editor.fallback.hidden=false;editor.fallback.src=url;
+    editor.src=url;if(editor.cropOriginal)editor.cropOriginal.src=url;editor.canvas.hidden=true;editor.fallback.hidden=false;editor.fallback.src=url;
     var source=new Image();editor.source=source;source.onload=function(){refreshHtmlImagePreview(editor);};source.onerror=function(){if(htmlImageEditor===editor)showHtmlImageError(editor,'The picture preview could not load. You can still replace it.');};source.src=url;
   }
   function setHtmlImageBusy(editor,busy){
@@ -117,7 +121,7 @@ export function htmlImageSource(): string {
     var index=originalReviewImages.indexOf(img);if(index<0)return;closeHtmlImageEditor();
     var original=htmlImageOriginals[index],pending=htmlImagePatches.get(index),metadata=(inlineEdit.images||[]).find(function(item){return item.index===index;});
     var dialog=createHtmlReviewDialog('Edit picture'),editor={dialog:dialog,index:index,src:img.getAttribute('src')||'',assetId:pending&&pending.patch.assetId||metadata&&metadata.assetId||null,busy:false,abort:null,widthChanged:false,alignChanged:false,rotate:0,flipX:false,flipY:false,cropFields:{}};htmlImageEditor=editor;
-    dialog.node.classList.add('bhn-rv-html-image-dialog');dialog.onClose=function(){if(editor.abort)editor.abort.abort();if(htmlImageEditor===editor)htmlImageEditor=null;renderCommentCopy();};
+    dialog.node.classList.add('bhn-rv-html-image-dialog');dialog.onClose=function(){if(editor.cropBox)editor.cropBox.destroy();if(editor.abort)editor.abort.abort();if(htmlImageEditor===editor)htmlImageEditor=null;renderCommentCopy();};
     var intro=make('p','bhn-rv-html-image-help','Replace, crop or adjust this picture. Apply changes here, then Save revision to keep them.');dialog.body.appendChild(intro);
     var layout=make('div','bhn-rv-html-image-workbench'),controls=make('div','bhn-rv-html-image-controls'),preview=make('div','bhn-rv-html-image-preview');layout.append(controls,preview);dialog.body.appendChild(layout);
     var upload=htmlImageField('Replace picture from your device','file','');upload.input.accept='image/png,image/jpeg,image/webp,image/gif';editor.upload=upload.input;upload.input.addEventListener('change',function(){void uploadHtmlImage(editor,upload.input.files&&upload.input.files[0]);});controls.appendChild(upload.wrap);
@@ -132,6 +136,10 @@ export function htmlImageSource(): string {
     editor.transformTools=make('div','bhn-rv-html-image-transform');editor.transformTools.setAttribute('role','group');editor.transformTools.setAttribute('aria-label','Rotate and flip picture');
     editor.rotateLabel=make('span','bhn-rv-html-image-angle','0°');editor.transformTools.appendChild(htmlImageButton('Rotate left',function(){editor.rotate=(editor.rotate+270)%360;refreshHtmlImagePreview(editor);}));editor.transformTools.appendChild(htmlImageButton('Rotate right',function(){editor.rotate=(editor.rotate+90)%360;refreshHtmlImagePreview(editor);}));editor.transformTools.appendChild(editor.rotateLabel);
     editor.flipHorizontal=htmlImageButton('Flip horizontally',function(){editor.flipX=!editor.flipX;refreshHtmlImagePreview(editor);});editor.flipVertical=htmlImageButton('Flip vertically',function(){editor.flipY=!editor.flipY;refreshHtmlImagePreview(editor);});editor.transformTools.append(editor.flipHorizontal,editor.flipVertical,htmlImageButton('Reset crop and rotation',function(){resetHtmlImageTransform(editor);}));controls.appendChild(editor.transformTools);
+    preview.appendChild(make('p','bhn-rv-html-image-help','Crop selection · drag to move, resize the corners, or use arrow keys'));
+    var cropStage=make('div');cropStage.style.cssText='display:inline-block;max-width:100%;line-height:0;';editor.cropOriginal=make('img');editor.cropOriginal.alt='Full uncropped source';editor.cropOriginal.draggable=false;editor.cropOriginal.style.cssText='display:block;max-width:100%;max-height:320px;width:auto;height:auto;margin:0;';cropStage.append(editor.cropOriginal);preview.append(cropStage);
+    editor.cropBox=createReviewCropBox({host:cropStage,read:function(){return imageTransform(editor).crop;},write:function(rect){Object.keys(rect).forEach(function(key){editor.cropFields[key].value=String(Math.round(rect[key]*1000)/10);});refreshHtmlImagePreview(editor);},disabled:function(){return !editor.assetId||editor.busy;}});
+    controls.appendChild(htmlImageButton('Reset to original',function(){resetHtmlImageTransform(editor);}));
     preview.appendChild(make('p','bhn-rv-html-image-help','Picture preview'));editor.canvas=make('canvas');editor.canvas.setAttribute('role','img');editor.canvas.setAttribute('aria-label','Preview of picture with crop and rotation');editor.canvas.hidden=true;editor.fallback=make('img');editor.fallback.alt='Picture preview';preview.append(editor.canvas,editor.fallback);preview.appendChild(make('p','bhn-rv-html-image-help','Crop and rotation are saved into a new image so email clients show the same result. The original remains in review history.'));
     editor.error=make('p','bhn-rv-html-image-error');editor.error.setAttribute('role','alert');editor.error.hidden=true;editor.status=make('p','bhn-rv-html-image-help');editor.status.setAttribute('role','status');dialog.body.append(editor.error,editor.status);
     var removal=make('div','bhn-rv-html-image-remove-confirm');removal.hidden=true;removal.appendChild(make('p','','Remove this picture from the newsletter? Its previous version stays in review history.'));removal.append(htmlImageButton('Keep picture',function(){removal.hidden=true;}),htmlImageButton('Confirm removal',function(){if(!editor.busy)stageHtmlImage(editor,true);}));dialog.body.appendChild(removal);

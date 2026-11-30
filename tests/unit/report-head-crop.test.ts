@@ -51,7 +51,7 @@ test("editor uses actual frame geometry, a full source view and manual keyboard-
   const photo = readFileSync("src/components/workspace/symposium-report/ReportPhoto.tsx", "utf8");
   const detector = readFileSync("src/lib/images/detect-heads.ts", "utf8");
   assert.match(editor, /actual\.height \/ actual\.width/);
-  assert.match(photo, /Full source · choose the main subject/); assert.match(photo, /Actual report frame/);
+  assert.match(photo, /Full source · drag or resize the crop box/); assert.match(photo, /Actual report frame/);
   assert.match(photo, /Protected head box · source image percent/); assert.match(photo, /type="number"/);
   assert.match(detector, /\/vendor\/mediapipe-face/); assert.doesNotMatch(detector, /https:\/\/|fetch\([^)]*image/);
 });

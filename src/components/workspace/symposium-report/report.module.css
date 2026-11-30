@@ -889,7 +889,7 @@
 
 /* The editor previews the measured print frame and protects only its selected main subject. */
 .photoPreviewLabel { margin:0;font-size:12px;font-weight:750;color:var(--report-teal); }
-.sourcePreview { position:relative;max-height:28dvh;width:fit-content;max-width:100%;margin-inline:auto;touch-action:auto; }
+.sourcePreview { position:relative;height:fit-content;min-height:fit-content;max-height:28dvh;width:fit-content;max-width:100%;margin-inline:auto;touch-action:auto; }
 .sourcePreview>img { display:block;max-width:100%;max-height:28dvh;width:auto;height:auto; }
 .sourcePreview[data-mark-head] { cursor:crosshair;touch-action:none; }
 .protectedHead { position:absolute;box-sizing:border-box;border:2px solid #29a56a;background:#29a56a18;pointer-events:none; }
@@ -1068,3 +1068,8 @@
 .chapter[data-section="symposium-at-a-glance"][data-audience="true"][data-figure="chart"]:not([data-continued="true"]) { --figure-height:280px; }
 
 .chapter[data-section="symposium-at-a-glance"] .registration[data-dual="true"] svg { width:160px;height:160px; }
+
+/* Crop interactions are shared; original proportions are saved per photograph. */
+.photoMat[data-photo-aspect] { aspect-ratio:var(--photo-original-ratio)!important;height:auto!important; }
+.chartCenterLabel { fill:var(--report-teal);font:600 3.1px var(--sans); }
+@media(pointer:coarse) { [data-crop-handle] { width:44px!important;height:44px!important; } }

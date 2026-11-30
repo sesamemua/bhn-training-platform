@@ -36,7 +36,7 @@ export function teamGroup(page: ReportPage, block: Block) {
 }
 
 /** Requested publication links; report text stays the editable source. */
-export const editorialAction = (page: ReportPage, block: Block) => page.id === 'program-impact' && block.text.trim() === 'BioHubNet Online Training Platform' ? 'https://app.biohubnet.ca/userlogin/'
+export const editorialAction = (page: ReportPage, block: Block) => page.id === 'program-impact' && /^(Open )?BioHubNet Online Training Platform$/.test(block.text.trim()) ? 'https://app.biohubnet.ca/userlogin/'
   : page.id === 'symposium-feedback' && block.text.trim() === 'Complete the Annual Symposium feedback form' ? 'https://docs.google.com/forms/d/e/1FAIpQLSeDtLSMZESQ849RL-pA4NU5TihYwxojHrdW5jMnSyVCfUdZKg/viewform'
   : publicationPage(page) && block.text.startsWith('BioHubNet is funded by the Canada Biomedical Research Fund (CBRF).') ? 'https://sshrc-crsh.canada.ca/funding-financement/cbrf-frbc/index-eng.aspx' : undefined;
 

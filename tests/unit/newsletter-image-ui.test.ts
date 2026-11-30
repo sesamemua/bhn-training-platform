@@ -136,3 +136,15 @@ test("opening and applying an unchanged image is a no-op, and invalid crops are 
   assert.equal(win.document.body.innerHTML, original);
   dom.window.close();
 });
+
+test('shared crop box stages adjustments only on Apply and Reset to original restores the complete source', () => {
+  const { dom, win, img, original } = fixture();
+  win.openHtmlImageEditor(img);const editor=win.htmlImageEditor;
+  const handle=editor.dialog.node.querySelector('[data-crop-handle="se"]');
+  handle.dispatchEvent(new win.KeyboardEvent('keydown',{key:'ArrowLeft',shiftKey:true,bubbles:true}));
+  assert.equal(editor.cropFields.width.value,'95');assert.equal(win.htmlImageDirty(),false);assert.equal(img.getAttribute('src'),'https://cdn.example.com/original.png');
+  editor.rotate=90;editor.flipX=true;
+  (Array.from(editor.dialog.node.querySelectorAll('button')) as HTMLButtonElement[]).find(b=>b.textContent==='Reset to original')!.click();
+  assert.equal(editor.cropFields.left.value,'0');assert.equal(editor.cropFields.top.value,'0');assert.equal(editor.cropFields.width.value,'100');assert.equal(editor.cropFields.height.value,'100');assert.equal(editor.rotate,0);assert.equal(editor.flipX,false);
+  win.closeHtmlImageEditor();assert.equal(win.document.body.innerHTML,original);assert.equal(win.htmlImageDirty(),false);dom.window.close();
+});

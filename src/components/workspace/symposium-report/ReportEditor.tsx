@@ -10,6 +10,7 @@ import { Marked, ReportPaper, ReportRuler, useReportLayout, type Frame } from ".
 import { baselineOf, reportFields, type ReportChanges } from "@/lib/symposium-report/changes";
 import { mergeReports } from "@/lib/symposium-report/merge";
 import { hasTrainingPhotoGrid, MIN_FILL_PHOTO, pagePhoto, photoPreset, portraitHeight, stripPhotos, TRAINING_TILE_PREVIEW_HEIGHT, workshopTileHeight } from "@/lib/symposium-report/photos";
+import { pairedProfile } from "@/lib/symposium-report/editorial";
 import { PhotoEditor } from "./ReportPhoto";
 import { ReportCropCheck } from "./ReportCropCheck";
 import { ReportReviewShare } from "./ReportReviewShare";
@@ -376,6 +377,7 @@ export function ReportEditor({ report: initial, revision, history, review: initi
   const editForm = edit && (
     <PhotoEditor initial={edit.initial} automatic={edit.automatic} height={edit.height} section={edit.frame.id}
       cover={edit.frame.id === "cover"} secondary={!!edit.slot} portrait={edit.slot?.startsWith("portrait-") ?? false}
+      originalFrame={!!edit.slot?.startsWith("workshop-") && !!chapter && !pairedProfile(chapter.page) && !["career-conversations", "structured-networking"].includes(chapter.page.id)}
       onApply={applyPhoto} onRemove={edit.frame.id === "cover" ? undefined : removePhoto} onCancel={() => setEdit(null)} />
   );
 

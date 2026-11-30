@@ -3,7 +3,7 @@
 import { Fragment, useLayoutEffect, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode, type RefCallback } from "react";
 import type { Registration, Report, ReportPage, ReportPhoto } from "@/lib/symposium-report/document";
 import { paginate, replaceReportBlock, reportBlocks, type Block } from "@/lib/symposium-report/paginate";
-import { hasLeadPhoto, hasPairedPhotos, hasTrainingPhotoGrid, MAX_PHOTO_HEIGHT, MIN_FILL_PHOTO, pagePhoto, photoLabel, photoRemoved, PHOTO_CAPTION_SPACE, PHOTO_GAP, photoPreset, photoRowHeight, portraitHeight, portraitPhotos, REPORT_ASSETS, stripPhotos, trainingPhotoGridSpace, TRAINING_TILE_PREVIEW_HEIGHT, workshopPhotos, workshopTileHeight, workshopPhotoColumns } from "@/lib/symposium-report/photos";
+import { hasLeadPhoto, hasPairedPhotos, hasTrainingPhotoGrid, MAX_PHOTO_HEIGHT, MIN_FILL_PHOTO, pagePhoto, photoLabel, photoRemoved, PHOTO_CAPTION_SPACE, PHOTO_GAP, photoPreset, photoRowHeight, portraitHeight, portraitPhotos, REPORT_ASSETS, stripPhotos, trainingPhotoGridSpace, TRAINING_TILE_PREVIEW_HEIGHT, workshopPhotos, workshopTileHeight, workshopPhotoColumns, workshopPhotoSpace } from "@/lib/symposium-report/photos";
 import { marks as diffMarks, marksByRange, reportFields, type Mark, type ReportChanges } from "@/lib/symposium-report/changes";
 import { changePassages } from "@/lib/symposium-report/change-passages";
 import { ReportChangePopup } from "./ReportChangePopup";
@@ -38,7 +38,8 @@ function RegistrationChart({ chart, showSource, inline, change }: {
             return <circle key={index} cx="21" cy="21" r="15.9154943" fill="none" stroke={categoryColors[index]} strokeWidth="8"
               pathLength="100" strokeDasharray={`${share} ${100 - share}`} strokeDashoffset={-offset} transform="rotate(-90 21 21)" />;
           })}
-          <text x="21" y="21" dominantBaseline="central" textAnchor="middle" className={styles.chartTotal}>{total}</text>
+          <text x="21" y="17" textAnchor="middle" className={styles.chartCenterLabel}>Attendees</text>
+          <text x="21" y="25" textAnchor="middle" className={styles.chartTotal}>{total}</text>
         </svg>
         <dl className={styles.chartLegend}>
           {chart.categories.map(({ count, label }, index) => (
@@ -58,6 +59,8 @@ function RegistrationChart({ chart, showSource, inline, change }: {
             <circle cx="21" cy="21" r="15.9154943" fill="none" stroke={sectorColors[1]} strokeWidth="8" />
             <circle cx="21" cy="21" r="15.9154943" fill="none" stroke={sectorColors[0]} strokeWidth="8" pathLength="100"
               strokeDasharray={`${chart.audience.trainees / (chart.audience.trainees + chart.audience.professionals) * 100} 100`} transform="rotate(-90 21 21)" />
+            <text x="21" y="19" textAnchor="middle" className={styles.chartCenterLabel}>Participant</text>
+            <text x="21" y="24" textAnchor="middle" className={styles.chartCenterLabel}>mix</text>
           </svg>
           <dl className={styles.chartLegend}>
             <div><dt><i style={{ background: sectorColors[0] }} />HQP</dt><dd>{(chart.audience.trainees / (chart.audience.trainees + chart.audience.professionals) * 100).toFixed(0)}%</dd></div>
@@ -224,8 +227,7 @@ export function useReportLayout(report: Report, approved: boolean) {
             } else row.append(...nodes, space);
             return [row];
           }
-          const rows = page.id === "training-week" && block.photoRow === "2" && photos.length === 2 ? 2 : Math.ceil(photos.length / workshopPhotoColumns(page, block.photoRow));
-          space.style.height = `${rows * (height + (page.showCaptions === false ? 0 : PHOTO_CAPTION_SPACE)) + (rows - 1) * 10 + PHOTO_GAP}px`;
+          space.style.height = `${workshopPhotoSpace(page, block.photoRow)}px`;
           nodes.push(space);
         }
         if (page.id === "symposium-feedback" && editorialAction(page, block)) {

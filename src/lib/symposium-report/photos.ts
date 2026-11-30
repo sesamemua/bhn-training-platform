@@ -149,3 +149,16 @@ export function workshopPhotoColumns(page: ReportPage, row?: string) {
   if (page.id === "symposium-at-a-glance") return 1;
   return workshopPhotos(page, row).length === 3 && ["training-week", "pitch-competition"].includes(page.id) ? 3 : 2;
 }
+
+/** Actual workshop rows, including an explicitly selected original photo aspect ratio. */
+export function workshopPhotoSpace(page: ReportPage, row?: string) {
+  const photos = workshopPhotos(page, row);
+  const columns = page.id === "training-week" && row === "2" && photos.length === 2 ? 1 : workshopPhotoColumns(page, row);
+  const width = (684 - 10 * (columns - 1)) / columns;
+  let total = 0;
+  for (let i = 0; i < photos.length; i += columns) {
+    total += Math.max(...photos.slice(i, i + columns).map(([, photo]) => photo.aspectRatio ? width / photo.aspectRatio : workshopTileHeight(page))) + (page.showCaptions === false ? 0 : PHOTO_CAPTION_SPACE);
+    if (i > 0) total += 10;
+  }
+  return total + (photos.length ? PHOTO_GAP : 0);
+}
