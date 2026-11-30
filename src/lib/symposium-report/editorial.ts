@@ -3,7 +3,16 @@ import type { ReportPage } from './document';
 
 export const publicationPage = (page: ReportPage) => page.id === 'publication-leadership' || page.id === 'publication-team';
 export const pairedProfile = (page: ReportPage) => page.id === 'venturelift' || page.id === 'annual-symposium' || page.id === 'program-impact' || publicationPage(page);
-export function editorialParts(page: ReportPage, block: Block): { text: string; kind: string }[] {
+export function editorialParts(page: ReportPage, block: Block): { text: string; kind: string; href?: string }[] {
+  if (page.id === 'pitch-competition' && block.kind === 'bullet' && /^(Brian Lu|Areej Zaidi|Zhengyanyan Leo Li|Polina Kargapovola) - /.test(block.text)) {
+    const at = block.text.indexOf('\n');
+    return at < 0 ? [{ text: block.text, kind: 'panelLabel' }] : [{ text: block.text.slice(0, at), kind: 'panelLabel' }, { text: block.text.slice(at), kind: '' }];
+  }
+  if (page.id === 'pitch-competition' && block.kind === 'paragraph' && block.text.startsWith('All the pitching companies') && block.text.includes('Life Sciences Central')) {
+    const at = block.text.indexOf('Life Sciences Central'), label = 'Life Sciences Central';
+    return [{ text: block.text.slice(0, at), kind: '' }, { text: label, kind: 'inlineLink', href: 'https://lifesciencescentral.ca/' }, { text: block.text.slice(at + label.length), kind: '' }];
+  }
+  if (block.kind === 'paragraph' && !/^(Moderator|Panelists|Discussion Leads?):/.test(block.text) && ((['structured-networking', 'discussion', 'symposium-feedback'].includes(page.id) && block.start === 0) || page.id === 'symposium-feedback' && block.text === 'Your responses go to the BioHubNet event-planning team.')) return [{ text: block.text, kind: 'panelLabel' }];
   if (/^(Moderator|Panelists|Discussion Leads?):/.test(block.text)) {
     return block.text.split(/((?:^|\n)(?:Moderator|Panelists|Discussion Leads?):)/).filter(Boolean).map(text => ({ text, kind: /^(Moderator|Panelists|Discussion Leads?):$/.test(text.trim()) ? 'panelLabel' : '' }));
   }

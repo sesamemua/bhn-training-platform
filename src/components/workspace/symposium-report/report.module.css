@@ -1082,3 +1082,10 @@
 .founderVisual,.founderCopy { min-width:0; }
 .founderVisual figure { margin:0; }
 .founderVisual figcaption { height:34px;overflow:hidden;overflow-wrap:anywhere; }
+
+/* Round 15 emphasis keeps every paragraph a single editable target. */
+.chapter[data-section="symposium-at-a-glance"] .pageIntro,
+.chapter[data-section="venturelift"] .pageIntro { font-weight:750; }
+.chapter[data-section="publication-leadership"][data-team-spread="true"] .pageIntro { font-size:15px;line-height:1.3;font-weight:700; }
+.chapter[data-section="career-conversations"] .mentorGroup { background:rgb(23 104 121 / 6%); }
+.inlineLink { color:var(--report-teal);text-decoration:underline;text-underline-offset:2px;font:inherit; }

@@ -118,7 +118,7 @@ export function workshopTileHeight(page: ReportPage, row?: string) {
   if (page.id === "venturelift") return 180;
   if (page.id === "program-impact") return 72;
   if (page.id === "training-week") return 116;
-  if (page.id === "pitch-competition") return row === "4" ? 230 : 142;
+  if (page.id === "pitch-competition") return row === "4" ? 150 : 142;
   if (page.id === "annual-symposium") return 175;
   if (page.id === "structured-networking") return 140;
   if (page.id === "professional-development") return 214;

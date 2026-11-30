@@ -65,7 +65,7 @@ function RegistrationChart({ chart, showSource, inline, change }: {
           </svg>
           <dl className={styles.chartLegend}>
             <div><dt><i style={{ background: sectorColors[0] }} />HQP</dt><dd>{(chart.audience.trainees / (chart.audience.trainees + chart.audience.professionals) * 100).toFixed(0)}%</dd></div>
-            <div><dt><i style={{ background: sectorColors[1] }} />Professional</dt><dd>{(chart.audience.professionals / (chart.audience.trainees + chart.audience.professionals) * 100).toFixed(0)}%</dd></div>
+            <div><dt><i style={{ background: sectorColors[1] }} />Professionals</dt><dd>{(chart.audience.professionals / (chart.audience.trainees + chart.audience.professionals) * 100).toFixed(0)}%</dd></div>
           </dl>
         </div>
       </div>}
@@ -76,7 +76,7 @@ function RegistrationChart({ chart, showSource, inline, change }: {
           {chart.categories.map(({ label, count }, index) => <label key={index}>{label}{" "}
             <span {...inline(String(count), `Count for ${label}`, (text) => updateCategory(index, { count: text.trim() ? Number(text) : NaN }))}>{count}</span>
           </label>)}
-          {chart.audience && (["trainees", "professionals"] as const).map((key) => <label key={key}>{key === "trainees" ? "HQP" : "Professional"}{" "}
+          {chart.audience && (["trainees", "professionals"] as const).map((key) => <label key={key}>{key === "trainees" ? "HQP" : "Professionals"}{" "}
             <span {...inline(String(chart.audience![key]), `Count for ${key}`, (text) => change({ ...chart, audience: { ...chart.audience!, [key]: text.trim() ? Number(text) : NaN } }))}>{chart.audience![key]}</span>
           </label>)}
         </div>}
@@ -111,13 +111,13 @@ function Blocks({ page, blocks, inline, change, tracked, heights = {} }: { page:
     const list = block.kind === "paragraph" && !block.continued && !block.photoRow && !action && !panelLabels &&
       fullBlocks.some(part => part.start === block.start && part.text === block.text);
     const editProps = inline(block.text, block.kind === "heading" ? "Story subheading" : "Story text", (text) => change(block, text), block.kind !== "heading", list);
-    return block.text && <Tag className={`${blockClassName(block, rosterStart)}${publicationPage(page) && action ? ` ${styles.fundingAcknowledgement}` : ""}${block.kind === "bullet" && block.continued ? ` ${styles.continuedBullet}` : ""}`} data-report-heading-kind={block.kind === "heading" && /^(Key takeaways|Challenges|Opportunities|Discussion notes|Pitch competition Winners:|Venture Showcase Winners:)$/.test(block.text) ? "label" : block.kind === "heading" && block.text.startsWith("Biomanufacturing & Canada:") ? "talk-title" : undefined} data-report-role={/^(Moderator|Panelists):/.test(block.text) ? "participants" : page.id === "program-impact" && block.text.startsWith("In July 2026, BioHubNet expanded its reach") ? "milestone" : undefined} data-report-field={`page:${page.id}:text`} data-report-text-start={block.start} data-report-text-end={block.start + block.text.length} data-list-continuation={block.kind === "bullet" && block.continued || undefined} data-quote-role={position?.role} style={position ? { gridColumn: position.column, gridRow: position.row } : undefined} onClick={(event: MouseEvent<HTMLElement>) => {
+    return block.text && <Tag className={`${blockClassName(block, rosterStart)}${publicationPage(page) && action ? ` ${styles.fundingAcknowledgement}` : ""}${block.kind === "bullet" && block.continued ? ` ${styles.continuedBullet}` : ""}`} data-report-heading-kind={block.kind === "heading" && /^(Key takeaways|Challenges|Opportunities|Discussion notes|Pitch competition Winners:|Venture Showcase Winners:)$/i.test(block.text) ? "label" : block.kind === "heading" && block.text.startsWith("Biomanufacturing & Canada:") ? "talk-title" : undefined} data-report-role={/^(Moderator|Panelists):/.test(block.text) ? "participants" : page.id === "program-impact" && block.text.startsWith("In July 2026, BioHubNet expanded its reach") ? "milestone" : undefined} data-report-field={`page:${page.id}:text`} data-report-text-start={block.start} data-report-text-end={block.start + block.text.length} data-list-continuation={block.kind === "bullet" && block.continued || undefined} data-quote-role={position?.role} style={position ? { gridColumn: position.column, gridRow: position.row } : undefined} onClick={(event: MouseEvent<HTMLElement>) => {
       if (!(event.target as HTMLElement).closest('[contenteditable]')) event.currentTarget.querySelector<HTMLElement>('[contenteditable]')?.focus();
     }}>
       {page.id === "structured-networking" && block.kind === "quote" && <small className={styles.quoteRole}>{blockQuoteRole(page, block)}</small>}
       {action ? <a href={action} className={styles.trainingLink} onClick={(event) => { if ((event.target as HTMLElement).closest("[contenteditable]")) event.preventDefault(); }}><span {...editProps}>{block.text}</span><span aria-hidden="true"> ↗</span></a> : <span className={styles.textFrame}
         {...editProps}>
-        {tracked?.get(block.start) ? <Marked parts={tracked.get(block.start)!} /> : editProps.contentEditable && !parts.some(part => part.kind) ? block.text : editorialParts(page, block).map((part, i) => <span key={i} className={part.kind ? styles[part.kind] : undefined}>{part.text}</span>)}
+        {tracked?.get(block.start) ? <Marked parts={tracked.get(block.start)!} /> : editProps.contentEditable && !parts.some(part => part.kind) ? block.text : editorialParts(page, block).map((part, i) => part.href ? <a key={i} className={styles.inlineLink} href={part.href}>{part.text}</a> : <span key={i} className={part.kind ? styles[part.kind] : undefined}>{part.text}</span>)}
       </span>}
     </Tag>;
   };
@@ -147,7 +147,7 @@ function Blocks({ page, blocks, inline, change, tracked, heights = {} }: { page:
     const copy = block.kind === "bullet" && !block.continued ? <ul className={styles.list}>{renderCopy(block)}</ul> : renderCopy(block);
     const heading = ventureHeading(page, blocks, index);
     const figures = photos.map(([key, photo]) => <PhotoFigure key={key} slot={key} photo={photo} caption={page.showCaptions !== false} height={684 * (heights[block.photoRow ?? ""] ?? workshopTileHeight(page, block.photoRow)) / (page.id === "training-week" && block.photoRow === "2" && photos.length === 2 ? 684 : (684 - 10 * (workshopPhotoColumns(page, block.photoRow) - 1)) / workshopPhotoColumns(page, block.photoRow))} />);
-    if (founder && index === founder.start) return <Fragment key={block.start}>{copy}<section className={styles.founderPanel} aria-label="Founder panel photograph and session details"><div className={styles.founderVisual}>{figures}</div><div className={styles.founderCopy}><Blocks page={page} blocks={blocks.slice(founder.start + 1, founder.end)} inline={inline} change={change} tracked={tracked} heights={heights} /></div></section></Fragment>;
+    if (founder && index === founder.start) return <Fragment key={block.start}>{copy}{founder.intro !== undefined && renderCopy(blocks[founder.intro])}<section className={styles.founderPanel} aria-label="Founder panel photograph and session details"><div className={styles.founderVisual}>{figures}</div><div className={styles.founderCopy}><Blocks page={page} blocks={blocks.slice(founder.start + 1, founder.end).filter(b => founder.intro === undefined || b !== blocks[founder.intro])} inline={inline} change={change} tracked={tracked} heights={heights} /></div></section></Fragment>;
     if (block.kind !== "heading" && pairedProfile(page) && !editorialAction(page, block) && (photos.length || publicationPage(page))) return <div key={index} data-team-group={teamGroup(page,block)} className={`${styles.ventureProfile}${publicationPage(page) ? ` ${styles.publicationProfile}` : ""}${!photos.length ? ` ${styles.noPortrait}` : ""}`}>{heading ? <div className={styles.ventureText}>{renderCopy(heading)}{copy}</div> : copy}{photos.length > 0 && <div>{figures}</div>}</div>;
     return <Fragment key={index}>
       {copy}
@@ -189,7 +189,7 @@ export function useReportLayout(report: Report, approved: boolean) {
         if (["venturelift", "annual-symposium"].includes(page.id) && block.kind === "heading" && blocks[blockIndex + 1]?.photoRow) return [];
         const node = document.createElement(block.kind === "heading" && !block.continued ? "h3" : block.kind === "quote" ? "blockquote" : block.kind === "bullet" && !block.continued ? "li" : "p");
         node.dataset.measureBlockStart = String(block.start);
-        if (block.kind === "heading" && /^(Key takeaways|Challenges|Opportunities|Discussion notes|Pitch competition Winners:|Venture Showcase Winners:)$/.test(block.text)) node.dataset.reportHeadingKind = "label";
+        if (block.kind === "heading" && /^(Key takeaways|Challenges|Opportunities|Discussion notes|Pitch competition Winners:|Venture Showcase Winners:)$/i.test(block.text)) node.dataset.reportHeadingKind = "label";
         if (block.kind === "heading" && block.text.startsWith("Biomanufacturing & Canada:")) node.dataset.reportHeadingKind = "talk-title";
         if (/^(Moderator|Panelists):/.test(block.text)) node.dataset.reportRole = "participants";
         if (page.id === "program-impact" && block.text.startsWith("In July 2026, BioHubNet expanded its reach")) node.dataset.reportRole = "milestone";
@@ -250,10 +250,12 @@ export function useReportLayout(report: Report, approved: boolean) {
           const panel = document.createElement("section"), visual = document.createElement("div"), copy = document.createElement("div");
           panel.className = styles.founderPanel; visual.className = styles.founderVisual; copy.className = styles.founderCopy;
           const end = founder.end < blocks.length ? story.querySelector(`[data-measure-block-start="${blocks[founder.end].start}"]`) : null;
+          const intro = founder.intro !== undefined ? story.querySelector<HTMLElement>(`[data-measure-block-start="${blocks[founder.intro].start}"]`) : null;
           let next = photo.nextElementSibling;
-          while (next && next !== end) { const following = next.nextElementSibling; copy.append(next); next = following; }
+          while (next && next !== end) { const following = next.nextElementSibling; if (next !== intro) copy.append(next); next = following; }
           photo.style.height = `${workshopPhotoSpace(page, "3") - PHOTO_GAP}px`;
-          heading.after(panel); visual.append(photo); panel.append(visual, copy);
+          if (intro) { heading.after(intro); intro.after(panel); } else heading.after(panel);
+          visual.append(photo); panel.append(visual, copy);
         }
       }
       if (page.id === "symposium-feedback") {

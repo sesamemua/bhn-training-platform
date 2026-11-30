@@ -33,6 +33,6 @@ test('percentage charts retain legends and data while showing an accurate center
   assert.deepEqual([...chart.querySelectorAll('svg text')].map(n=>n.textContent),['Attendees','258','Participant','mix']);
   assert.doesNotMatch(chart.textContent!,/Organization profile|HQP and professional participation/);
   assert.match(chart.getAttribute('aria-label')! ,/258 attendees/);
-  assert.match(chart.textContent!,/Academic77%Industry18%Government5%ParticipantmixHQP64%Professional36%/);
+  assert.match(chart.textContent!,/Academic77%Industry18%Government5%ParticipantmixHQP64%Professionals36%/);
   assert.deepEqual(page.registration!.categories.map(c=>c.count),[198,46,14]);
 });

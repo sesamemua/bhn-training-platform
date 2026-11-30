@@ -7,5 +7,7 @@ export function founderPanelRange(page: ReportPage, blocks: Block[]) {
   const start = blocks.findIndex(block => block.kind === 'heading' && block.photoRow === '3');
   if (start < 0) return null;
   const next = blocks.findIndex((block, index) => index > start && block.kind === 'heading');
-  return { start, end: next < 0 ? blocks.length : next };
+  const first = blocks[start + 1];
+  const intro = first?.kind === 'paragraph' && !/^(Moderator|Panelists):/.test(first.text) ? start + 1 : undefined;
+  return { start, end: next < 0 ? blocks.length : next, intro };
 }
