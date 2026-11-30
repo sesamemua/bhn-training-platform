@@ -27,7 +27,7 @@ export function quotePosition(page: ReportPage, block: Block) {
   if(!/— (Alex Kamp|Jasmine Hamilton|Morty Soley|Sunny Peiwei|Xunuo Cao|Maidah|Anonymous|Administrative staff)/.test(current.text))return undefined;
   const role = /— (Alex Kamp|Jasmine Hamilton|Morty Soley)/.test(current.text) ? 'Mentor' : /— (Sunny Peiwei|Xunuo Cao|Maidah)/.test(current.text) ? 'HQP' : 'Participant';
   const same = quotes.filter(b => role === 'Mentor' ? /— (Alex Kamp|Jasmine Hamilton|Morty Soley)/.test(b.text) : role === 'HQP' ? /— (Sunny Peiwei|Xunuo Cao|Maidah)/.test(b.text) : !/— (Alex Kamp|Jasmine Hamilton|Morty Soley|Sunny Peiwei|Xunuo Cao|Maidah)/.test(b.text));
-  return { role, column: role === 'Mentor' ? '1' : '2', row: role === 'Participant' ? String(same.indexOf(current) + 6) : String(same.indexOf(current) + 3) };
+  return { role, column: role === 'Mentor' || role === 'Participant' ? '1' : '2', row: role === 'Participant' ? String(same.indexOf(current) + 6) : String(same.indexOf(current) + 3) };
 }
 export function teamGroup(page: ReportPage, block: Block) {
   if(page.id !== 'publication-leadership' || !page.text.startsWith('## Leadership Team') || block.kind === 'heading')return undefined;
@@ -42,3 +42,12 @@ export const editorialAction = (page: ReportPage, block: Block) => page.id === '
 
 /** Venture titles belong to the same row as their description and swappable photo. */
 export const ventureHeading = (page: ReportPage, blocks: Block[], index: number) => ['venturelift', 'annual-symposium'].includes(page.id) && blocks[index]?.photoRow && blocks[index - 1]?.kind === 'heading' ? blocks[index - 1] : undefined;
+
+/** Preserve each expertise group, stacking only the two requested compact groups. */
+export function mentorCards(blocks: Block[]): Block[][][] {
+  const groups: Block[][] = [];
+  for (const block of blocks) { if (block.kind === 'heading' || !groups.length) groups.push([]); groups[groups.length - 1].push(block); }
+  const policy = groups.find(group => group[0]?.text === 'Science Policy');
+  const funding = groups.find(group => group[0]?.text === 'Venture Funding');
+  return groups.filter(group => !policy || group !== funding).map(group => group === policy && funding ? [group, funding] : [group]);
+}

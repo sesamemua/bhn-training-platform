@@ -9,7 +9,7 @@ import { changePassages } from "@/lib/symposium-report/change-passages";
 import { ReportChangePopup } from "./ReportChangePopup";
 import { CoverArt, PhotoFigure } from "./ReportPhoto";
 import styles from "./report.module.css";
-import { editorialAction, ventureHeading, editorialParts, pairedProfile, publicationPage, quotePosition, teamGroup } from "@/lib/symposium-report/editorial";
+import { editorialAction, ventureHeading, editorialParts, pairedProfile, publicationPage, quotePosition, teamGroup, mentorCards } from "@/lib/symposium-report/editorial";
 
 const sectorColors = [
   "var(--report-sector-academic)", "var(--report-sector-industry)", "var(--report-sector-other)", "var(--report-sector-public)",
@@ -107,7 +107,7 @@ function Blocks({ page, blocks, inline, change, tracked, heights = {} }: { page:
     const list = block.kind === "paragraph" && !block.continued && !block.photoRow && !action && !panelLabels &&
       fullBlocks.some(part => part.start === block.start && part.text === block.text);
     const editProps = inline(block.text, block.kind === "heading" ? "Story subheading" : "Story text", (text) => change(block, text), block.kind !== "heading", list);
-    return block.text && <Tag className={`${blockClassName(block, rosterStart)}${publicationPage(page) && action ? ` ${styles.fundingAcknowledgement}` : ""}${block.kind === "bullet" && block.continued ? ` ${styles.continuedBullet}` : ""}`} data-report-heading-kind={block.kind === "heading" && /^(Key takeaways|Challenges|Opportunities|Discussion notes)$/.test(block.text) ? "label" : undefined} data-report-role={/^(Moderator|Panelists):/.test(block.text) ? "participants" : undefined} data-report-field={`page:${page.id}:text`} data-report-text-start={block.start} data-report-text-end={block.start + block.text.length} data-list-continuation={block.kind === "bullet" && block.continued || undefined} data-quote-role={position?.role} style={position ? { gridColumn: position.column, gridRow: position.row } : undefined} onClick={(event: MouseEvent<HTMLElement>) => {
+    return block.text && <Tag className={`${blockClassName(block, rosterStart)}${publicationPage(page) && action ? ` ${styles.fundingAcknowledgement}` : ""}${block.kind === "bullet" && block.continued ? ` ${styles.continuedBullet}` : ""}`} data-report-heading-kind={block.kind === "heading" && /^(Key takeaways|Challenges|Opportunities|Discussion notes)$/.test(block.text) ? "label" : block.kind === "heading" && block.text.startsWith("Biomanufacturing & Canada:") ? "talk-title" : undefined} data-report-role={/^(Moderator|Panelists):/.test(block.text) ? "participants" : page.id === "program-impact" && block.text.startsWith("In July 2026, BioHubNet expanded its reach") ? "milestone" : undefined} data-report-field={`page:${page.id}:text`} data-report-text-start={block.start} data-report-text-end={block.start + block.text.length} data-list-continuation={block.kind === "bullet" && block.continued || undefined} data-quote-role={position?.role} style={position ? { gridColumn: position.column, gridRow: position.row } : undefined} onClick={(event: MouseEvent<HTMLElement>) => {
       if (!(event.target as HTMLElement).closest('[contenteditable]')) event.currentTarget.querySelector<HTMLElement>('[contenteditable]')?.focus();
     }}>
       {page.id === "structured-networking" && block.kind === "quote" && <small className={styles.quoteRole}>{blockQuoteRole(page, block)}</small>}
@@ -121,7 +121,8 @@ function Blocks({ page, blocks, inline, change, tracked, heights = {} }: { page:
     return blocks.map((block, index) => {
       if (blocks[index - 1]?.kind === "heading" && block.kind === "paragraph") return null;
       if (block.kind === "heading" && blocks[index + 1]?.kind === "paragraph") return <section key={block.start} className={styles.feedbackPrompt}>{renderCopy(block)}{renderCopy(blocks[index + 1])}</section>;
-      if (editorialAction(page, block)) return <div key={block.start} className={styles.feedbackAction}>{renderCopy(block)}<a href={editorialAction(page, block)} aria-label="Scan the Annual Symposium feedback form QR code">
+      if (block.text === "Your responses go to the BioHubNet event-planning team." && blocks.some(b => editorialAction(page, b))) return null;
+      if (editorialAction(page, block)) return <div key={block.start} className={styles.feedbackAction}><div>{renderCopy(block)}{blocks.find(b => b.text === "Your responses go to the BioHubNet event-planning team.") && renderCopy(blocks.find(b => b.text === "Your responses go to the BioHubNet event-planning team.")!)}</div><a href={editorialAction(page, block)} aria-label="Scan the Annual Symposium feedback form QR code">
         {/* eslint-disable-next-line @next/next/no-img-element -- vector QR for printed copies */}
         <img src="/symposium-report-feedback.svg" width={148} height={148} alt="QR code for the Annual Symposium feedback form" />
       </a></div>;
@@ -129,9 +130,10 @@ function Blocks({ page, blocks, inline, change, tracked, heights = {} }: { page:
     });
   }
   if (page.id === "career-conversations") {
-    const groups: Block[][] = [];
-    for (const block of blocks) { if (block.kind === "heading" || !groups.length) groups.push([]); groups[groups.length - 1].push(block); }
-    return <div className={styles.mentorGroups}>{groups.map((group, i) => <section key={i} className={styles.mentorGroup}>{group.map(block => renderCopy(block))}</section>)}</div>;
+    const cells: ReactNode[] = mentorCards(blocks).map((groups, i) => <div className={styles.mentorCell} key={i}>{groups.map((group, j) => <section key={j} className={styles.mentorGroup}>{group.map(block => renderCopy(block))}</section>)}</div>);
+    const extra = workshopPhotos(page, "2")[0];
+    if (extra) cells.splice(5, 0, <div className={styles.mentorExtraPhoto} key="discussion-photo"><PhotoFigure slot={extra[0]} photo={extra[1]} caption={false} height={550} /></div>);
+    return <div className={styles.mentorGroups}>{cells}</div>;
   }
   return blocks.map((block, index) => {
     if (["venturelift", "annual-symposium"].includes(page.id) && block.kind === "heading" && blocks[index + 1]?.photoRow) return null;
@@ -180,7 +182,9 @@ export function useReportLayout(report: Report, approved: boolean) {
         if (["venturelift", "annual-symposium"].includes(page.id) && block.kind === "heading" && blocks[blockIndex + 1]?.photoRow) return [];
         const node = document.createElement(block.kind === "heading" && !block.continued ? "h3" : block.kind === "quote" ? "blockquote" : block.kind === "bullet" && !block.continued ? "li" : "p");
         if (block.kind === "heading" && /^(Key takeaways|Challenges|Opportunities|Discussion notes)$/.test(block.text)) node.dataset.reportHeadingKind = "label";
+        if (block.kind === "heading" && block.text.startsWith("Biomanufacturing & Canada:")) node.dataset.reportHeadingKind = "talk-title";
         if (/^(Moderator|Panelists):/.test(block.text)) node.dataset.reportRole = "participants";
+        if (page.id === "program-impact" && block.text.startsWith("In July 2026, BioHubNet expanded its reach")) node.dataset.reportRole = "milestone";
         node.className = `${blockClassName(block, rosterStart)}${publicationPage(page) && editorialAction(page, block) ? ` ${styles.fundingAcknowledgement}` : ""}${block.kind === "bullet" && block.continued ? ` ${styles.continuedBullet}` : ""}`;
         if (page.id === "structured-networking" && block.kind === "quote") { node.dataset.quoteRole = blockQuoteRole(page, block); const role = document.createElement("small"); role.className = styles.quoteRole; role.textContent = blockQuoteRole(page, block); node.append(role); }
         const text = document.createElement("span");
@@ -240,11 +244,13 @@ export function useReportLayout(report: Report, approved: boolean) {
       }
       if (page.id === "career-conversations") {
         const grouped = document.createElement("div"); grouped.className = styles.mentorGroups;
-        let card: HTMLElement | undefined;
-        for (const node of Array.from(story.children)) {
-          if (node.tagName === "H3" || !card) { card = document.createElement("section"); card.className = styles.mentorGroup; grouped.append(card); }
-          card.append(node);
+        const nodes = new Map(blocks.map((block, i) => [block.start, story.children[i]]));
+        for (const groups of mentorCards(blocks)) {
+          const cell = document.createElement("div"); cell.className = styles.mentorCell;
+          for (const group of groups) { const card = document.createElement("section"); card.className = styles.mentorGroup; for (const block of group) { const node = nodes.get(block.start); if (node) card.append(node); } cell.append(card); }
+          grouped.append(cell);
         }
+        if (workshopPhotos(page, "2").length) { const photo = document.createElement("div"); photo.className = styles.mentorExtraPhoto; photo.style.height = "150px"; grouped.insertBefore(photo, grouped.children[5] ?? null); }
         story.replaceChildren(grouped);
       }
       return measure.clientHeight - parseFloat(getComputedStyle(measure).paddingBottom) - Math.ceil(story.getBoundingClientRect().height);
@@ -287,7 +293,7 @@ export function useReportLayout(report: Report, approved: boolean) {
         if (hasWorkshops && !page.photos?.[String(index)] && !hasLeadPhoto(page, index)) return 0;
         if (index === 0 && !blocks.length && !page.photos?.["0"] && !hasLeadPhoto(page, 0)) return 0;
         if (hasTrainingPhotoGrid(page, index)) return TRAINING_TILE_PREVIEW_HEIGHT;
-        if (hasPairedPhotos(page, index)) return page.id === "program-impact" ? 200 : page.id === "annual-symposium" ? 740 : portraitHeight(2);
+        if (hasPairedPhotos(page, index)) return page.id === "program-impact" ? 350 : page.id === "annual-symposium" ? 740 : portraitHeight(2);
         const strip = stripSpace(index);
         const freeSpace = measureText(page, blocks, index, strip > 0) - strip;
         const maximum = page.photos?.[String(index)]?.fit === "whole" ? Infinity : MAX_PHOTO_HEIGHT;
@@ -498,12 +504,12 @@ export function ReportPaper({ report, layout, active, ready, onSelect, edit, onT
         return wrap({ id: page.id, index }, index === 0 ? page.title : `${page.title} · continued`, <>
           {index === 0
             ? <header className={styles.chapterHead}>
-              <span><span><span data-report-field={`page:${page.id}:label`} {...inline(page.label, "Section label", (label) => patchPage(page.id, () => ({ label })))}>{show(`page:${page.id}:label`, page.label)}</span></span></span>
+              <span data-long-label={page.label.length > 100 || undefined}><span><span data-report-field={`page:${page.id}:label`} {...inline(page.label, "Section label", (label) => patchPage(page.id, () => ({ label })))}>{show(`page:${page.id}:label`, page.label)}</span></span></span>
               <h2 data-report-field={`page:${page.id}:title`} {...inline(page.title, "Section title", (title) => patchPage(page.id, () => ({ title })))}>{show(`page:${page.id}:title`, page.title)}</h2>
               {page.intro && <p data-report-field={`page:${page.id}:intro`} className={styles.pageIntro} {...inline(page.intro, "Section introduction", (intro) => patchPage(page.id, () => ({ intro })), true)}>{show(`page:${page.id}:intro`, page.intro)}</p>}
             </header>
             : <header className={styles.continuationHead}>{show(`page:${page.id}:title`, page.title)} <span> · continued</span></header>}
-          {index === 0 && page.image === "registration" && page.registration && <RegistrationChart chart={page.registration} showSource={!ready}
+          {index === 0 && page.image === "registration" && page.registration && <RegistrationChart chart={page.registration} showSource={!ready && page.id !== "symposium-at-a-glance"}
             inline={inline} change={(registration) => patchPage(page.id, () => ({ registration }))} />}
           {hasLeadPhoto(page, index) && (paired
             ? <div className={styles.leadPhotos}>
@@ -538,12 +544,13 @@ export function ReportPaper({ report, layout, active, ready, onSelect, edit, onT
           <h2 data-report-field="back.title" {...inline(report.back.title, "Back cover title", (title) => onTextChange?.({ ...report, back: { ...report.back, title } }))}>{show("back.title", report.back.title)}</h2>
           <p data-report-field="back.text" {...inline(report.back.text, "Back cover text", (text) => onTextChange?.({ ...report, back: { ...report.back, text } }), true)}>{show("back.text", report.back.text)}</p>
           <div className={styles.backLinks}>
-            <div className={styles.backWebLinks}><a href="https://www.linkedin.com/company/biohubnet/" aria-label="BioHubNet on LinkedIn"><svg className={styles.linkedinLogo} aria-label="LinkedIn" role="img" width="22" height="22" viewBox="0 0 24 24"><rect width="24" height="24" rx="3" fill="#0A66C2" /><path fill="#fff" d="M5 9h3v10H5zM6.5 4a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5M10 9h2.8v1.4c.5-.9 1.5-1.6 3-1.6 3 0 3.7 2 3.7 4.6V19h-3v-5c0-1.4 0-2.7-1.8-2.7S13 12.7 13 14V19h-3z" /></svg>LinkedIn ↗</a></div>
+
             <a href="https://biohubnet.ca" className={styles.backQr}>
               {/* eslint-disable-next-line @next/next/no-img-element -- vector QR for print */}
               <img src="/symposium-report-website.svg" width={116} height={116} alt="" />
               <span>biohubnet.ca</span>
             </a>
+            <div className={styles.backWebLinks}><a href="https://www.linkedin.com/company/biohubnet/" aria-label="BioHubNet on LinkedIn"><svg className={styles.linkedinLogo} aria-label="LinkedIn" role="img" width="22" height="22" viewBox="0 0 24 24"><rect width="24" height="24" rx="3" fill="#0A66C2" /><path fill="#fff" d="M5 9h3v10H5zM6.5 4a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5M10 9h2.8v1.4c.5-.9 1.5-1.6 3-1.6 3 0 3.7 2 3.7 4.6V19h-3v-5c0-1.4 0-2.7-1.8-2.7S13 12.7 13 14V19h-3z" /></svg>LinkedIn ↗</a></div>
           </div>
         </div>
       </>, styles.back)}

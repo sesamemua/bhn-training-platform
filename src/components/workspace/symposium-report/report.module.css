@@ -1020,3 +1020,33 @@
 
 .chapter[data-section="career-conversations"] .mentorPhotoStrip .photoMat { aspect-ratio:5 / 3!important; }
 .chapter[data-section="career-conversations"] .mentorGroup { padding:5px 9px; }
+
+/* Round 11: scoped reviewer corrections; matching rules also apply to the print ruler. */
+.chapter[data-section="pitch-competition"] .workshopStory .paragraph,
+.chapter[data-section="pitch-competition"] .workshopStory .bullet { font-size:13px;line-height:1.32;padding-bottom:7px; }
+.chapter[data-section="pitch-competition"] .chapterHead .pageIntro { font-size:15px; }
+.chapter[data-section="annual-symposium"] .workshopStory .paragraph,
+.chapter[data-section="annual-symposium"] .workshopStory .bullet { font-size:13px;line-height:1.34; }
+.chapter[data-section="annual-symposium"] [data-report-heading-kind="label"] { font-size:13px; }
+.chapter[data-section="annual-symposium"] figcaption { white-space:pre-line;font-size:10px;line-height:1.25;height:auto;overflow:visible;text-overflow:clip; }
+.chapter[data-section="program-impact"][data-photo-pair="true"]:not([data-continued="true"]) { --figure-height:190px; }
+.chapter[data-section="program-impact"] .pageIntro { font-size:13px;line-height:1.35;margin-top:10px; }
+.chapter[data-section="program-impact"] [data-report-role="milestone"] { font-size:14px;line-height:1.4;text-align:center;background:rgb(20 148 160 / 11%);border:1px solid rgb(20 148 160 / 25%);border-radius:6px;padding:12px;margin-top:8px;color:#155360;font-weight:700; }
+.chapter[data-section="structured-networking"] .workshopPhotos { grid-column:2;grid-row:6; }
+.chapter[data-section="structured-networking"] .quote[data-quote-role="Participant"] { margin-right:8px; }
+.mentorCell { display:flex;flex-direction:column;gap:8px;min-width:0; }
+.mentorCell>.mentorGroup { flex:1; }
+.mentorExtraPhoto { min-width:0;align-self:stretch; }
+.mentorExtraPhoto .photoMat { height:150px;aspect-ratio:auto!important; }
+.chapter[data-section="discussion"][data-frame-index="3"] .bullet { background:transparent;border:0;box-shadow:none;padding-left:0; }
+.chapter[data-section="symposium-at-a-glance"][data-audience="true"][data-review-draft="true"] { --figure-height:386px; }
+.backLinks { display:flex;flex-direction:column;align-items:flex-start;gap:20px; }
+.backQr { order:-1;margin-left:0;align-items:flex-start; }
+.backWebLinks { align-items:start; }
+.feedbackAction>div>.paragraph:last-child { font-size:12px;line-height:1.4;padding-top:10px;color:var(--report-slate); }
+.chapter[data-section="pitch-competition"] .workshopStory>.paragraph:first-child { font-size:15px;line-height:1.35; }
+.chapter[data-section="program-impact"] [data-report-role="milestone"] { padding:9px 12px;font-size:13px; }
+.chapter[data-section="program-impact"] .heading { padding-block:5px; }
+.chapter[data-section="publication-leadership"][data-team-spread="true"] .chapterHead>span { display:none; }
+
+.chapter[data-section="annual-symposium"] [data-report-heading-kind="talk-title"] { font-size:16px;line-height:1.35;font-style:italic;background:transparent;border:0;padding:8px 0 10px;color:#1e3765; }
