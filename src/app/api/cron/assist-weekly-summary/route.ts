@@ -22,7 +22,7 @@ import { ASSIST_DISABLED } from "@/lib/assist/flags";
 
 export const runtime = "nodejs";
 
-const SYSTEM = `You write extremely terse weekly journey summaries for the BHN training platform's AI assist memory.
+const SYSTEM = `You write extremely terse weekly journey summaries for BHN Portal's AI assist memory.
 
 You will be given a user's last 7 days of behaviour signals
 (per-surface aggregates + a few notable events). Write ONE

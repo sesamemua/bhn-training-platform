@@ -29,8 +29,8 @@ export default async function ChangeLogPage() {
         title={trainee ? "What's new" : "Change log"}
         description={
           trainee
-            ? "Recent improvements and updates to the BHN Training Platform."
-            : "Release notes for the BHN Training Platform. Visibility per entry is configurable."
+            ? "Recent improvements and updates to BHN Portal."
+            : "Release notes for BHN Portal. Visibility per entry is configurable."
         }
       />
 

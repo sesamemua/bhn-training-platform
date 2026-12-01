@@ -21,7 +21,7 @@ export default async function CreditApplyPage() {
     <div className="max-w-2xl mx-auto">
       <PageHeader
         title="Apply for additional credits"
-        description="Tell us a bit about how you'll use BHN Training and attach supporting documents. An admin reviews each application personally."
+        description="Tell us a bit about how you'll use BHN Portal and attach supporting documents. An admin reviews each application personally."
       />
       <CreditApplicationForm defaultName={userName} />
     </div>

@@ -1717,7 +1717,7 @@ function ReviewView({
             href="/"
             className="inline-flex items-center gap-2 rounded-md border border-line bg-card-solid px-5 py-2.5 text-sm font-medium text-fg hover:border-brand-400 hover:text-brand-700"
           >
-            Explore the BHN Training Platform
+            Explore BHN Portal
           </a>
         ) : (
           <a

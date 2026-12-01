@@ -78,7 +78,7 @@ export function speakerSubmissionEmail(s: SpeakerSubmission): SubmissionMail {
     "Edit or remove any of this on the admin page:",
     adminUrl,
     "",
-    "Sent from the BHN Training Platform.",
+    "Sent from BHN Portal.",
   ].join("\n");
 
   const row = ([k, v]: [string, string]) => `
@@ -118,7 +118,7 @@ export function speakerSubmissionEmail(s: SpeakerSubmission): SubmissionMail {
           <p style="margin:10px 0 0 0;font-size:12px;color:#64748b;line-height:1.55;">Edit or remove any of this before it goes on the website.<br><a href="${esc(adminUrl)}" style="color:#3b6cef;text-decoration:none;">${esc(adminUrl)}</a></p>
         </td></tr>
         <tr><td style="padding:14px 30px 20px 30px;border-top:1px solid #e2e8f0;background:#f8fafc;border-radius:0 0 14px 14px;">
-          <p style="margin:0;font-size:11.5px;color:#64748b;line-height:1.6;">Sent from the BHN Training Platform when the speaker submitted the form.</p>
+          <p style="margin:0;font-size:11.5px;color:#64748b;line-height:1.6;">Sent from BHN Portal when the speaker submitted the form.</p>
         </td></tr>
       </table>
     </td></tr>

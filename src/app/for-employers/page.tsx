@@ -43,7 +43,7 @@ export default async function ForEmployersPage() {
         </div>
         <div className="relative max-w-7xl mx-auto px-6 pt-20 pb-24">
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/80 inline-flex items-center gap-2">
-            <Building2 size={12} /> BHN Training · Industry partners
+            <Building2 size={12} /> BHN Portal · Industry partners
           </p>
           <h1 className="text-5xl md:text-6xl font-bold tracking-tight leading-[1.05] mt-3 max-w-3xl">
             Hire the people who <span className="gradient-text">already trained</span> for the job.
@@ -154,7 +154,7 @@ export default async function ForEmployersPage() {
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-brand-700">Get started</p>
           <h2 className="text-3xl md:text-4xl font-bold text-fg mt-2">Request employer access</h2>
           <p className="mt-3 text-muted leading-relaxed max-w-xl mx-auto">
-            BHN Training is invite-only for industry partners. Tell us a bit about your team and we&apos;ll send your invite link within one business day.
+            BHN Portal is invite-only for industry partners. Tell us a bit about your team and we&apos;ll send your invite link within one business day.
           </p>
         </div>
         <AccessRequestForm kind="employer" />

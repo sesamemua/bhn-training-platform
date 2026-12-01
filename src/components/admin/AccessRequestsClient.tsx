@@ -27,8 +27,8 @@ interface Req {
  *  true when it is sent. */
 export function traineeWelcomeBody(registrationOpen: boolean, siteUrl: string): string {
   return registrationOpen
-    ? `Hi,\n\nThanks for your interest in BHN Training. You can sign up directly at ${siteUrl}/register — no invite needed.\n\n`
-    : `Hi,\n\nThanks for your interest in BHN Training. Your account is set up for this email address. Sign in at ${siteUrl}/login — we'll send your temporary password separately.\n\n`;
+    ? `Hi,\n\nThanks for your interest in BHN Portal. You can sign up directly at ${siteUrl}/register — no invite needed.\n\n`
+    : `Hi,\n\nThanks for your interest in BHN Portal. Your account is set up for this email address. Sign in at ${siteUrl}/login — we'll send your temporary password separately.\n\n`;
 }
 
 export function AccessRequestsClient({

@@ -12,7 +12,7 @@ import { REGISTRATION_CONTACT_EMAIL } from "@/lib/auth/registration";
  * campaign parameters survive the trip to /login.
  */
 export function RegistrationClosed({ signInHref }: { signInHref: string }) {
-  const mailto = `mailto:${REGISTRATION_CONTACT_EMAIL}?subject=${encodeURIComponent("BHN Training access")}`;
+  const mailto = `mailto:${REGISTRATION_CONTACT_EMAIL}?subject=${encodeURIComponent("BHN Portal access")}`;
   return (
     <main
       data-registration-closed
@@ -29,7 +29,7 @@ export function RegistrationClosed({ signInHref }: { signInHref: string }) {
           </div>
           <h1 className="text-2xl font-bold text-fg">Registration is closed</h1>
           <p className="text-muted text-sm mt-1.5 leading-relaxed">
-            BHN Training is invite-only right now, so new accounts can&apos;t be created here.
+            BHN Portal is invite-only right now, so new accounts can&apos;t be created here.
             If you already have an account, sign in as usual.
           </p>
 

@@ -12,7 +12,7 @@ import { Check, AlertCircle, Clock, ArrowRight } from "lucide-react";
 import { claimEmailVerification } from "@/lib/security/email-verify";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Verify your email · BHN Training" };
+export const metadata = { title: "Verify your email · BHN Portal" };
 
 export default async function VerifyEmailPage({
   params,

@@ -87,13 +87,13 @@ export function notifyEmail(input: NotifyMailInput): NotifyMail {
    */
   const blocks: (string | false)[] = [
     greeting,
-    `${senderName} here — this is on the BHN Training Platform and I thought it would be useful to you.`,
+    `${senderName} here — this is on BHN Portal and I thought it would be useful to you.`,
     feature.intro,
     caveat !== "" && caveat,
     note !== "" && note,
     ...links.map((l) => `${l.label.toUpperCase()}\n${url(l)}\n${l.note}`),
     `— ${senderName}${input.senderEmail ? `\n${input.senderEmail}` : ""}`,
-    "Sent from the BHN Training Platform.",
+    "Sent from BHN Portal.",
   ];
   const text = blocks.filter((b): b is string => typeof b === "string" && b !== "").join("\n\n");
 
@@ -114,7 +114,7 @@ export function notifyEmail(input: NotifyMailInput): NotifyMail {
       <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border-radius:14px;border:1px solid #e2e8f0;">
         <tr><td style="padding:30px 34px 6px 34px;font-size:15px;line-height:1.65;color:#0f172a;">
           <p style="margin:0 0 16px 0;">${esc(greeting)}</p>
-          <p style="margin:0 0 16px 0;">${esc(senderName)} here &mdash; this is on the BHN Training Platform and I thought it would be useful to you.</p>
+          <p style="margin:0 0 16px 0;">${esc(senderName)} here &mdash; this is on BHN Portal and I thought it would be useful to you.</p>
           <p style="margin:0 0 16px 0;">${esc(feature.intro)}</p>
           ${caveat ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px 0;"><tr><td style="border-radius:10px;background:#fef3c7;border:1px solid #fcd34d;padding:11px 15px;font-size:13.5px;line-height:1.6;color:#78350f;">${esc(caveat)}</td></tr></table>` : ""}
           ${note ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px 0;"><tr><td style="border-left:3px solid #3b6cef;background:#f1f5f9;padding:11px 15px;font-size:14px;line-height:1.6;color:#334155;">${esc(note).replace(/\n/g, "<br>")}</td></tr></table>` : ""}
@@ -127,7 +127,7 @@ export function notifyEmail(input: NotifyMailInput): NotifyMail {
           ${input.senderEmail ? `<p style="margin:2px 0 0 0;font-size:13px;"><a href="mailto:${esc(input.senderEmail)}" style="color:#3b6cef;text-decoration:none;">${esc(input.senderEmail)}</a></p>` : ""}
         </td></tr>
         <tr><td style="padding:14px 34px 20px 34px;border-top:1px solid #e2e8f0;background:#f8fafc;border-radius:0 0 14px 14px;">
-          <p style="margin:0;font-size:11.5px;color:#64748b;line-height:1.6;">Sent from the BHN Training Platform. Reply to reach ${esc(senderName)} directly.</p>
+          <p style="margin:0;font-size:11.5px;color:#64748b;line-height:1.6;">Sent from BHN Portal. Reply to reach ${esc(senderName)} directly.</p>
         </td></tr>
       </table>
     </td></tr>

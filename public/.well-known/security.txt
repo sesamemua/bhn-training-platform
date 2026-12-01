@@ -1,4 +1,4 @@
-# RFC 9116 Security disclosure record for the BHN Training Platform.
+# RFC 9116 Security disclosure record for BHN Portal.
 # Update Expires at least 12 months out, and re-sign / re-host whenever
 # the disclosure contact changes.
 

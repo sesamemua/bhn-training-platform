@@ -2,9 +2,9 @@ import Link from "next/link";
 import { ArrowLeft, ShieldCheck, Mail, ExternalLink, Lock } from "lucide-react";
 
 export const metadata = {
-  title: "Security · BHN Training",
+  title: "Security · BHN Portal",
   description:
-    "How to report a vulnerability in the BHN Training Platform, plus a summary of the security controls protecting trainee, instructor, and employer data.",
+    "How to report a vulnerability in BHN Portal, plus a summary of the security controls protecting trainee, instructor, and employer data.",
 };
 
 /**
@@ -52,8 +52,7 @@ export default function SecurityPage() {
             <Mail size={14} /> Reporting a vulnerability
           </h2>
           <p className="text-sm text-sky-900/90 mt-2 leading-relaxed">
-            If you believe you&apos;ve found a security issue in the BHN Training
-            Platform, please email{" "}
+            If you believe you&apos;ve found a security issue in BHN Portal, please email{" "}
             <a className="font-semibold underline hover:no-underline" href={`mailto:${CONTACT}`}>
               {CONTACT}
             </a>

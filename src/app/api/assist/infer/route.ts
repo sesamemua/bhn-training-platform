@@ -38,7 +38,7 @@ const HINT_TTL_MS = 30 * 60 * 1000;
 const DAILY_LLM_BUDGET = 20;
 const MIN_GAP_MS = 5 * 60 * 1000;
 
-const SYSTEM = `You're an assistive layer that interprets a user's recent behaviour on the BHN training platform and selects ONE help card from a curated list to surface — or none, if no help is appropriate.
+const SYSTEM = `You're an assistive layer that interprets a user's recent behaviour on BHN Portal and selects ONE help card from a curated list to surface — or none, if no help is appropriate.
 
 You will receive:
   • The user's role and current surface.

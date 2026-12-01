@@ -2,8 +2,8 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
 export const metadata = {
-  title: "Terms of service · BHN Training",
-  description: "The agreement between you and BHN Training.",
+  title: "Terms of service · BHN Portal",
+  description: "The agreement between you and BHN Portal.",
 };
 
 // Stable "Last updated" string — bump this manually when the

@@ -58,7 +58,7 @@ export async function issueAndSendEmailVerification(opts: {
 
   const link = `${appBaseUrl()}/verify-email/${token}`;
   const greet = opts.name ? `Hi ${opts.name},` : "Hi,";
-  const subject = "Verify your BHN Training email";
+  const subject = "Verify your BHN Portal email";
   const text = [
     greet,
     "",
@@ -66,9 +66,9 @@ export async function issueAndSendEmailVerification(opts: {
     "",
     link,
     "",
-    "If you didn't sign up for BHN Training, you can ignore this message — no account will be created without confirmation.",
+    "If you didn't sign up for BHN Portal, you can ignore this message — no account will be created without confirmation.",
     "",
-    "— BHN Training",
+    "— BHN Portal",
   ].join("\n");
   const html = `
     <div style="font-family: -apple-system, system-ui, sans-serif; max-width: 480px; margin: auto; padding: 24px; color: #1e293b;">
@@ -79,9 +79,9 @@ export async function issueAndSendEmailVerification(opts: {
       </p>
       <p style="font-size: 12px; color: #64748b; word-break: break-all;">Or paste this URL into your browser:<br/>${link}</p>
       <p style="font-size: 12px; color: #64748b; margin-top: 24px;">
-        If you didn't sign up for BHN Training, you can ignore this message.
+        If you didn't sign up for BHN Portal, you can ignore this message.
       </p>
-      <p style="font-size: 12px; color: #94a3b8; margin-top: 24px;">— BHN Training</p>
+      <p style="font-size: 12px; color: #94a3b8; margin-top: 24px;">— BHN Portal</p>
     </div>
   `;
 

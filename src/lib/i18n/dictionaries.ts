@@ -101,7 +101,7 @@ const en: Dict = {
 
   // Consent
   "consent.title": "We respect your privacy",
-  "consent.body": "We use cookies and similar technologies to keep BHN Training working, measure how it performs, and improve your experience. You can change your choices anytime in your profile.",
+  "consent.body": "We use cookies and similar technologies to keep BHN Portal working, measure how it performs, and improve your experience. You can change your choices anytime in your profile.",
   "consent.necessary": "Necessary",
   "consent.necessaryHelp": "Required to keep you signed in and the platform secure.",
   "consent.analytics": "Analytics",
@@ -184,7 +184,7 @@ const es: Dict = {
   "profile.languagePicker": "Idioma de la interfaz",
 
   "consent.title": "Respetamos tu privacidad",
-  "consent.body": "Usamos cookies y tecnologías similares para mantener BHN Training en funcionamiento, medir su rendimiento y mejorar tu experiencia. Puedes cambiar tus preferencias en cualquier momento desde tu perfil.",
+  "consent.body": "Usamos cookies y tecnologías similares para mantener BHN Portal en funcionamiento, medir su rendimiento y mejorar tu experiencia. Puedes cambiar tus preferencias en cualquier momento desde tu perfil.",
   "consent.necessary": "Necesarias",
   "consent.necessaryHelp": "Requeridas para mantener tu sesión y la seguridad de la plataforma.",
   "consent.analytics": "Analítica",
@@ -267,7 +267,7 @@ const fr: Dict = {
   "profile.languagePicker": "Langue d'affichage",
 
   "consent.title": "Nous respectons votre vie privée",
-  "consent.body": "Nous utilisons des cookies et technologies similaires pour faire fonctionner BHN Training, mesurer ses performances et améliorer votre expérience. Vous pouvez modifier vos choix à tout moment depuis votre profil.",
+  "consent.body": "Nous utilisons des cookies et technologies similaires pour faire fonctionner BHN Portal, mesurer ses performances et améliorer votre expérience. Vous pouvez modifier vos choix à tout moment depuis votre profil.",
   "consent.necessary": "Nécessaires",
   "consent.necessaryHelp": "Nécessaires pour vous garder connecté et sécuriser la plateforme.",
   "consent.analytics": "Analytique",
@@ -514,7 +514,7 @@ const ko: Dict = {
   "profile.languagePicker": "표시 언어",
 
   "consent.title": "귀하의 개인정보를 존중합니다",
-  "consent.body": "BHN Training의 정상 작동, 성능 측정, 사용자 경험 향상을 위해 쿠키 및 유사 기술을 사용합니다. 프로필에서 언제든지 선택을 변경할 수 있습니다.",
+  "consent.body": "BHN Portal의 정상 작동, 성능 측정, 사용자 경험 향상을 위해 쿠키 및 유사 기술을 사용합니다. 프로필에서 언제든지 선택을 변경할 수 있습니다.",
   "consent.necessary": "필수",
   "consent.necessaryHelp": "로그인 상태 유지 및 플랫폼 보안을 위해 필요합니다.",
   "consent.analytics": "분석",
@@ -676,7 +676,7 @@ const ar: Dict = {
   "profile.languagePicker": "لغة العرض",
 
   "consent.title": "نحن نحترم خصوصيتك",
-  "consent.body": "نستخدم ملفات تعريف الارتباط والتقنيات المماثلة لإبقاء BHN Training يعمل، وقياس أدائه، وتحسين تجربتك. يمكنك تغيير اختياراتك في أي وقت من ملفك الشخصي.",
+  "consent.body": "نستخدم ملفات تعريف الارتباط والتقنيات المماثلة لإبقاء BHN Portal يعمل، وقياس أدائه، وتحسين تجربتك. يمكنك تغيير اختياراتك في أي وقت من ملفك الشخصي.",
   "consent.necessary": "ضروري",
   "consent.necessaryHelp": "ضروري لإبقائك مسجلاً للدخول وللحفاظ على أمن المنصة.",
   "consent.analytics": "التحليلات",

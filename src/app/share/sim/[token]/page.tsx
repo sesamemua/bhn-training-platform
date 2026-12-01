@@ -93,7 +93,7 @@ export default async function SharedSimPage({ params }: Ctx) {
               href="/"
               className="font-medium text-brand-700 hover:underline"
             >
-              Explore the BHN Training Platform →
+              Explore BHN Portal →
             </a>
           </p>
         </div>

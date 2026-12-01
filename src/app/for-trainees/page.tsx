@@ -52,13 +52,13 @@ export default async function ForTraineesPage() {
         </div>
         <div className="relative max-w-7xl mx-auto px-6 pt-20 pb-24">
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/80 inline-flex items-center gap-2">
-            <GraduationCap size={12} /> BHN Training · For trainees
+            <GraduationCap size={12} /> BHN Portal · For trainees
           </p>
           <h1 className="text-5xl md:text-6xl font-bold tracking-tight leading-[1.05] mt-3 max-w-3xl">
             Train for the job. <span className="gradient-text">See it land.</span>
           </h1>
           <p className="mt-6 text-white/90 leading-relaxed max-w-2xl text-lg">
-            BHN Training builds your skill profile as you learn. Take a course, complete a pathway — your verified skills connect you to internships and roles where they actually count.
+            BHN Portal builds your skill profile as you learn. Take a course, complete a pathway — your verified skills connect you to internships and roles where they actually count.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <Link

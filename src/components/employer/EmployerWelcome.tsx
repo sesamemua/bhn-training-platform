@@ -24,7 +24,7 @@ export function EmployerWelcome({ firstName, companyName }: Props) {
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-[10px] uppercase tracking-[0.22em] font-semibold text-brand-700">
-            Welcome to BHN Training
+            Welcome to BHN Portal
           </p>
           <h2 className="text-xl font-bold text-fg leading-tight mt-0.5">
             {firstName

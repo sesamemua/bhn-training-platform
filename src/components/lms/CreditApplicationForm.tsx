@@ -105,7 +105,7 @@ export function CreditApplicationForm({ defaultName = "" }: { defaultName?: stri
           <h2 className="font-semibold text-fg">Your learning goals</h2>
           <p className="text-xs text-subtle mt-0.5">
             Briefly tell us about your learning objective or career goal — what you&apos;re hoping
-            BHN Training will help you achieve.
+            BHN Portal will help you achieve.
           </p>
         </div>
         <Field label="Tell us about your goals" required hint={`${useCase.trim().length}/30 characters minimum`}>

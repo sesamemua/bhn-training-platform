@@ -22,7 +22,7 @@ const SITE_URL =
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "BHN Training Platform",
+  title: "BHN Portal",
   description:
     "BioHubNet's training, internship-matching, and venture-funding platform for the next generation of life-science talent.",
   openGraph: {

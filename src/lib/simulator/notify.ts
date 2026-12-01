@@ -63,7 +63,7 @@ export async function notifySimReady(args: {
     `Your role-play simulation for ${args.jobTitle}${companyLine} is published and waiting.\n\n` +
     `Twelve weeks of decisions. Five stats. A team of colleagues you'll learn to work with. Try the thing you'd never risk at work.\n\n` +
     `Start week 1: ${playUrl}\n\n` +
-    `— BHN Training Platform`;
+    `— BHN Portal`;
   const html = `
 <p>Hi ${escapeHtml(safeFirstName(args.recipientName))},</p>
 <p>Your role-play simulation for <strong>${escapeHtml(args.jobTitle)}</strong>${args.companyName ? ` at <strong>${escapeHtml(args.companyName)}</strong>` : ""} is published and waiting.</p>
@@ -73,7 +73,7 @@ export async function notifySimReady(args: {
     ▶ Start week 1
   </a>
 </p>
-<p style="color:#666;font-size:12px;margin-top:24px;">— BHN Training Platform</p>
+<p style="color:#666;font-size:12px;margin-top:24px;">— BHN Portal</p>
 `;
   await safeSend({ to: args.to, subject, text, html });
 }
@@ -94,7 +94,7 @@ export async function notifySimRejected(args: {
     `An admin reviewed your simulation request — for the posting starting "${truncatedSnippet}" — and sent it back with a note:\n\n` +
     `"${args.reason}"\n\n` +
     `You can revise the JD and resubmit from your dashboard: ${reviewUrl}\n\n` +
-    `— BHN Training Platform`;
+    `— BHN Portal`;
   const html = `
 <p>Hi ${escapeHtml(safeFirstName(args.recipientName))},</p>
 <p>An admin reviewed your simulation request — for the posting starting <em>"${escapeHtml(truncatedSnippet)}"</em> — and sent it back with a note:</p>
@@ -107,7 +107,7 @@ export async function notifySimRejected(args: {
     Open role-play dashboard
   </a>
 </p>
-<p style="color:#666;font-size:12px;margin-top:24px;">— BHN Training Platform</p>
+<p style="color:#666;font-size:12px;margin-top:24px;">— BHN Portal</p>
 `;
   await safeSend({ to: args.to, subject, text, html });
 }
@@ -129,7 +129,7 @@ export async function notifySimFailed(args: {
     `"${args.reason}"\n\n` +
     `Our team will retry shortly — usually this resolves within 24 hours. If it doesn't, an admin will reach out directly.\n\n` +
     `Your dashboard: ${reviewUrl}\n\n` +
-    `— BHN Training Platform`;
+    `— BHN Portal`;
   const html = `
 <p>Hi ${escapeHtml(safeFirstName(args.recipientName))},</p>
 <p>We hit a snag building your simulation for the posting starting <em>"${escapeHtml(truncatedSnippet)}"</em>. The technical note:</p>
@@ -142,7 +142,7 @@ export async function notifySimFailed(args: {
     Open role-play dashboard
   </a>
 </p>
-<p style="color:#666;font-size:12px;margin-top:24px;">— BHN Training Platform</p>
+<p style="color:#666;font-size:12px;margin-top:24px;">— BHN Portal</p>
 `;
   await safeSend({ to: args.to, subject, text, html });
 }

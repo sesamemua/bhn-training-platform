@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { SettingsForm } from "@/components/admin/SettingsForm";
 
 const DEFAULT_SETTINGS: Record<string, { label: string; description: string; default: string; type: string }> = {
-  siteName: { label: "Site Name", description: "Displayed in the header and emails", default: "BHN Training Platform", type: "text" },
+  siteName: { label: "Site Name", description: "Displayed in the header and emails", default: "BHN Portal", type: "text" },
   logoUrl: { label: "Logo URL", description: "URL to the platform logo image", default: "", type: "url" },
   defaultPassingScore: { label: "Default Passing Score (%)", description: "Default passing threshold for new courses", default: "80", type: "number" },
   sessionTimeoutMinutes: { label: "Session Timeout (minutes)", description: "Idle session timeout", default: "60", type: "number" },

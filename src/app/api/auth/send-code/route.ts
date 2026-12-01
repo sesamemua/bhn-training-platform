@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
     try {
       await sendMail({
         to: email,
-        subject: `Your BHN Training sign-in code: ${code}`,
+        subject: `Your BHN Portal sign-in code: ${code}`,
         text: `Your sign-in code is ${code}. It expires in 10 minutes.\n\nIf you didn't request this, you can ignore this email.`,
         html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:24px">
           <h2 style="margin:0 0 16px">Your sign-in code</h2>

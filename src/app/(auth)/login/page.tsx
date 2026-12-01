@@ -63,6 +63,14 @@ function LoginPageInner() {
   // it does, the form expands a second field for the 6-digit code.
   const [mfaRequired, setMfaRequired] = useState(false);
   const [totp, setTotp] = useState("");
+  // Forgot password: "reset" mode swaps the password field for a 6-digit
+  // code emailed by /api/auth/send-code plus a new password, saved by
+  // /api/auth/reset-password; then it signs in with the new password the
+  // usual way (so an authenticator code is still asked for when set up).
+  const [resetMode, setResetMode] = useState(false);
+  const [codeSent, setCodeSent] = useState(false);
+  const [resetCode, setResetCode] = useState("");
+  const [notice, setNotice] = useState("");
   // Ambient-effects toggles for the login stage, wired to the
   // LoginAmbientMenu in the header. Default on; persisted per-device in
   // localStorage and read after mount (below) to avoid a hydration
@@ -131,11 +139,73 @@ function LoginPageInner() {
     try { localStorage.setItem("bhn-login-bling", v ? "1" : "0"); } catch {}
   }
 
+  function startReset() {
+    setResetMode(true);
+    setCodeSent(false);
+    setResetCode("");
+    setPassword("");
+    setMfaRequired(false);
+    setTotp("");
+    setError("");
+    setNotice("");
+  }
+
+  function leaveReset() {
+    setResetMode(false);
+    setCodeSent(false);
+    setResetCode("");
+    setPassword("");
+    setError("");
+    setNotice("");
+  }
+
+  async function postJson(url: string, body: unknown) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const json = (await res.json().catch(() => ({}))) as { error?: string };
+    return { ok: res.ok, error: json.error };
+  }
+
+  async function handleReset() {
+    if (!codeSent) {
+      const r = await postJson("/api/auth/send-code", { email });
+      setLoading(false);
+      if (!r.ok) {
+        setError(r.error ?? "Couldn't send the code. Please try again.");
+        return;
+      }
+      setCodeSent(true);
+      setNotice("If that email has an account, a 6-digit code is on its way. It expires in 10 minutes.");
+      return;
+    }
+    const r = await postJson("/api/auth/reset-password", { email, code: resetCode, password });
+    if (!r.ok) {
+      setLoading(false);
+      setError(r.error ?? "Couldn't save the new password. Please try again.");
+      return;
+    }
+    setResetMode(false);
+    setCodeSent(false);
+    setResetCode("");
+    setNotice("Password updated. Signing you in…");
+    await signInWithPassword();
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError("");
+    if (resetMode) {
+      await handleReset();
+      return;
+    }
+    await signInWithPassword();
+  }
 
+  async function signInWithPassword() {
     // Persist or clear the remembered email
     try {
       if (remember) localStorage.setItem(REMEMBER_KEY, email);
@@ -157,6 +227,7 @@ function LoginPageInner() {
         if (probeJson?.mfaRequired) {
           setMfaRequired(true);
           setLoading(false);
+          setNotice((n) => (n ? "Password updated. Enter your authenticator code to finish signing in." : n));
           return;
         }
       } catch { /* network blip — fall through and try the sign-in */ }
@@ -485,6 +556,12 @@ function LoginPageInner() {
                   {error}
                 </div>
               )}
+              {notice && !error && (
+                <div role="status" className="inline-flex items-start gap-2 text-sm text-emerald-200">
+                  <CheckCircle2 size={14} aria-hidden className="mt-0.5 shrink-0 text-emerald-300" />
+                  <span>{notice}</span>
+                </div>
+              )}
 
               <LineField label="Email">
                 <input
@@ -500,26 +577,80 @@ function LoginPageInner() {
                 />
               </LineField>
 
-              <LineField
-                label="Password"
-                aside={
-                  <a href="mailto:support@biohubnet.ca?subject=Password%20reset%20help" aria-label="Reset your password — email support" className="inline-block py-1 -my-1 text-[11px] uppercase tracking-[0.22em] text-white/60 hover:text-white transition-colors">
-                    Forgot?
-                  </a>
-                }
-              >
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  autoComplete="current-password"
-                  aria-invalid={error ? true : undefined}
-                  aria-describedby={error ? "login-error" : undefined}
-                  className="w-full bg-transparent border-0 border-b border-white/55 px-0 py-2 text-base text-white placeholder:text-white/45 focus:outline-none focus:border-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent transition-colors"
-                  placeholder="••••••••"
-                />
-              </LineField>
+              {!resetMode && (
+                <LineField
+                  label="Password"
+                  aside={
+                    <button type="button" onClick={startReset} aria-label="Forgot your password? Reset it with a code sent to your email" className="inline-block py-1 -my-1 text-[11px] uppercase tracking-[0.22em] text-white/60 hover:text-white transition-colors">
+                      Forgot?
+                    </button>
+                  }
+                >
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    autoComplete="current-password"
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? "login-error" : undefined}
+                    className="w-full bg-transparent border-0 border-b border-white/55 px-0 py-2 text-base text-white placeholder:text-white/45 focus:outline-none focus:border-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent transition-colors"
+                    placeholder="••••••••"
+                  />
+                </LineField>
+              )}
+
+              {resetMode && !codeSent && (
+                <p className="text-sm text-white/70">
+                  Forgot your password? We&apos;ll email a 6-digit code to the address above, then you choose a new password.
+                </p>
+              )}
+
+              {resetMode && codeSent && (
+                <>
+                  <LineField
+                    label="Code from your email"
+                    aside={
+                      <button type="button" onClick={() => { setCodeSent(false); setResetCode(""); setNotice(""); setError(""); }} className="inline-block py-1 -my-1 text-[11px] uppercase tracking-[0.22em] text-white/60 hover:text-white transition-colors">
+                        New code
+                      </button>
+                    }
+                  >
+                    <input
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={6}
+                      value={resetCode}
+                      onChange={(e) => setResetCode(e.target.value.replace(/\D/g, ""))}
+                      required
+                      autoComplete="one-time-code"
+                      autoFocus
+                      className="w-40 bg-transparent border-0 border-b border-white/55 px-0 py-2 text-center text-xl font-mono tracking-[0.4em] text-white placeholder:text-white/45 focus:outline-none focus:border-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent transition-colors"
+                      placeholder="123 456"
+                    />
+                  </LineField>
+                  <LineField label="New password" hint="At least 10 characters, and not your name or email.">
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      minLength={10}
+                      autoComplete="new-password"
+                      aria-invalid={error ? true : undefined}
+                      aria-describedby={error ? "login-error" : undefined}
+                      className="w-full bg-transparent border-0 border-b border-white/55 px-0 py-2 text-base text-white placeholder:text-white/45 focus:outline-none focus:border-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent transition-colors"
+                      placeholder="••••••••"
+                    />
+                  </LineField>
+                </>
+              )}
+
+              {resetMode && (
+                <button type="button" onClick={leaveReset} className="self-start text-[11px] uppercase tracking-[0.22em] text-white/60 hover:text-white transition-colors">
+                  Back to sign in
+                </button>
+              )}
 
               {mfaRequired && (
                 <LineField label="Authenticator code" hint="From your authenticator app (Google Authenticator, 1Password, Authy …).">
@@ -587,10 +718,10 @@ function LoginPageInner() {
                     }}
                   />
                   {loading ? (
-                    <span className="relative">Signing in…</span>
+                    <span className="relative">{resetMode ? (codeSent ? "Saving…" : "Sending…") : "Signing in…"}</span>
                   ) : (
                     <>
-                      <span className="relative">Sign in</span>
+                      <span className="relative">{resetMode ? (codeSent ? "Set password & sign in" : "Email me a code") : "Sign in"}</span>
                       <ArrowRight size={16} aria-hidden className="relative group-hover:translate-x-1 transition-transform" />
                     </>
                   )}

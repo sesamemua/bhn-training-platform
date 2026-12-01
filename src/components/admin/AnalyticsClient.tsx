@@ -185,7 +185,7 @@ export function AnalyticsClient() {
       <div ref={reportRef} className="space-y-6 bg-page p-1">
         {/* PDF-only header — visible only inside the captured area */}
         <div className="hidden print:block">
-          <h1 className="text-xl font-bold text-fg">BHN Training · Analytics report</h1>
+          <h1 className="text-xl font-bold text-fg">BHN Portal · Analytics report</h1>
         </div>
 
       {/* KPIs */}

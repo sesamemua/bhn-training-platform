@@ -9,7 +9,7 @@ const PASS = process.env.SMTP_PASS;
 /**
  * Who every message says it is from: BioHubNet.
  *
- * Recipients know the organisation, not this platform — "BHN Training"
+ * Recipients know the organisation, not this platform — "BHN Portal"
  * in an inbox is a sender nobody signed up to hear from, next to an
  * address that plainly belongs to BioHubNet. So the display name is
  * fixed here rather than trusted to SMTP_FROM, which is an env var that

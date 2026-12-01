@@ -31,12 +31,12 @@ export async function POST(req: NextRequest) {
   try {
     await sendMail({
       to,
-      subject: "BHN Training — test email ✅",
-      text: "This is a test email from the BHN Training platform. If you received it, outbound SMTP is working.",
+      subject: "BHN Portal — test email ✅",
+      text: "This is a test email from the BHN Portal platform. If you received it, outbound SMTP is working.",
       html:
         `<div style="font-family:system-ui,-apple-system,sans-serif;line-height:1.5;color:#1f2428">` +
         `<h2 style="margin:0 0 8px">✅ SMTP is working</h2>` +
-        `<p>This is a test email from the <strong>BHN Training</strong> platform. If you received it, outbound email is configured correctly.</p>` +
+        `<p>This is a test email from the <strong>BHN Portal</strong> platform. If you received it, outbound email is configured correctly.</p>` +
         `<p style="color:#6b7280;font-size:13px;margin-top:16px">Sent from Admin → System status · ${new Date().toUTCString()}</p>` +
         `</div>`,
     });

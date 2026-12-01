@@ -134,7 +134,7 @@ export default async function InviteAcceptPage({ params }: Props) {
                 <span className="font-semibold text-brand-700">{roleLabel}</span>
               </p>
               <p className="text-xs text-muted mt-0.5">
-                Joining {invite.company.name}'s employer workspace on BHN Training
+                Joining {invite.company.name}'s employer workspace on BHN Portal
               </p>
             </div>
           </div>

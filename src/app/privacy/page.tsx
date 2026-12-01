@@ -2,8 +2,8 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
 export const metadata = {
-  title: "Privacy policy · BHN Training",
-  description: "How BHN Training collects, uses, and protects your personal data.",
+  title: "Privacy policy · BHN Portal",
+  description: "How BHN Portal collects, uses, and protects your personal data.",
 };
 
 export default function PrivacyPage() {
@@ -19,7 +19,7 @@ export default function PrivacyPage() {
 
         <div className="prose prose-slate dark:prose-invert mt-8 max-w-none">
           <p>
-            BHN Training (&quot;we&quot;, &quot;us&quot;) operates the bhn-training platform. This page
+            BHN Portal (&quot;we&quot;, &quot;us&quot;) operates this platform. This page
             explains what personal data we collect, how it&apos;s used, and the rights you have under
             the General Data Protection Regulation (GDPR), the California Consumer Privacy Act
             (CCPA), and similar regulations.

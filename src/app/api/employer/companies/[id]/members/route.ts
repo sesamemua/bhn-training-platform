@@ -217,10 +217,10 @@ export async function POST(
     if (mailConfigured()) {
       await sendMail({
         to:      email,
-        subject: `You've been invited to join ${company.name} on BHN Training`,
+        subject: `You've been invited to join ${company.name} on BHN Portal`,
         text: `Hi,
 
-${callerName} has invited you to join ${company.name} on the BHN Training Platform as a ${role}.${noteBlock}
+${callerName} has invited you to join ${company.name} on BHN Portal as a ${role}.${noteBlock}
 
 Click the link below to accept your invitation:
 ${acceptUrl}
@@ -229,9 +229,9 @@ This link expires in ${INVITE_EXPIRY_DAYS} days.
 
 If you didn't expect this invitation, you can ignore this email.
 
-— BHN Training Platform`,
+— BHN Portal`,
         html: `
-<p>${callerName} has invited you to join <strong>${company.name}</strong> on the BHN Training Platform as a <strong>${role}</strong>.</p>
+<p>${callerName} has invited you to join <strong>${company.name}</strong> on BHN Portal as a <strong>${role}</strong>.</p>
 ${entry.note ? `<blockquote style="border-left:3px solid #ccc;margin:16px 0;padding:8px 16px;color:#555">${entry.note}</blockquote>` : ""}
 <p><a href="${acceptUrl}" style="display:inline-block;padding:10px 20px;background:#4f46e5;color:white;text-decoration:none;border-radius:6px">Accept invitation</a></p>
 <p style="color:#888;font-size:12px">This link expires in ${INVITE_EXPIRY_DAYS} days. If you didn't expect this invitation, you can ignore this email.</p>`,

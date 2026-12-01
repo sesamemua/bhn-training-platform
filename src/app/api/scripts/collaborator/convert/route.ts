@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
       text: [
         `Hi ${user.name},`,
         "",
-        "Your BHN Training Platform account has been created.",
+        "Your BHN Portal account has been created.",
         scriptUrl ? `Here's a link back to the script you were editing: ${scriptUrl}` : "",
         "",
         "You can sign in at any time at bhn-training-platform.vercel.app.",
@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
       ].filter(Boolean).join("\n"),
       html: [
         `<p>Hi ${user.name},</p>`,
-        "<p>Your BHN Training Platform account has been created.</p>",
+        "<p>Your BHN Portal account has been created.</p>",
         scriptUrl ? `<p><a href="${scriptUrl}">Click here to return to the script you were editing.</a></p>` : "",
         "<p>You can <a href='https://bhn-training-platform.vercel.app/login'>sign in</a> at any time.</p>",
         "<p>— The BHN Team</p>",

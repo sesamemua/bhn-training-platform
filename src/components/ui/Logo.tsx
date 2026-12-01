@@ -6,7 +6,7 @@ interface LogoMarkProps {
 }
 
 /**
- * BHN Training mark — four interlocking blue→green petals arranged in
+ * BHN Portal mark — four interlocking blue→green petals arranged in
  * 90° rotational symmetry around a central 4-pointed star. Mirrors the
  * BioHubNet brand emblem at `public/biohubnet-logo.svg`, inlined here
  * so the Sidebar and anywhere else using `<Logo>` can render the mark
@@ -27,7 +27,7 @@ export function LogoMark({ size = 36, className }: LogoMarkProps) {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       role="img"
-      aria-label="BHN Training"
+      aria-label="BHN Portal"
       className={cn("inline-block", className)}
     >
       <defs>

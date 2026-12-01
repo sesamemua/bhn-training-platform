@@ -2844,10 +2844,18 @@ export const TOUR_STEPS: TourStep[] = [
     placement: "right",
     since: "2026.05.22a",
   },
+  // ─── BHN Portal (Dec 2026) ───────────────────────────────────────
+  {
+    id: "portal.new-name",
+    title: "BHN Training is now BHN Portal",
+    body: "Same platform, new name and address: **portal.biohubnet.ca** (the old link forwards there). Forgot your password? Click **Forgot?** on the sign-in page; we email you a 6-digit code and you choose a new one.",
+    placement: "center",
+    since: "2026.12.01a",
+  },
   // ─── Welcome ─────────────────────────────────────────────────────
   {
     id: "welcome",
-    title: "Welcome to BHN Training",
+    title: "Welcome to BHN Portal",
     body: "Quick 90-second tour of what's on offer. You can pause anytime — we'll save your spot. Press Esc to minimize.",
     placement: "center",
     since: "2025.04",

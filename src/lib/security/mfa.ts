@@ -18,7 +18,7 @@ import QRCode from "qrcode-svg";
 // without opening a real attack window.
 authenticator.options = { window: 1, step: 30 };
 
-const ISSUER = "BHN Training";
+const ISSUER = "BHN Portal";
 
 /**
  * Generate a fresh base32 secret. ~80-bit entropy, fine for TOTP
@@ -45,7 +45,7 @@ export function verifyTotp(secret: string, code: string): boolean {
 
 /**
  * Build the otpauth:// URI an authenticator app reads. The label
- * shows up in the user's authenticator as "BHN Training:user@x.com"
+ * shows up in the user's authenticator as "BHN Portal:user@x.com"
  * so they can tell BHN entries apart from other accounts.
  */
 export function totpAuthUri(opts: { email: string; secret: string }): string {

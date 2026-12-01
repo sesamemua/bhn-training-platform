@@ -122,7 +122,7 @@ export default async function EventsLayout({ children }: { children: React.React
           <p className="flex gap-4">
             <Link href="/privacy" className="hover:text-fg transition-colors">Privacy</Link>
             <Link href="/terms" className="hover:text-fg transition-colors">Terms</Link>
-            <Link href="/" className="hover:text-fg transition-colors">BHN Training</Link>
+            <Link href="/" className="hover:text-fg transition-colors">BHN Portal</Link>
           </p>
         </div>
       </footer>
