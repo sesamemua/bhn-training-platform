@@ -1146,3 +1146,12 @@
 .chapter[data-section="panels"]:not([data-continued="true"]) .story>.paragraph:first-child[data-report-role="participants"] { font:14px/1.36 var(--sans);column-span:none; }
 .chapter[data-section="panels"] .story .list { padding-bottom:6px; }
 .chapter[data-section="discussion"][data-columns="2"][data-photo-strip="true"]:not([data-continued="true"]) .story>.paragraph:first-child { font:700 16px/1.36 var(--sans);padding:10px 12px;margin-bottom:6px; }
+
+/* Round 18: reviewer-requested consistency and spacing refinements. */
+.chapter:is([data-section="panel-2"],[data-section="panel-3"]) [data-report-role="participants"] { font:14px/1.36 var(--sans); }
+.chapter[data-section="structured-networking"]:not([data-continued="true"]) .story>.paragraph:first-child { font:700 16px/1.36 var(--sans);padding:12px 14px;margin-bottom:6px;background:rgb(23 104 121 / 6%);border-left:3px solid var(--report-teal);letter-spacing:0; }
+.chapter[data-section="program-impact"] .chapterHead { padding-bottom:14px; }
+.chapter[data-section="program-impact"] .chapterHead>.pageIntro { margin-bottom:8px; }
+.cover>.logo { width:195px; }
+.chapter[data-section="symposium-at-a-glance"] .workshopPhotos { padding-bottom:7px; }
+.chapter[data-section="symposium-at-a-glance"] .chapterHead { padding-bottom:4px; }
