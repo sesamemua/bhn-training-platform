@@ -4,6 +4,14 @@ import type { ReportPage } from './document';
 export const publicationPage = (page: ReportPage) => page.id === 'publication-leadership' || page.id === 'publication-team';
 export const pairedProfile = (page: ReportPage) => page.id === 'venturelift' || page.id === 'annual-symposium' || page.id === 'program-impact' || publicationPage(page);
 export function editorialParts(page: ReportPage, block: Block): { text: string; kind: string; href?: string }[] {
+  if (page.id === 'program-impact' && block.kind === 'paragraph' && block.text.startsWith('ENGAGE offers ') && block.text.endsWith('Open BioHubNet Online Training Platform')) {
+    const label = 'Open BioHubNet Online Training Platform', at = block.text.length - label.length;
+    return [{ text: block.text.slice(0, at), kind: '' }, { text: label, kind: 'inlineLink', href: 'https://app.biohubnet.ca/userlogin/' }];
+  }
+  if (page.id === 'program-impact' && block.kind === 'paragraph' && block.text.startsWith('In July 2026, BioHubNet expanded its reach') && block.text.endsWith('and entrepreneurial support for HQP nationwide.')) {
+    const ending = 'and entrepreneurial support for HQP nationwide.', at = block.text.length - ending.length;
+    return [{ text: block.text.slice(0, at), kind: '' }, { text: ending, kind: 'milestoneEnding' }];
+  }
   if (page.id === 'pitch-competition' && block.kind === 'bullet' && /^(Brian Lu|Areej Zaidi|Zhengyanyan Leo Li|Polina Kargapovola) - /.test(block.text)) {
     const at = block.text.indexOf('\n');
     return at < 0 ? [{ text: block.text, kind: 'panelLabel' }] : [{ text: block.text.slice(0, at), kind: 'panelLabel' }, { text: block.text.slice(at), kind: '' }];
