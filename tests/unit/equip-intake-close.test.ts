@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { intakeCloseKey, isIntakeClosed, parseIntakeClose } from "../../src/lib/equip/intake-close";
 
-// The VentureConnect December 2026 window: closes Thursday Dec 11 at
+// The VentureConnect December 2026 window: closes Friday Dec 11 at
 // 12:00 PM Eastern. Eastern Standard Time is UTC-5 in December.
 const ROW = JSON.stringify({ closesAt: "2026-12-11T17:00:00.000Z", note: "December 4–11, 2026 window" });
 const NOON_EASTERN = new Date("2026-12-11T12:00:00-05:00");
