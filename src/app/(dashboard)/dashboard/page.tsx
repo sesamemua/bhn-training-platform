@@ -1,5 +1,6 @@
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { streamIntakeClosed } from "@/lib/equip/deadlines";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, Compass } from "lucide-react";
@@ -286,7 +287,12 @@ export default async function DashboardPage() {
       select: { id: true, stream: true, deadlineAt: true, status: true, cycleLabel: true },
     }),
   ]);
-  const openEquipDeadlines = [openEquipVc, openEquipVl].filter(
+  // A stream whose intake was ended outright shows no window, even if a later round is on the schedule.
+  const [vcEnded, vlEnded] = await Promise.all([
+    streamIntakeClosed("venture_connect", now),
+    streamIntakeClosed("venture_lift", now),
+  ]);
+  const openEquipDeadlines = [vcEnded ? null : openEquipVc, vlEnded ? null : openEquipVl].filter(
     (d): d is NonNullable<typeof d> => d !== null,
   );
 

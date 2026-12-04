@@ -16,7 +16,32 @@
  */
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
-import type { EquipStream } from "@/lib/equip/types";
+import { STREAM_META, type EquipStream } from "@/lib/equip/types";
+import { intakeCloseKey, isIntakeClosed, parseIntakeClose, type IntakeClose } from "@/lib/equip/intake-close";
+
+/** A stream's intake-close row (see intake-close.ts), read once per request. */
+export const intakeCloseFor = cache(async (stream: EquipStream): Promise<IntakeClose | null> => {
+  const row = await prisma.platformSetting.findUnique({
+    where: { key: intakeCloseKey(stream) },
+    select: { value: true },
+  });
+  return parseIntakeClose(row?.value);
+});
+
+/** True once the stream's intake has been ended outright. */
+export async function streamIntakeClosed(stream: EquipStream, now: Date = new Date()): Promise<boolean> {
+  return isIntakeClosed(await intakeCloseFor(stream), now);
+}
+
+/**
+ * What to tell somebody starting or submitting a new application after
+ * the stream's intake was ended; null while it is still open.
+ */
+export async function intakeClosedMessage(stream: EquipStream, now: Date = new Date()): Promise<string | null> {
+  const close = await intakeCloseFor(stream);
+  if (!close || !isIntakeClosed(close, now)) return null;
+  return `${STREAM_META[stream].name} applications closed on ${formatDeadlineEastern(close.closesAt)}. New applications can't be started or submitted. Questions: equip@biohubnet.ca.`;
+}
 
 export type DeadlineStatus = "open" | "closed" | "extended";
 
@@ -60,10 +85,13 @@ export const SUBMITTABLE_STATUSES = ["open", "extended", "scheduled"] as const;
  * judged against. Picks the earliest deadlineAt among rows that
  * are still effectively-open. Returns null when no future window
  * exists — the /equip submit endpoint blocks new submissions
- * with a clear "no open cycle" error in that case.
+ * with a clear "no open cycle" error in that case. Also null once the
+ * stream's intake has been ended outright, so a one-off window never
+ * rolls into the next scheduled round (intake-close.ts).
  */
 export const nextOpenDeadline = cache(async (stream: EquipStream): Promise<DeadlineRow | null> => {
   const now = new Date();
+  if (await streamIntakeClosed(stream, now)) return null;
   const rows = await prisma.equipDeadline.findMany({
     where: {
       stream,
@@ -94,6 +122,9 @@ export const nextOpenDeadlines = cache(async (): Promise<Record<EquipStream, Dea
   };
   for (const row of rows) {
     if (byStream[row.stream] == null) byStream[row.stream] = row;
+  }
+  for (const stream of Object.keys(byStream) as EquipStream[]) {
+    if (byStream[stream] && (await streamIntakeClosed(stream, now))) byStream[stream] = null;
   }
   return byStream as Record<EquipStream, DeadlineRow | null>;
 });

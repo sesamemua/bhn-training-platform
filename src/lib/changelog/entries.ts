@@ -23,6 +23,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    title: "VentureConnect: the December 4–11 window ends at noon Eastern on Dec 11",
+    body: "VentureConnect is open for one week. From **12:00 PM Eastern on Thursday, December 11, 2026**, no new VentureConnect application can be started or submitted, and intake does **not** carry on into the next monthly round on the schedule. Applications already submitted are unaffected, as are VentureLift and Innovation Fellowship, and the scheduled rounds stay on the calendar. The closing time lives in one setting, `equip.intakeClose.venture_connect`; removing it reopens intake as it was before.",
+    kind: "improvement",
+    visibleTo: ADMINS,
+    daysAgo: 0,
+  },
+  {
     title: "BHN Portal: a new name, a new address, and Forgot password that works",
     body: "BHN Training is now **BHN Portal**, at **portal.biohubnet.ca**; the old address forwards there. Forgot your password? Click **Forgot?** on the sign-in page: we email you a 6-digit code, you choose a new password, and you're signed in.",
     kind: "feature",

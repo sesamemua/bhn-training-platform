@@ -15,6 +15,7 @@
  */
 import type { Metadata } from "next";
 import { PublicEquipStart } from "@/components/equip/PublicEquipStart";
+import { intakeClosedMessage } from "@/lib/equip/deadlines";
 
 export const metadata: Metadata = {
   title: "Apply — EQUIP VentureConnect",
@@ -24,7 +25,9 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default function PublicVentureConnectApplyPage() {
+export default async function PublicVentureConnectApplyPage() {
+  // An ended intake shows why instead of a form that would refuse (intake-close.ts).
+  const closed = await intakeClosedMessage("venture_connect");
   return (
     <main className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
       <p className="text-[10px] uppercase tracking-[0.22em] font-bold text-subtle">
@@ -56,7 +59,13 @@ export default function PublicVentureConnectApplyPage() {
       </div>
 
       <div className="mt-5">
-        <PublicEquipStart />
+        {closed ? (
+          <p role="status" className="rounded-2xl border border-line bg-card p-4 text-[13px] leading-relaxed text-fg">
+            {closed}
+          </p>
+        ) : (
+          <PublicEquipStart />
+        )}
       </div>
 
       <p className="mt-6 text-[12px] leading-relaxed text-muted">

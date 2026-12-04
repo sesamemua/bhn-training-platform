@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { NOTICE_SELECT, sendDraftLink } from "@/lib/equip/draft-notice";
+import { intakeClosedMessage } from "@/lib/equip/deadlines";
 import {
   sanitizeCampaignAttribution,
   withCampaignAttribution,
@@ -51,6 +52,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "That application type is not available." }, { status: 400 });
   }
   const stream = requestedStream as PublicEquipStream;
+
+  // Before anything else: an ended intake opens no new drafts (intake-close.ts).
+  const closed = await intakeClosedMessage(stream);
+  if (closed) return NextResponse.json({ error: closed }, { status: 409 });
 
   if (name.length < 2) {
     return NextResponse.json({ error: "Please give your full name." }, { status: 400 });

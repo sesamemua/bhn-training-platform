@@ -19,6 +19,7 @@ import { buildInnovationFellowshipSubmissionReceipt } from "@/lib/equip/innovati
 import { buildInnovationFellowshipApplicationPacket } from "@/lib/equip/innovation-fellowship-packet";
 import { getEquipCopyRecipients } from "@/lib/equip/emails";
 import { canDelete } from "@/lib/equip/delete";
+import { intakeClosedMessage } from "@/lib/equip/deadlines";
 import { purgeApplication } from "@/lib/equip/purge";
 import { mailConfigured, sendMail } from "@/lib/mail";
 import { trackServer } from "@/lib/analytics";
@@ -133,6 +134,10 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
   if (!isVentureConnect && !isInnovationFellowship) {
     return NextResponse.json({ error: "This application type cannot be submitted here." }, { status: 400 });
   }
+
+  // A draft still unsubmitted when the stream's intake was ended can't be submitted after (intake-close.ts).
+  const closed = await intakeClosedMessage(app.stream as "venture_connect" | "innovation_fellowship");
+  if (closed) return NextResponse.json({ error: closed }, { status: 409 });
 
   const errors = isVentureConnect
     ? validateVentureConnect(app.formData as VentureConnectFormData, documents)
