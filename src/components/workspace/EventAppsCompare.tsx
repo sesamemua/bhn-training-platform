@@ -18,6 +18,14 @@ const TAG: Record<Support, { label: string; cls: string }> = {
   no: { label: "No", cls: "bg-rose-50 text-rose-700" },
   unclear: { label: "Unclear", cls: "bg-slate-100 text-slate-600" },
 };
+const ORDER: Support[] = ["yes", "partial", "paid", "unclear", "no"];
+const BAR: Record<Support, string> = {
+  yes: "bg-emerald-500 text-white",
+  partial: "bg-amber-400 text-amber-950",
+  paid: "bg-violet-500 text-white",
+  no: "bg-rose-200 text-rose-800",
+  unclear: "bg-slate-300 text-slate-700",
+};
 const PILL = "inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-semibold";
 const CARD = "rounded-xl border-2 border-line-strong bg-card p-4 sm:p-5";
 const LABEL = "text-[10px] font-bold uppercase tracking-[0.16em] text-subtle";
@@ -55,31 +63,54 @@ function CellView({ cell }: { cell: Cell }) {
 
 export function EventAppsCompare() {
   const d = EVENT_APPS;
+  const total = d.groups.reduce((t, g) => t + g.rows.length, 0);
   const counts = (app: AppKey) => {
-    const all = d.groups.flatMap((g) => g.rows.map((r) => r[app].s));
-    return { yes: all.filter((s) => s === "yes").length, total: all.length };
+    const c: Record<Support, number> = { yes: 0, partial: 0, paid: 0, no: 0, unclear: 0 };
+    for (const g of d.groups) for (const r of g.rows) c[r[app].s]++;
+    return c;
   };
   return (
     <div className="@container mt-6 space-y-5">
-      {/* 1. Verdict: plain text first. */}
-      <section className={CARD}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className={LABEL}>Verdict</p>
-          <span className={`${PILL} bg-slate-100 text-slate-600`}>Checked {d.readOn}</span>
+      {/* 1. Verdict: plain text first, coverage drawn beside it. */}
+      <section className={`${CARD} grid gap-4 @4xl:grid-cols-[minmax(0,1fr)_24rem]`}>
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className={LABEL}>Verdict</p>
+            <span className={`${PILL} bg-slate-100 text-slate-600`}>Checked {d.readOn}</span>
+          </div>
+          <p className="mt-1.5 max-w-[80ch] text-[14px] leading-relaxed text-fg">
+            {d.verdict}
+            <Refs src={d.verdictSrc} />
+          </p>
         </div>
-        <p className="mt-1.5 max-w-[80ch] text-[14px] leading-relaxed text-fg">
-          {d.verdict}
-          <Refs src={d.verdictSrc} />
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {APP_COLUMNS.map((c) => {
-            const n = counts(c.key);
-            return (
-              <span key={c.key} className={`${PILL} bg-slate-100 text-slate-700`}>
-                {c.name}: {n.yes} of {n.total} fully covered
+        <div className="rounded-lg bg-slate-50 p-3">
+          <p className={LABEL}>Coverage · {total} features</p>
+          <ul className="mt-2 space-y-2">
+            {APP_COLUMNS.map((c) => (
+              <li key={c.key} className="grid grid-cols-[5.5rem_1fr] items-center gap-2 text-[12px]">
+                <span className="font-semibold text-fg">{c.name}</span>
+                <span className="flex h-4 overflow-hidden rounded-sm bg-white">
+                  {ORDER.map((k) => {
+                    const v = counts(c.key)[k];
+                    return v ? (
+                      <span key={k} title={`${TAG[k].label}: ${v}`} style={{ width: `${(v / total) * 100}%` }}
+                        className={`flex items-center justify-center text-[9.5px] font-bold ${BAR[k]}`}>
+                        {v}
+                      </span>
+                    ) : null;
+                  })}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-subtle">
+            {ORDER.map((k) => (
+              <span key={k} className="flex items-center gap-1">
+                <i className={`h-2 w-3 rounded-sm ${BAR[k]}`} />
+                {TAG[k].label}
               </span>
-            );
-          })}
+            ))}
+          </div>
         </div>
       </section>
 
