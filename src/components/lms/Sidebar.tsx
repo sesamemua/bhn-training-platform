@@ -77,6 +77,7 @@ import {
   CalendarClock, MessageSquareText, Images, Speaker, ExternalLink, Brain,
   Signature,
   ScanLine,
+  Scale,
 } from "lucide-react";
 import { NotificationBell } from "@/components/ui/NotificationInbox";
 import { AdminGlobalSearch } from "@/components/admin/AdminGlobalSearch";
@@ -577,6 +578,19 @@ const workspaceSymposiumRegistrationPilotItem: NavItem = {
   icon: ClipboardList,
   minRole: "admin",
   description: "Native symposium registration pilot with direct Stripe payments; account connection required.",
+};
+
+// WORKSPACE → 2026 Symposium → Event apps. Luma (what the Symposium
+// registers through today), the portal's own registration and Fourwaves,
+// side by side, with the ideas worth borrowing. "Event apps" fits the
+// 169px label column with room to spare.
+const workspaceEventAppsItem: NavItem = {
+  label: "Event apps",
+  href: "/admin/workspace/symposium-2026/event-apps",
+  icon: Scale,
+  minRole: "admin",
+  description:
+    "Luma, our own registration and Fourwaves compared feature by feature: what each does, what it costs, and what is worth borrowing for the Symposium. Every claim has a numbered source.",
 };
 
 const workspaceSymposiumLinkedinItem: NavItem = {
@@ -2440,6 +2454,7 @@ export function Sidebar({
               <NavLink item={workspaceSymposiumLinkedinItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
               <NavLink item={workspacePrintItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
               <NavLink item={workspaceSymposiumRegistrationPilotItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceEventAppsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
               <NavLink item={workspaceAvItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
               <NavLink item={workspaceMerchItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
               </ToneRun>

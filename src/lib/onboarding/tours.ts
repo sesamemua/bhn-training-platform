@@ -2852,6 +2852,16 @@ export const TOUR_STEPS: TourStep[] = [
     placement: "center",
     since: "2026.12.01a",
   },
+  // ─── Event apps compared (Dec 2026) ──────────────────────────────
+  {
+    id: "admin.symposium-event-apps",
+    title: "New: Event apps compared",
+    body: "Under **2026 Symposium → Event apps**: Luma, our own registration and Fourwaves side by side, with prices, numbered sources and the ideas worth borrowing.",
+    placement: "center",
+    roles: ["admin", "superadmin"],
+    cta: { label: "Open Event apps", href: "/admin/workspace/symposium-2026/event-apps" },
+    since: "2026.12.09a",
+  },
   // ─── Welcome ─────────────────────────────────────────────────────
   {
     id: "welcome",

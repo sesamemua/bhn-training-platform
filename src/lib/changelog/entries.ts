@@ -23,6 +23,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    title: "Symposium: Event apps compared",
+    body: "A new **Event apps** tab under 2026 Symposium puts Luma (where the Symposium registers today), the portal's own registration and **Fourwaves** side by side: what each does, what it costs, and the Fourwaves ideas worth borrowing for the Symposium and Training Week. Every claim links to a numbered source.",
+    kind: "feature",
+    visibleTo: ADMINS,
+    daysAgo: 0,
+  },
+  {
     title: "VentureConnect: the December 4–11 window ends at noon Eastern on Dec 11",
     body: "VentureConnect is open for one week. From **12:00 PM Eastern on Friday, December 11, 2026**, no new VentureConnect application can be started or submitted, and intake does **not** carry on into the next monthly round on the schedule. Applications already submitted are unaffected, as are VentureLift and Innovation Fellowship, and the scheduled rounds stay on the calendar. The closing time lives in one setting, `equip.intakeClose.venture_connect`; removing it reopens intake as it was before.",
     kind: "improvement",
