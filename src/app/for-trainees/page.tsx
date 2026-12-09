@@ -31,7 +31,7 @@ export default async function ForTraineesPage() {
         <Link href="/" className="flex items-center gap-3">
           <LogoMark size={32} />
           <div className="leading-tight">
-            <p className="font-bold text-fg text-sm">BHN <span className="text-brand-600">Training</span></p>
+            <p className="font-bold text-fg text-sm">BHN <span className="text-brand-600">Portal</span></p>
             <p className="text-[10px] uppercase tracking-[0.18em] text-subtle">For trainees</p>
           </div>
         </Link>

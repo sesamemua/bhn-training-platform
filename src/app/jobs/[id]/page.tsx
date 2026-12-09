@@ -60,7 +60,7 @@ export default async function JobDetailPage({
         <Link href="/" className="flex items-center gap-3">
           <LogoMark size={28} />
           <p className="font-bold text-fg text-sm">
-            BHN <span className="text-brand-600">Training</span>
+            BHN <span className="text-brand-600">Portal</span>
           </p>
         </Link>
         <Link

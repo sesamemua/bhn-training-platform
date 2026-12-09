@@ -132,7 +132,7 @@ export function Logo({ size = "md", variant = "default", className }: LogoProps)
           wordmarkSize[size],
           isLight ? "text-white" : "text-fg"
         )}>
-          BHN<span className={cn("font-light ml-1.5", isLight ? "text-brand-100" : "text-brand-600")}>Training</span>
+          BHN<span className={cn("font-light ml-1.5", isLight ? "text-brand-100" : "text-brand-600")}>Portal</span>
         </p>
       </div>
     </div>

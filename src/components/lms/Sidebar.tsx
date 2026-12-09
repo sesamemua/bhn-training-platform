@@ -2298,7 +2298,7 @@ export function Sidebar({
           <Link href="/dashboard" className="flex items-center gap-3 flex-1 min-w-0 hover:bg-elevated/50 rounded-lg px-2 py-1 transition-colors">
             <LogoMark size={36} className="drop-shadow-sm shrink-0" />
             <div className="leading-tight min-w-0">
-              <p className="font-bold text-fg text-sm">BHN <span className="text-brand-600 font-semibold">Training</span></p>
+              <p className="font-bold text-fg text-sm">BHN <span className="text-brand-600 font-semibold">Portal</span></p>
               <p className="text-[10px] uppercase tracking-[0.18em] text-subtle mt-0.5">{effectiveRole}</p>
             </div>
           </Link>
