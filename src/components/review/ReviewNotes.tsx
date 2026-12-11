@@ -19,8 +19,8 @@ export function ReviewNotes({ children }: { children: string }) {
           ul: ({ children }) => <ul className="list-disc space-y-1 pl-5">{children}</ul>,
           ol: ({ children }) => <ol className="list-decimal space-y-1 pl-5">{children}</ol>,
           table: ({ children }) => (
-            <div role="region" aria-label="Review notes table" tabIndex={0} className="my-3 max-w-full overflow-x-auto rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
-              <table className="w-full min-w-[34rem] border-separate border-spacing-1 text-left tabular-nums [&_th]:bg-elevated [&_th]:px-4 [&_th]:py-3 [&_th]:text-[15px] [&_th]:font-bold [&_th]:text-fg [&_th:first-child]:w-24 [&_th:nth-child(2)]:bg-sky-700 [&_th:nth-child(2)]:text-white [&_th:nth-child(3)]:bg-teal-700 [&_th:nth-child(3)]:text-white [&_th:nth-child(4)]:bg-blue-900 [&_th:nth-child(4)]:text-white [&_td]:whitespace-nowrap [&_td]:px-4 [&_td]:py-3 [&_td]:text-right [&_td]:text-[20px] [&_td]:font-semibold [&_td]:text-fg sm:[&_td]:text-[24px] [&_td:first-child]:bg-elevated/70 [&_td:first-child]:text-left [&_td:nth-child(2)]:bg-sky-500/10 [&_td:nth-child(3)]:bg-teal-500/10 [&_td:nth-child(4)]:bg-blue-500/10">
+            <div role="region" aria-label="Review notes table" tabIndex={0} className="my-2 max-w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+              <table className="w-max min-w-[16rem] border-collapse text-[14px] tabular-nums [&_th]:border-b [&_th]:border-line [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-right [&_th]:text-[12px] [&_th]:font-semibold [&_th]:text-muted [&_th:first-child]:text-left [&_td]:whitespace-nowrap [&_td]:px-3 [&_td]:py-1 [&_td]:text-right [&_td]:font-normal [&_td]:text-muted [&_td:first-child]:text-left [&_td_strong]:text-fg">
                 {children}
               </table>
             </div>

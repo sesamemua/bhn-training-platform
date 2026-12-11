@@ -6,15 +6,17 @@ import tailwind from "@tailwindcss/postcss";
 import { chromium, expect } from "@playwright/test";
 
 const origin = "https://design-notes.test";
-const notes = `## VistaPrint pricing
-**CAD totals. Tax and delivery extra.**
+const notes = `### Glossy printing - CAD
 
-| Copies | Glossy | Matte | Uncoated |
-| --- | ---: | ---: | ---: |
-| 25 | $40.29 | $45.49 | $57.19 |
-| 500 | $272.99 | $311.99 | $393.89 |
+| Quantity | Glossy total |
+| --- | ---: |
+| 25 | **$40.29** |
+| 100 | **$109.19** |
+| 250 | **$197.59** |
+| 500 | **$272.99** |
+| 1,000 | **$382.19** |
 
-[VistaPrint Canada](https://www.vistaprint.ca/marketing-materials/brochures/tri-fold)`;
+[VistaPrint Canada](https://www.vistaprint.ca/marketing-materials/brochures/tri-fold). CAD; tax and delivery extra.`;
 
 async function main() {
   const css = await postcss([tailwind()]).process(await readFile("src/app/globals.css", "utf8"), { from: "src/app/globals.css" });
@@ -64,18 +66,33 @@ async function main() {
         await expect(page.getByRole("table")).toBeVisible();
         const layout = await page.evaluate(() => {
           const table = document.querySelector("table")!;
-          const headers = [...table.querySelectorAll("th")].slice(1);
+          const cells = [...table.querySelectorAll("th, td")];
+          const quantity = table.querySelector("td")!;
+          const price = table.querySelector("td strong")!;
           return {
             tableBottom: table.getBoundingClientRect().bottom,
             brochureTop: document.querySelector("#brochure")!.getBoundingClientRect().top,
-            colors: headers.map((el) => getComputedStyle(el).backgroundColor),
-            font: getComputedStyle(table.querySelector("td")!).fontSize,
+            tableWidth: table.getBoundingClientRect().width,
+            tableHeight: table.getBoundingClientRect().height,
+            cellBackgrounds: cells.map((el) => getComputedStyle(el).backgroundColor),
+            font: getComputedStyle(quantity).fontSize,
+            quantityWeight: Number(getComputedStyle(quantity).fontWeight),
+            priceWeight: Number(getComputedStyle(price).fontWeight),
+            columns: table.querySelectorAll("th").length,
+            quantities: [...table.querySelectorAll("tbody tr td:first-child")].map(el => el.getBoundingClientRect().left),
+            totals: [...table.querySelectorAll("tbody tr td:last-child")].map(el => el.getBoundingClientRect().right),
             overflow: document.documentElement.scrollWidth > innerWidth,
           };
         });
         assert(layout.tableBottom < layout.brochureTop, "native pricing stays above the brochure");
-        assert.equal(new Set(layout.colors).size, 3, "paper finishes have distinct color blocks");
-        assert.equal(layout.font, width === 390 ? "20px" : "24px");
+        assert.equal(layout.columns, 2);
+        assert(layout.tableWidth <= 320, "pricing does not stretch across the review");
+        assert(layout.tableHeight < 210, "five quantities fit in a compact table");
+        assert(layout.cellBackgrounds.every(color => color === "rgba(0, 0, 0, 0)"), "no colored cell blocks");
+        assert.equal(layout.font, "14px");
+        assert(layout.priceWeight > layout.quantityWeight, "prices alone are emphasized");
+        assert.equal(new Set(layout.quantities).size, 1, "quantities align left");
+        assert.equal(new Set(layout.totals).size, 1, "totals align right");
         assert.equal(layout.overflow, false, "mobile table cannot widen the page");
         if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/review-pricing-${theme}-${width}.png`, fullPage: true });
       }
@@ -85,7 +102,7 @@ async function main() {
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("cell", { name: "$41.00", exact: true })).toBeVisible();
     assert.deepEqual(errors, []);
-    console.log("PASS: actual DesignArtworkBar native pricing above brochure, distinct stocks, desktop/mobile light/dark, no page overflow, existing notes edit/save; mocked data only");
+    console.log("PASS: compact two-column pricing above brochure, aligned quantities/totals, only prices emphasized, no color blocks, desktop/mobile light/dark, existing notes edit/save; mocked data only");
   } finally {
     await browser.close();
   }

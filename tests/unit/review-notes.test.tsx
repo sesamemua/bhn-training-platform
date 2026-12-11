@@ -6,18 +6,18 @@ import { ReviewNotes } from "../../src/components/review/ReviewNotes";
 
 const render = (notes: string) => renderToStaticMarkup(<ReviewNotes>{notes}</ReviewNotes>);
 
-test("review notes render a native, labelled comparison table rather than PDF content", () => {
-  const html = render("## VistaPrint pricing\n\nCAD totals. Tax and shipping extra.\n\n| Copies | Glossy | Matte | Uncoated |\n| --- | ---: | ---: | ---: |\n| 500 | $272.99 | $311.99 | $393.89 |");
-  assert.match(html, /<h3[^>]*>VistaPrint pricing<\/h3>/);
+test("review notes render a compact neutral table with only the totals emphasized", () => {
+  const html = render("### Glossy printing - CAD\n\n| Quantity | Glossy total |\n| --- | ---: |\n| 500 | **$272.99** |");
+  assert.match(html, /<h4[^>]*>Glossy printing - CAD<\/h4>/);
   assert.match(html, /role="region" aria-label="Review notes table" tabindex="0"/);
   assert.match(html, /<table/);
   assert.match(html, /<thead>/);
   assert.match(html, /<tbody>/);
-  for (const value of ["Copies", "Glossy", "Matte", "Uncoated", "$272.99", "$311.99", "$393.89"]) assert.ok(html.includes(value));
-  assert.match(html, /text-\[24px\]/);
-  assert.match(html, /bg-sky-700/);
-  assert.match(html, /bg-teal-700/);
-  assert.match(html, /bg-blue-900/);
+  for (const value of ["Quantity", "Glossy total", "$272.99"]) assert.ok(html.includes(value));
+  assert.match(html, /<strong[^>]*>\$272\.99<\/strong>/);
+  assert.match(html, /text-\[14px\]/);
+  assert.match(html, /w-max min-w-\[16rem\]/);
+  assert.doesNotMatch(html, /bg-sky|bg-teal|bg-blue|text-\[24px\]/);
 });
 
 test("plain notes retain line breaks and safe external links", () => {
