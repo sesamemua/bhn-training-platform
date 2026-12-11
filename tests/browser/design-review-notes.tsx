@@ -16,7 +16,9 @@ const notes = `### Glossy printing - CAD
 | 500 | **$272.99** |
 | 1,000 | **$382.19** |
 
-[VistaPrint Canada](https://www.vistaprint.ca/marketing-materials/brochures/tri-fold). CAD; tax and delivery extra.`;
+[VistaPrint Canada](https://www.vistaprint.ca/marketing-materials/brochures/tri-fold), quoted December 11, 2026. Tax and delivery extra; prices may change at checkout.
+
+Two-page brochure; pricing is not printed. Cover photo is AI-generated illustrative imagery. Approval pending; no order placed.`;
 
 async function main() {
   const css = await postcss([tailwind()]).process(await readFile("src/app/globals.css", "utf8"), { from: "src/app/globals.css" });
@@ -69,11 +71,21 @@ async function main() {
           const cells = [...table.querySelectorAll("th, td")];
           const quantity = table.querySelector("td")!;
           const price = table.querySelector("td strong")!;
+          const panel = document.querySelector("[data-design-artwork-notes]")!;
+          const bar = document.querySelector("[data-design-artwork-bar]")!;
+          const controls = document.querySelector("[data-design-artwork-controls]")!;
           return {
             tableBottom: table.getBoundingClientRect().bottom,
             brochureTop: document.querySelector("#brochure")!.getBoundingClientRect().top,
             tableWidth: table.getBoundingClientRect().width,
             tableHeight: table.getBoundingClientRect().height,
+            panelWidth: panel.getBoundingClientRect().width,
+            panelBottom: panel.getBoundingClientRect().bottom,
+            parentBackground: getComputedStyle(bar).backgroundColor,
+            controlsOutsidePanel: !panel.contains(controls),
+            headingInsidePanel: panel.querySelector("h4")?.textContent,
+            panelHasExclusions: /Tax and delivery extra/.test(panel.textContent ?? ""),
+            panelHasApprovalNote: /Approval pending; no order placed/.test(panel.textContent ?? ""),
             cellBackgrounds: cells.map((el) => getComputedStyle(el).backgroundColor),
             font: getComputedStyle(quantity).fontSize,
             quantityWeight: Number(getComputedStyle(quantity).fontWeight),
@@ -88,6 +100,13 @@ async function main() {
         assert.equal(layout.columns, 2);
         assert(layout.tableWidth <= 320, "pricing does not stretch across the review");
         assert(layout.tableHeight < 210, "five quantities fit in a compact table");
+        assert(layout.panelWidth <= 320, "the entire framed section, not only its table, stays narrow");
+        assert(layout.tableWidth / layout.panelWidth >= 0.75, "no large empty area beside the table");
+        assert(layout.panelBottom < layout.brochureTop, "all pricing context remains above the brochure");
+        assert.equal(layout.parentBackground, "rgba(0, 0, 0, 0)", "no full-width enclosing card");
+        assert(layout.controlsOutsidePanel, "artwork controls do not widen the pricing panel");
+        assert.equal(layout.headingInsidePanel, "Glossy printing - CAD");
+        assert(layout.panelHasExclusions && layout.panelHasApprovalNote, "supporting notes stay inside the compact section");
         assert(layout.cellBackgrounds.every(color => color === "rgba(0, 0, 0, 0)"), "no colored cell blocks");
         assert.equal(layout.font, "14px");
         assert(layout.priceWeight > layout.quantityWeight, "prices alone are emphasized");
@@ -102,7 +121,7 @@ async function main() {
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("cell", { name: "$41.00", exact: true })).toBeVisible();
     assert.deepEqual(errors, []);
-    console.log("PASS: compact two-column pricing above brochure, aligned quantities/totals, only prices emphasized, no color blocks, desktop/mobile light/dark, existing notes edit/save; mocked data only");
+    console.log("PASS: entire heading/table/notes panel <=320px, no full-width card, separate controls, compact aligned prices above brochure, desktop/mobile light/dark, existing notes edit/save; mocked data only");
   } finally {
     await browser.close();
   }

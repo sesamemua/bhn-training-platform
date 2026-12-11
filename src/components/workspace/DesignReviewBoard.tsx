@@ -284,9 +284,9 @@ export function DesignArtworkBar({ artwork, projectId }: { artwork: { id: string
   };
 
   return (
-    <section className="min-w-0 max-w-full rounded-xl border border-line bg-card p-3">
+    <section data-design-artwork-bar className="min-w-0 max-w-full space-y-2">
       {editing ? (
-        <div className="grid gap-2">
+        <div className="grid max-w-2xl gap-2 rounded-lg border border-line bg-card p-3">
           <label className="text-[12px] font-semibold text-muted" htmlFor="edit-artwork-title">Title
             <input id="edit-artwork-title" value={draft.title} maxLength={160} onChange={(e) => setDraft({ ...draft, title: e.target.value })} className={`mt-1 ${field}`} />
           </label>
@@ -299,7 +299,7 @@ export function DesignArtworkBar({ artwork, projectId }: { artwork: { id: string
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap items-start gap-2">
+        <div data-design-artwork-controls className="flex flex-wrap items-start gap-2">
           <div className="min-w-0 flex-1 basis-full sm:basis-0">
             <h2 className="text-[17px] font-bold text-fg"><span>{artwork.title}</span></h2>
             {artwork.sourceName && <p className="mt-0.5 text-[11.5px] text-subtle">{artwork.sourceName}</p>}
@@ -318,7 +318,11 @@ export function DesignArtworkBar({ artwork, projectId }: { artwork: { id: string
           </ConfirmPopover>
         </div>
       )}
-      {!editing && artwork.description && <ReviewNotes>{artwork.description}</ReviewNotes>}
+      {!editing && artwork.description && (
+        <div data-design-artwork-notes className="w-fit max-w-[min(100%,20rem)] rounded-lg border border-line bg-card p-3 [&_h4:first-child]:mt-0 [&_p]:text-[12px] [&_p]:leading-5">
+          <ReviewNotes>{artwork.description}</ReviewNotes>
+        </div>
+      )}
       {error && <p role="alert" className="mt-2 text-[12.5px] font-semibold text-rose-600">{error}</p>}
     </section>
   );
