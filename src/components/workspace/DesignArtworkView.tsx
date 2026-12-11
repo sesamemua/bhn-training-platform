@@ -73,7 +73,7 @@ export function DesignArtworkView({ artwork, me, approver, embedded = false, ful
   const floating = useRef<HTMLElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const locked = artwork.locked;
-  // A wide strip (the one-pagers) needs the whole width to be readable: its panels go on top, in a row.
+  // Wide strips use a shorter artwork viewport; their review panel still sits beside them.
   const wide = isWide(artwork.pages[0]);
   const pageRefs = useRef(new Map<number, HTMLDivElement>());
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -167,8 +167,8 @@ export function DesignArtworkView({ artwork, me, approver, embedded = false, ful
   </ol>;
 
   return (
-    <div className={embedded ? "flex flex-col gap-3" : wide ? "flex flex-col-reverse gap-4" : "grid gap-4 md:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_20rem]"}>
-      <div className="min-w-0">
+    <div data-design-review-layout data-embedded={embedded ? "true" : "false"} className={embedded ? "flex flex-col gap-3" : "grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_20rem]"}>
+      <div data-design-review-artwork className="min-w-0">
         <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px] text-muted">
           {archivedView ? <><span className="font-semibold text-fg">Viewing Round {archivedView.round}</span>
             <button type="button" onClick={() => { setViewRound(null); setOpenId(null); }} className="rounded-md border border-line px-2 py-1 font-semibold">Back to current artwork</button></> : locked
@@ -293,14 +293,10 @@ export function DesignArtworkView({ artwork, me, approver, embedded = false, ful
         {error && <p role="alert" className="mt-2 text-[12.5px] font-semibold text-rose-600">{error}</p>}
       </div>
 
-      {/* The review panel stays in view while you look at the artwork: pinned to the top for a
-          wide piece (where it sits above), pinned beside it otherwise — from tablet width up, so
-          it does not drop underneath on a smaller window. */}
-      <aside className={embedded
+      {/* Standalone reviews dock on the right from tablet width; mobile and embedded reviews stack below. */}
+      <aside data-design-review-sidebar aria-label="Artwork review" className={embedded
         ? "grid items-start gap-3 sm:grid-cols-2"
-        : wide
-        ? "sticky top-0 z-30 grid items-start gap-3 rounded-xl bg-card-solid p-2 shadow-lg md:grid-cols-3"
-        : "space-y-3 md:sticky md:top-4 md:max-h-[calc(100vh-2rem)] md:self-start md:overflow-y-auto"}>
+        : "min-w-0 space-y-3 md:sticky md:top-4 md:max-h-[calc(100vh-2rem)] md:self-start md:overflow-y-auto"}>
         <section className={`rounded-xl border border-line bg-card p-3 ${embedded ? "hidden" : ""}`}>
           <h3 className="text-[12px] font-bold uppercase tracking-wide text-subtle">Approval</h3>
           <p className={`mt-1.5 inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${APPROVAL_TONE[artwork.approval]}`}>{APPROVAL_LABEL[artwork.approval]}</p>
