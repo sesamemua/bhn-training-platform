@@ -185,21 +185,19 @@ test("newsletter code is hidden by default and only a noninteractive sandboxed t
   }
 });
 
-test("comparison loads once per round, respects dismissal, and opens again for the next round", async () => {
+test("comparison loads once per round without opening automatically", async () => {
   const source = overlaySource("https://review.test/api/public/page-review/token", "Issue");
   const parsed = ts.createSourceFile("overlay.js", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const functions: string[] = [];
   function collect(node: ts.Node) {
-    if (ts.isFunctionDeclaration(node) && ["loadComparison", "comparisonKey", "endpointKey"].includes(node.name?.text ?? "")) functions.push(node.getText(parsed));
+    if (ts.isFunctionDeclaration(node) && node.name?.text === "loadComparison") functions.push(node.getText(parsed));
     ts.forEachChild(node, collect);
   }
   collect(parsed);
   let reads = 0, opens = 0;
-  const dismissed = new Set<string>();
   const state = { review: { round: 1 }, comparisonRound: null as number | null, comparison: null, comparisonError: "" };
   const context = vm.createContext({
     state, endpoint: "https://review.test/api/public/page-review/token", credential: "viewer", comparisonDialog: null, comparisonCleanup: null, reportReview: false, contextualReview: false,
-    sessionStorage: { getItem: (key: string) => dismissed.has(key) ? "1" : null },
     render() {}, openComparison() { opens++; },
     fetch: async (url: string, options: { headers: Record<string, string> }) => {
       reads++;
@@ -214,28 +212,24 @@ test("comparison loads once per round, respects dismissal, and opens again for t
   assert.equal(reads, 0, "first round has no previous version");
   state.review.round = 2;
   await load();
-  assert.equal(opens, 1);
+  assert.equal(opens, 0, "loading a comparison never opens the dialog");
   await load();
   assert.equal(reads, 1, "polling never refetches snapshots or reopens a closed dialog");
-  dismissed.add("bhn-review-comparison-dismissed:token:2");
-  state.comparisonRound = null;
-  await load();
-  assert.equal(opens, 1, "saved dismissal is respected when storage is available");
   state.review.round = 3;
   await load();
-  assert.equal(opens, 2, "new round opens its own comparison");
+  assert.equal(opens, 0, "new rounds also wait for the button");
   vm.runInContext("reportReview = true; contextualReview = true", context);
   state.review.round = 4;
   await load();
-  assert.equal(opens, 2, "the Event Report waits for its button");
+  assert.equal(opens, 0, "the Event Report still waits for its button");
   assert.ok(vm.runInContext("state.comparison", context), "and the comparison is still ready to open");
   assert.match(source, /frame\.setAttribute\("sandbox", "allow-scripts"\)/);
   assert.doesNotMatch(source, /allow-same-origin/);
   assert.match(source, /script-src 'sha256-/);
   assert.match(source, /frame\.setAttribute\("referrerpolicy", "no-referrer"\)/);
-  assert.match(source, /Previous rounds · /);
+  assert.match(source, /"Earlier feedback":"Previous rounds"/);
   assert.match(source, /history\.open = state\.historyExpanded/);
-  assert.match(source, /comment\.round < state\.review\.round && !state\.historyExpanded/);
+  assert.match(source, /!isCurrentTeamComment\(comment\) && !state\.historyExpanded/);
 });
 
 test("newsletter reviews never offer name entry or mint guest credentials", async () => {

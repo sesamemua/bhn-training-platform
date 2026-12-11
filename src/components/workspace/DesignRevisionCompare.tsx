@@ -1,26 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Columns2, X } from "lucide-react";
 import type { DesignVersion } from "@/lib/design-review/versions";
 
-export function DesignRevisionCompare({ id, versions }: { id: string; versions: DesignVersion[] }) {
+export function DesignRevisionCompare({ versions }: { versions: DesignVersion[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const dismissKey = `design-review-comparison:${id}:${versions.at(-1)?.round}`;
   const [selection, setSelection] = useState(versions.slice(-2).map(({ round }) => round));
   const [shown, setShown] = useState(selection);
   const compare = versions.filter(({ round }) => shown.includes(round));
-  useEffect(() => {
-    if (versions.length < 2) return;
-    try { if (!sessionStorage.getItem(dismissKey)) dialog.current?.showModal(); }
-    catch { dialog.current?.showModal(); }
-  }, [dismissKey, versions.length]);
   const maxPages = Math.max(0, ...compare.map(({ pages }) => pages.length));
   return <>
-    <button type="button" onClick={() => dialog.current?.showModal()} className="inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-2 text-xs font-semibold"><Columns2 size={15} />Before / after comparison</button>
-    <dialog ref={dialog} aria-label="Artwork comparison" onClose={() => {
-      try { sessionStorage.setItem(dismissKey, "1"); } catch { /* optional storage */ }
-    }} className="fixed inset-0 m-auto h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-screen-2xl rounded-lg bg-card p-0 text-fg backdrop:bg-black/60">
+    <button type="button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()} className="inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-2 text-xs font-semibold"><Columns2 size={15} />Before / after comparison</button>
+    <dialog ref={dialog} aria-label="Artwork comparison" className="fixed inset-0 m-auto h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-screen-2xl rounded-lg bg-card p-0 text-fg backdrop:bg-black/60">
       <div className="flex h-full min-h-0 flex-col">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line p-4">
           <h2 className="text-base font-bold">Before / after</h2>

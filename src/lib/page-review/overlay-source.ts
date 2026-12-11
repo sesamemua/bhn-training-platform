@@ -503,13 +503,8 @@ export function overlaySource(endpoint: string, title: string, accountRequired =
 
   ${comparisonSource()}
 
-  function comparisonKey() {
-    return "bhn-review-comparison-dismissed:" + endpointKey() + ":" + state.review.round;
-  }
-
   function openComparison() {
     if (!state.comparison) return;
-    try { sessionStorage.removeItem(comparisonKey()); } catch (_) {}
     if (comparisonDialog) { comparisonDialog.showModal(); return; }
     var dialog = make("dialog");
     comparisonDialog = dialog;
@@ -658,9 +653,7 @@ export function overlaySource(endpoint: string, title: string, accountRequired =
     canvases.forEach(function(canvas){ comparisonObserver.observe(canvas); });
     comparisonCleanup = function(){ window.removeEventListener("message", resizeComparison); comparisonObserver.disconnect(); };
     dialog.appendChild(grid);
-    var key = comparisonKey();
     dialog.addEventListener("close", function(){
-      try { sessionStorage.setItem(key, "1"); } catch (_) {}
       var reopen = root.querySelector(".bhn-rv-compare-open");
       if (reopen) reopen.focus();
     });
@@ -687,10 +680,6 @@ export function overlaySource(endpoint: string, title: string, accountRequired =
       }
       state.comparison = data.comparison;
       render();
-      var dismissed = false;
-      try { dismissed = sessionStorage.getItem(comparisonKey()) === "1"; } catch (_) {}
-      // The Event Report opens comparison only from its button.
-      if (!dismissed && !contextualReview) openComparison();
     } catch (_) {
       if (state.review.round !== round) return;
       state.comparisonError = "Could not load comparison. Retry";

@@ -372,7 +372,7 @@ export function DesignArtworkView({ artwork, me, approver, embedded = false, ful
               </ConfirmPopover>
           </div>
           <div className="mt-2 space-y-2">
-            {versions.length > 1 && <DesignRevisionCompare key={artwork.round} id={artwork.id} versions={versions} />}
+            {versions.length > 1 && <DesignRevisionCompare key={artwork.round} versions={versions} />}
             <ReviewGroupInvite key={artwork.round} disabled={locked} send={(ids) => sendDesignReviewGroup(artwork.id, artwork.round, ids)} />
             <ReviewSentHistory load={() => designReviewSentHistory(artwork.id)} />
           </div>

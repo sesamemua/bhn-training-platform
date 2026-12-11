@@ -47,6 +47,10 @@ async function main() {
     });
     await page.goto("https://newsletter.test/");
     const dialog = page.getByRole("dialog");
+    const openCompare = page.getByRole("button", { name: "Before / after comparison", exact: true });
+    await expect(openCompare).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await openCompare.click();
     await dialog.waitFor();
     await page.getByRole("heading", { name: "Round 2 · Before / after", exact: true }).waitFor();
     await page.frameLocator('iframe[title="Before · Round 1"]').getByRole("heading", { name: "Original newsletter" }).waitFor();
@@ -117,6 +121,9 @@ async function main() {
     assert.equal(await dialog.isVisible(), false);
     round = 3;
     await page.clock.runFor(31_000);
+    await expect(openCompare).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await openCompare.click();
     await page.getByRole("heading", { name: "Round 3 · Before / after", exact: true }).waitFor();
     assert.equal(comparisonReads, 2);
     await page.getByRole("button", { name: "Close comparison", exact: true }).click();
@@ -124,6 +131,9 @@ async function main() {
     await page.getByRole("button", { name: "Reload current version", exact: true }).waitFor();
     round = 5;
     await page.clock.runFor(31_000);
+    await expect(openCompare).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await openCompare.click();
     await page.getByRole("heading", { name: "Round 5 · Before / after", exact: true }).waitFor();
     await page.getByRole("checkbox", { name: "Round 4", exact: true }).uncheck();
     await page.getByRole("checkbox", { name: "Round 1", exact: true }).check();
@@ -148,7 +158,7 @@ async function main() {
     assert.ok(fourTops.every(top => top === fourTops[0]), "all four rounds share one scroll position");
     await page.screenshot({ path: "/tmp/bhn-newsletter-comparison-four-rounds.png" });
     await page.getByRole("button", { name: "Close comparison", exact: true }).click();
-    console.log("PASS: round history, default comparison, close/reopen, polling, round transition and sandbox");
+    console.log("PASS: round history, opt-in comparison, close/reopen, polling, round transition and sandbox");
   } finally {
     await browser.close();
   }
