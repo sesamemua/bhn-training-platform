@@ -5,6 +5,7 @@ import type { AnyQueueBadgeKey } from "@/lib/admin/badge-keys";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { cn } from "@/lib/utils";
+import { adminPath as experienceDashboard, pathFor as experienceFormPath } from "@/lib/experience/applications";
 import { LogoMark } from "@/components/ui/Logo";
 import { ThemePicker } from "@/components/ui/ThemePicker";
 import { RoleSwitcher } from "@/components/admin/RoleSwitcher";
@@ -652,6 +653,7 @@ const workspaceInsightsSpeakersItem: NavItem = {
 const workspaceKeAwardeesItem: NavItem = {
   label: "Awardee Intake",
   href: "/admin/workspace/knowledge-exchange",
+  exact: true,
   icon: Award,
   minRole: "admin",
   description:
@@ -2034,7 +2036,7 @@ export function Sidebar({
     <>
         {showLearnerNav && withoutPaused(experienceItems).length > 0 && (
           <SectionGroup
-            title="EXPERIENCE"
+            title={isAdmin ? "Internship tools" : "EXPERIENCE"}
             tone="experience"
             description="Bridging theory and practice through experiential learning."
             programs={[
@@ -2351,6 +2353,21 @@ export function Sidebar({
         {!isAdmin && engageSection}
 
         {!isAdmin && experienceSection}
+
+        {isAdmin && (
+          <SectionGroup title="EXPERIENCE" tone="experience" description="Knowledge Exchange and Mobility Award applications.">
+            {([
+              { label: "Admin dashboard", href: experienceDashboard, icon: LayoutDashboard },
+              { label: "Test applications", href: "/admin/workspace/knowledge-exchange/test", icon: FlaskConical },
+              { label: "Intake windows", href: "/admin/workspace/knowledge-exchange/intake", icon: Calendar },
+              { label: "Short-term exchange", href: experienceFormPath("short-term"), icon: FileText },
+              { label: "Long-term exchange", href: experienceFormPath("long-term"), icon: ClipboardList },
+              { label: "Mobility Award", href: experienceFormPath("mobility"), icon: Award },
+            ] satisfies NavItem[]).map((item) => (
+              <NavLink key={item.href} item={item} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+            ))}
+          </SectionGroup>
+        )}
 
         {showLearnerNav && equipItems.length > 0 && (
           <SectionGroup

@@ -25,9 +25,10 @@ type Props = {
   revision: number;
   initial: Answers;
   files: FileInfo[];
+  onTestSave?: (answers: Answers, prepare: boolean, revision: number, files: FileInfo[]) => void;
 };
 
-export function ExperienceForm({ stream, cycle, expansion, initial, revision, files }: Props) {
+export function ExperienceForm({ stream, cycle, expansion, initial, revision, files, onTestSave }: Props) {
   const [answers, setAnswers] = useState(initial);
   const [record, setRecord] = useState({ revision, files });
   const [uploads, setUploads] = useState<Record<string, File>>({});
@@ -66,6 +67,17 @@ export function ExperienceForm({ stream, cycle, expansion, initial, revision, fi
     const visible = Object.fromEntries(
       groups.flatMap((g) => g.fields.map((f) => [f.id, answers[f.id] ?? ""])),
     );
+    if (onTestSave) {
+      const next = {
+        revision: record.revision + 1,
+        files: hold ? [] : stored.filter((f) => slots.some((d) => d.slot === f.slot)),
+      };
+      setRecord(next);
+      setRemove([]);
+      setMessage("Test draft saved");
+      onTestSave(visible, action === "prepare", next.revision, next.files);
+      return;
+    }
     form.set(
       "metadata",
       JSON.stringify({ cycle, revision: record.revision, answers: visible, action, remove }),
@@ -222,7 +234,9 @@ export function ExperienceForm({ stream, cycle, expansion, initial, revision, fi
             ) : (
               <>
                 <p className="text-sm text-muted">
-                  PDF only, up to 5 MB each. Do not include Protected B or research-security documents.
+                  {onTestSave
+                    ? "Sample documents only. Uploads are disabled."
+                    : "PDF only, up to 5 MB each. Do not include Protected B or research-security documents."}
                 </p>
                 {slots.map((d) => {
                   const file = uploads[d.slot] ?? stored.find((f) => f.slot === d.slot);
@@ -264,20 +278,45 @@ export function ExperienceForm({ stream, cycle, expansion, initial, revision, fi
                           </Button>
                         </div>
                       )}
-                      <input
-                        key={record.revision + ":" + String(!!file)}
-                        id={d.slot}
-                        className="w-full scroll-mt-24 text-sm file:mr-3 file:rounded-md file:bg-brand-50 file:px-3 file:py-2 file:text-brand-800"
-                        type="file"
-                        accept="application/pdf"
-                        onChange={(e) => {
-                          const selected = e.target.files?.[0];
-                          if (!selected) return;
-                          setUploads({ ...uploads, [d.slot]: selected });
-                          setConfirming(false);
-                          setMessage("Unsaved changes");
-                        }}
-                      />
+                      {onTestSave ? (
+                        !file && (
+                          <Button
+                            id={d.slot}
+                            size="sm"
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                              setRecord({
+                                ...record,
+                                files: [
+                                  ...record.files.filter((f) => f.slot !== d.slot),
+                                  { slot: d.slot, name: "Sample-" + d.slot + ".pdf" },
+                                ],
+                              });
+                              setRemove(remove.filter((slot) => slot !== d.slot));
+                              setConfirming(false);
+                              setMessage("Unsaved changes");
+                            }}
+                          >
+                            Attach sample PDF
+                          </Button>
+                        )
+                      ) : (
+                        <input
+                          key={record.revision + ":" + String(!!file)}
+                          id={d.slot}
+                          className="w-full scroll-mt-24 text-sm file:mr-3 file:rounded-md file:bg-brand-50 file:px-3 file:py-2 file:text-brand-800"
+                          type="file"
+                          accept="application/pdf"
+                          onChange={(e) => {
+                            const selected = e.target.files?.[0];
+                            if (!selected) return;
+                            setUploads({ ...uploads, [d.slot]: selected });
+                            setConfirming(false);
+                            setMessage("Unsaved changes");
+                          }}
+                        />
+                      )}
                       {errors[d.slot] && <p className="text-sm text-rose-600">{errors[d.slot]}</p>}
                     </div>
                   );
@@ -287,8 +326,11 @@ export function ExperienceForm({ stream, cycle, expansion, initial, revision, fi
           </section>
         )}
         <p className="my-4 text-sm">
-          You will receive a one-time code to sign.{" "}
-          {stream !== "mobility" &&
+          {onTestSave
+            ? "Test signatures are simulated. No emails will be sent."
+            : "You will receive a one-time code to sign. "}
+          {!onTestSave &&
+            stream !== "mobility" &&
             "Use a separate work email for each supervisor. They will receive individual links after you sign."}
         </p>
         {errorKeys.length > 0 && (

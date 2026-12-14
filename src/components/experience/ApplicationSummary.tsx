@@ -42,11 +42,13 @@ export function Funding({ stream, answers }: { stream: Stream; answers: Answers 
 
 export function ApplicationSummary({
   id,
+  sample,
   stream,
   answers,
   files,
 }: {
   id: string;
+  sample?: boolean;
   stream: Stream;
   answers: Answers;
   files: FileInfo[];
@@ -84,12 +86,16 @@ export function ApplicationSummary({
           {documents(stream, answers).map(({ slot, label }) => (
             <div key={slot} className="mt-2 text-sm">
               {label}:{" "}
-              <a
-                className="font-medium text-brand-700 underline"
-                href={"/api/experience-applications/files/" + id + "/" + slot}
-              >
-                <Download size={15} className="inline" /> {files.find((f) => f.slot === slot)?.name}
-              </a>
+              {sample ? (
+                <span>{files.find((f) => f.slot === slot)?.name}</span>
+              ) : (
+                <a
+                  className="font-medium text-brand-700 underline"
+                  href={"/api/experience-applications/files/" + id + "/" + slot}
+                >
+                  <Download size={15} className="inline" /> {files.find((f) => f.slot === slot)?.name}
+                </a>
+              )}
             </div>
           ))}
         </section>

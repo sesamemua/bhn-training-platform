@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { actor } from "@/lib/experience/access";
 import { adminPath, isStream } from "@/lib/experience/applications";
+import { applicationsPage, recordReview } from "@/lib/experience/review-store";
 import { intake } from "@/lib/experience/intake";
 
 export async function toggleExperienceIntake(form: FormData) {
@@ -36,22 +37,18 @@ export async function toggleExperienceIntake(form: FormData) {
     }),
   ]);
   revalidatePath(adminPath);
+  revalidatePath("/admin/workspace/knowledge-exchange/intake");
 }
 
 export async function completeExperienceReview(form: FormData) {
   const user = await actor();
   if (!user?.admin) throw new Error("Forbidden");
-  const note = String(form.get("note") ?? "").trim();
-  if (!note || note.length > 4000) throw new Error("Enter a review note of up to 4,000 characters.");
-  const result = await prisma.experienceApplication.updateMany({
-    where: {
-      id: String(form.get("id")),
-      status: "submitted",
-      submittedAt: { not: null },
-      userId: { not: user.id },
-    },
-    data: { status: "reviewed", reviewNote: note, reviewedBy: user.id, reviewedAt: new Date() },
-  });
-  if (result.count !== 1) throw new Error("Review unavailable. Reload the application.");
+  await recordReview(user, form);
   revalidatePath(adminPath);
+}
+
+export async function loadExperiencePage(filters: unknown) {
+  const user = await actor();
+  if (!user?.admin) throw new Error("Forbidden");
+  return applicationsPage(user, filters);
 }

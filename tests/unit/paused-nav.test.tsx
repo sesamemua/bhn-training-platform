@@ -99,7 +99,19 @@ test("with the pillars paused no sidebar link leads into them", () => {
       const { html, hrefs } = renderSidebar(role, [...committees]);
       const leaks = hrefs.filter((h) => isPausedPath(h));
       assert.deepEqual(leaks, [], `${role} sidebar links into a paused pillar`);
-      assert.doesNotMatch(html, />EXPERIENCE</, `${role}: empty EXPERIENCE section is dropped`);
+      // Only the independent v7 workflow is available to staff; legacy EXPERIENCE remains paused.
+      const staff = role === "admin" || role === "superadmin";
+      assert.equal(/>EXPERIENCE</.test(html), staff, `${role}: EXPERIENCE admin section`);
+      for (const href of [
+        "/admin/workspace/knowledge-exchange/applications",
+        "/admin/workspace/knowledge-exchange/test",
+        "/admin/workspace/knowledge-exchange/intake",
+        "/apply/experience/short-term",
+        "/apply/experience/long-term",
+        "/apply/experience/mobility",
+      ]) {
+        assert.equal(hrefs.includes(href), staff, `${role}: ${href} sidebar visibility`);
+      }
       assert.doesNotMatch(html, /EMPLOYER PORTAL|HR PREVIEW/, `${role}: employer sections are dropped`);
     }
 

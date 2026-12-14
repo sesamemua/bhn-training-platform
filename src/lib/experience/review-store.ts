@@ -1,0 +1,140 @@
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { streams, isStream, type Answers } from "./applications";
+import { intake } from "./intake";
+import {
+  emptyCounts,
+  queueRow,
+  pageSize,
+  reviewAccess,
+  queueStages,
+  type Stage,
+  type Pipeline,
+  type QueuePage,
+} from "./queue";
+
+const query = z.object({
+  stream: z.union([z.enum(streams), z.literal("")]),
+  stage: z.union([z.enum(Object.keys(queueStages) as Stage[]), z.literal("")]),
+  page: z.number().int().min(0).max(100000),
+  search: z.string().trim().max(120),
+});
+type Reviewer = { id: string; email: string; admin: boolean };
+
+export async function pipeline(user: Reviewer): Promise<Pipeline[]> {
+  if (!user.admin) throw new Error("Forbidden");
+  const groups = await prisma.experienceApplication.groupBy({
+    by: ["stream", "status"],
+    where: {
+      OR: [
+        { submittedAt: null, status: { in: ["draft", "signing"] } },
+        { submittedAt: { not: null }, status: { in: Object.keys(queueStages) } },
+      ],
+    },
+    _count: { _all: true },
+  });
+  return Promise.all(
+    streams.map(async (stream) => {
+      const { open, cycle } = await intake(stream);
+      const counts = emptyCounts();
+      for (const g of groups)
+        if (g.stream === stream && Object.hasOwn(counts, g.status))
+          counts[g.status as keyof typeof counts] = g._count._all;
+      return { stream, open, cycle, counts };
+    }),
+  );
+}
+
+export async function applicationsPage(user: Reviewer, filters: unknown): Promise<QueuePage> {
+  if (!user.admin) throw new Error("Forbidden");
+  const { stream, stage, page, search } = query.parse(filters);
+  const where = {
+    stream: stream || { in: [...streams] },
+    status: stage || { in: Object.keys(queueStages) },
+    submittedAt: { not: null },
+    ...(search && {
+      OR: ["name", "home", "site"].map((field) => ({
+        answers: { path: [field], string_contains: search, mode: "insensitive" as const },
+      })),
+    }),
+  };
+  const [total, records] = await prisma.$transaction([
+    prisma.experienceApplication.count({ where }),
+    prisma.experienceApplication.findMany({
+      where,
+      orderBy: [{ submittedAt: "desc" }, { id: "asc" }],
+      take: pageSize,
+      skip: pageSize * page,
+      select: {
+        id: true,
+        stream: true,
+        cycle: true,
+        status: true,
+        submittedAt: true,
+        answers: true,
+        reviewedBy: true,
+      },
+    }),
+  ]);
+  return {
+    total,
+    rows: records.flatMap((r) =>
+      isStream(r.stream) && r.submittedAt
+        ? [
+            queueRow(
+              r.id,
+              r.stream,
+              r.cycle,
+              r.status as Stage,
+              r.submittedAt,
+              r.answers as Answers,
+              r.reviewedBy === user.id,
+            ),
+          ]
+        : [],
+    ),
+  };
+}
+
+// Allow one owner at a time. Recheck both status and ownership on write to handle racing reviewers.
+export async function recordReview(user: Reviewer, form: FormData) {
+  if (!user.admin) throw new Error("Forbidden");
+  const id = String(form.get("id"));
+  const op = z.enum(["claim", "release", "complete"]).parse(form.get("action"));
+  const note = String(form.get("note") ?? "").trim();
+  if (op === "complete" && (!note || note.length > 4000))
+    throw new Error("Enter a review note of up to 4,000 characters.");
+  await prisma.$transaction(async (tx) => {
+    const where = {
+      id,
+      submittedAt: { not: null },
+      status: op === "claim" ? "submitted" : "under_review",
+      reviewedBy: op === "claim" ? null : user.id,
+    };
+    const item = await tx.experienceApplication.findFirst({
+      where,
+      select: { userId: true, reviewedBy: true, status: true, answers: true },
+    });
+    if (!item || reviewAccess(item, user) !== (op === "claim" ? "available" : "mine"))
+      throw new Error("Review unavailable.");
+    const result = await tx.experienceApplication.updateMany({
+      where,
+      data:
+        op === "claim"
+          ? { status: "under_review", reviewedBy: user.id }
+          : op === "release"
+            ? { status: "submitted", reviewedBy: null }
+            : { status: "reviewed", reviewNote: note, reviewedAt: new Date() },
+    });
+    if (result.count !== 1) throw new Error("Review unavailable. Reload the application.");
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: "experience.review." + op,
+        targetType: "ExperienceApplication",
+        targetId: id,
+        detail: JSON.stringify({ previous: item.status }),
+      },
+    });
+  });
+}
