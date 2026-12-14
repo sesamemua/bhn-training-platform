@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { mailConfigured } from "@/lib/mail";
 import { pathFor, streams, type Stream } from "./applications";
 
 // Operations must separately configure a NEW cycle and a superadmin must then
@@ -33,7 +34,14 @@ export async function intake(stream: Stream, db: Prisma.TransactionClient = pris
   const w = windowFor(stream);
   if (!w) return { cycle: "", key: "", open: false, ready: false, expansion: false };
   const row = await db.platformSetting.findUnique({ where: { key: w.key }, select: { value: true } });
-  const ready = Date.parse(w.startsAt) <= now && now < Date.parse(w.endsAt);
+  const delivery =
+    (process.env.BHN_EXPERIENCE_DELIVERY === "smtp" && mailConfigured()) ||
+    (process.env.NODE_ENV === "test" && process.env.BHN_EXPERIENCE_DELIVERY === "fixture");
+  const ready =
+    delivery &&
+    (process.env.BHN_EXPERIENCE_MAIL_SECRET?.length ?? 0) >= 32 &&
+    Date.parse(w.startsAt) <= now &&
+    now < Date.parse(w.endsAt);
   return {
     cycle: w.cycle,
     key: w.key,

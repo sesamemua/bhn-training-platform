@@ -78,20 +78,22 @@ export function ApplicationSummary({
           </dl>
         </section>
       ))}
-      <section>
-        <h3 className="font-bold">Documents</h3>
-        {documents(stream, answers).map(({ slot, label }) => (
-          <div key={slot} className="mt-2 text-sm">
-            {label}:{" "}
-            <a
-              className="font-medium text-brand-700 underline"
-              href={"/api/experience-applications/files/" + id + "/" + slot}
-            >
-              <Download size={15} className="inline" /> {files.find((f) => f.slot === slot)?.name}
-            </a>
-          </div>
-        ))}
-      </section>
+      {files.length > 0 && (
+        <section>
+          <h3 className="font-bold">Documents</h3>
+          {documents(stream, answers).map(({ slot, label }) => (
+            <div key={slot} className="mt-2 text-sm">
+              {label}:{" "}
+              <a
+                className="font-medium text-brand-700 underline"
+                href={"/api/experience-applications/files/" + id + "/" + slot}
+              >
+                <Download size={15} className="inline" /> {files.find((f) => f.slot === slot)?.name}
+              </a>
+            </div>
+          ))}
+        </section>
+      )}
     </div>
   );
 }

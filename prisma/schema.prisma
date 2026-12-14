@@ -2306,9 +2306,52 @@ model ExperienceApplication {
   reviewedBy  String?
   reviewNote  String?
   files       ExperienceDocument[]
+  signoffs    ExperienceSignoff[]
 
   @@unique([userId, stream, cycle])
   @@index([stream, cycle, submittedAt])
+}
+
+/// Private mailbox grant. No relationship to portal accounts or access to dashboard routes.
+model ExperiencePass {
+  id          String @id @default(cuid())
+  stream      String
+  cycle       String
+  email       String
+  name        String
+  scope       String
+  ipHash      String
+  linkHash    String? @unique
+  sessionHash String? @unique
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+  verifiedAt  DateTime?
+  codeHash    String?
+  codeUntil   DateTime?
+  codeSentAt  DateTime?
+  codeCount   Int @default(0)
+  attempts    Int @default(0)
+
+  @@index([email, createdAt])
+  @@index([ipHash, createdAt])
+}
+
+/// A limited, revision-specific invitation, then a record of the accepted declaration.
+model ExperienceSignoff {
+  id            String @id @default(uuid())
+  applicationId String
+  application   ExperienceApplication @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  revision      Int
+  role          String
+  email         String
+  digest        String
+  declaration   String
+  passId        String?
+  signedAt      DateTime?
+  signedName    String?
+
+  @@unique([applicationId, revision, role])
+  @@unique([applicationId, revision, email])
 }
 
 /// Owner-only during drafting; never public or accessible via the general asset manager.

@@ -214,6 +214,8 @@
     "XapiStatement"
   ],
   "excludedModels": {
+    "ExperiencePass": "Private, expiring mailbox sessions and signature verification challenges, never editorial feedback.",
+    "ExperienceSignoff": "Version-specific funding declarations and countersignature evidence contain personal data, not content review.",
     "ExperienceApplication": "Private applicant data and funding assessments, not editorial preferences or media feedback.",
     "ExperienceDocument": "Confidential applicant uploads and signatures; never editorial feedback.",
     "PageReviewTextCheckpoint": "Private crash-recovery buffer, not submitted wording, feedback, approval, or revision evidence. Final edits and posted comments use the existing registered history paths.",

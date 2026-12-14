@@ -356,32 +356,6 @@ export function sections(s: Stream, a: Answers, expansion: boolean): Section[] {
         ...Object.entries(travelTypes).map(([key, label]) => field(key, label + " (CAD)", "money", true)),
       );
   }
-  add(
-    "Certification",
-    ...(long
-      ? [
-          field(
-            "consent",
-            "I agree to the EXPERIENCE terms and conditions and will supply the information required by the funder.",
-            "check",
-          ),
-        ]
-      : []),
-    ...(includesMobility(s, a)
-      ? [
-          field(
-            "receipts",
-            "My expenses and personal share are accurate. I will provide receipts and supporting documents for travel and housing.",
-            "check",
-          ),
-        ]
-      : []),
-    field(
-      "signed",
-      "The information is accurate and the attached official signature pages are signed, printed and dated by all required signers.",
-      "check",
-    ),
-  );
   return groups;
 }
 
@@ -398,14 +372,6 @@ export function documents(s: Stream, a: Answers): DocumentSlot[] {
         slot: "hostLetter",
         label: "Host supervisor invitation",
         hint: "Include supervision, equipment and available resources.",
-      },
-      {
-        slot: "signatures",
-        label: "Signed placement page",
-        hint:
-          "Applicant, home and host supervisors. Print names and date each signature on page " +
-          (s === "short-term" ? "4." : "6."),
-        source: originals[s],
       },
     );
     if (s === "long-term")
@@ -425,13 +391,6 @@ export function documents(s: Stream, a: Answers): DocumentSlot[] {
           : a.kind === "Sublease"
             ? "Sublease agreement."
             : "Booking, reservation, quote or equivalent evidence.",
-    });
-  if (s === "mobility" || (s === "long-term" && a.mobility === "Yes"))
-    slots.push({
-      slot: "mobilitySignature",
-      label: "Signed Mobility Award page",
-      hint: "Applicant signature, printed name and date on page 2.",
-      source: originals.mobility,
     });
   return slots;
 }

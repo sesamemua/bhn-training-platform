@@ -70,7 +70,6 @@ test("conditional data, international holds and supervisor and reviewer requirem
     "homeLetter",
     "hostLetter",
     "cv",
-    "signatures",
     "host",
     "compliance",
     "return",
@@ -80,7 +79,12 @@ test("conditional data, international holds and supervisor and reviewer requirem
   assert.equal(cleanAnswers("long-term", base, true).housingAmount, undefined);
   assert.equal(errorsFor("long-term", { ...base, securityRisk: "No" }, [], true).destination, undefined);
   assert.match(errorsFor("short-term", base, [], true).destination, /Protected B/);
-  assert.equal(documents("short-term", base).length, 4);
+  assert.equal(documents("short-term", base).length, 3);
+  assert.deepEqual(documents("mobility", base), []);
+  assert.deepEqual(
+    documents("long-term", base).map((d) => d.slot),
+    ["homeLetter", "hostLetter", "cv"],
+  );
   assert.equal(
     errorsFor("short-term", { ...base, destination: "Within Canada" }, [], true).transfer,
     undefined,

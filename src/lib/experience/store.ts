@@ -3,7 +3,8 @@ import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { validatePublicEquipDocumentUpload } from "@/lib/equip/public-document-upload";
-import { documents, holdText, internationalHold, type Stream } from "./applications";
+import { documents, holdText, internationalHold, isStream, type Stream } from "./applications";
+import { mailbox, ownerKey, emailOf } from "./mailbox";
 import { intake } from "./intake";
 import { cleanAnswers, errorsFor } from "./validation";
 
@@ -20,7 +21,7 @@ const metadata = z
   .object({
     cycle: z.string().min(1).max(60),
     revision: z.number().int().nonnegative(),
-    action: z.enum(["save", "submit"]),
+    action: z.enum(["save", "prepare"]),
     answers: z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/), z.string().max(12000)),
     remove: z.array(z.string().max(40)).max(6),
   })
@@ -58,7 +59,7 @@ async function readDocument(slot: string, file: File) {
   return { slot, name: file.name, content };
 }
 
-export async function persistApplication(stream: Stream, userId: string, data: FormData) {
+export async function persistApplication(stream: Stream, session: string, data: FormData) {
   const raw = data.get("metadata");
   if (typeof raw !== "string" || raw.length > 125000) throw new InvalidApplication("Invalid application.");
   let parsed;
@@ -70,7 +71,14 @@ export async function persistApplication(stream: Stream, userId: string, data: F
   const { cycle, action, revision, remove } = parsed;
   const gate = await intake(stream);
   if (!gate.open || gate.cycle !== cycle) throw new InvalidApplication("Applications are closed.", 403);
+  const pass = await mailbox(stream, session);
+  if (!pass || pass.scope !== "applicant" || pass.cycle !== cycle)
+    throw new InvalidApplication("Request a new private link.", 403);
+  const userId = ownerKey(stream, cycle, pass.email);
   const answers = cleanAnswers(stream, parsed.answers, gate.expansion);
+  if (emailOf(answers.email) !== pass.email)
+    throw new InvalidApplication("This tab belongs to another mailbox. Reopen the correct link.", 409);
+  answers.email = pass.email;
   const slots = documents(stream, answers).map((d) => d.slot);
   const incoming = new Map<string, Awaited<ReturnType<typeof readDocument>>>();
   for (const [key, value] of data.entries()) {
@@ -81,12 +89,13 @@ export async function persistApplication(stream: Stream, userId: string, data: F
     incoming.set(key, await readDocument(key, value));
   }
   const identity = { stream, cycle, userId };
-  const submit = action === "submit";
+  const prepare = action === "prepare";
   return prisma
     .$transaction(async (tx) => {
       // Serialize intake closure with writes, then check the clock again after processing uploads.
       await tx.$queryRaw`SELECT "key" FROM "PlatformSetting" WHERE "key" = ${gate.key} FOR SHARE`;
       if (!(await intake(stream, tx)).open) throw new InvalidApplication("Applications are closed.", 403);
+      if (!(await mailbox(stream, session, tx))) throw new InvalidApplication("Session expired.", 403);
       const current = await tx.experienceApplication.findUnique({
         where: { userId_stream_cycle: identity },
         select: { id: true, status: true, revision: true, files: { select: { slot: true } } },
@@ -96,14 +105,22 @@ export async function persistApplication(stream: Stream, userId: string, data: F
       const keep = (current?.files ?? [])
         .map((f) => f.slot)
         .filter((slot) => slots.includes(slot) && !remove.includes(slot));
-      if (submit) {
+      if (prepare) {
+        if (
+          stream !== "mobility" &&
+          new Set([pass.email, emailOf(answers.homeEmail), emailOf(answers.hostEmail)]).size !== 3
+        )
+          throw new InvalidApplication(
+            "The applicant and both supervisors need different email addresses.",
+            422,
+          );
         const errors = errorsFor(stream, answers, [...keep, ...incoming.keys()], gate.expansion);
         if (Object.keys(errors).length) throw new InvalidApplication(Object.values(errors)[0], 422);
       }
       const values = {
         answers,
-        status: submit ? "submitted" : "draft",
-        submittedAt: submit ? new Date() : null,
+        status: prepare ? "signing" : "draft",
+        submittedAt: null,
       };
       let id: string;
       if (current) {
@@ -135,13 +152,29 @@ export async function persistApplication(stream: Stream, userId: string, data: F
     });
 }
 
-export function accessibleDocument(id: string, slot: string, userId: string, admin: boolean) {
-  return prisma.experienceDocument.findFirst({
-    where: {
-      applicationId: id,
-      slot,
-      application: { OR: [{ userId }, ...(admin ? [{ submittedAt: { not: null } }] : [])] },
-    },
+export async function accessibleDocument(
+  id: string,
+  slot: string,
+  session: string | undefined,
+  admin: boolean,
+) {
+  const app = await prisma.experienceApplication.findUnique({
+    where: { id },
+    select: { stream: true, userId: true, cycle: true, submittedAt: true },
+  });
+  if (!app || !isStream(app.stream)) return null;
+  if (!(admin && app.submittedAt)) {
+    const pass = await mailbox(app.stream, session);
+    if (
+      !pass ||
+      pass.scope !== "applicant" ||
+      app.userId !== ownerKey(app.stream, pass.cycle, pass.email) ||
+      (!app.submittedAt && !(await intake(app.stream)).open)
+    )
+      return null;
+  }
+  return prisma.experienceDocument.findUnique({
+    where: { applicationId_slot: { applicationId: id, slot } },
     select: { content: true },
   });
 }

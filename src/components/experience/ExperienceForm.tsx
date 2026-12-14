@@ -51,9 +51,9 @@ export function ExperienceForm({ stream, cycle, expansion, initial, revision, fi
     setConfirming(false);
   }
 
-  async function send(action: "save" | "submit") {
+  async function send(action: "save" | "prepare") {
     if (busy) return;
-    if (action === "submit") {
+    if (action === "prepare") {
       setChecking(true);
       const invalid = Object.keys(errorsFor(stream, answers, attached, expansion));
       if (invalid.length || !confirming) {
@@ -84,7 +84,7 @@ export function ExperienceForm({ stream, cycle, expansion, initial, revision, fi
         setMessage(result?.error || "Not saved. Check your connection and sign-in, then try again.");
         return;
       }
-      if (action === "submit") {
+      if (action === "prepare") {
         window.location.reload();
         return;
       }
@@ -131,7 +131,7 @@ export function ExperienceForm({ stream, cycle, expansion, initial, revision, fi
                 const value = answers[f.id] ?? "";
                 const common = {
                   id: f.id,
-                  disabled: busy,
+                  disabled: busy || f.id === "email",
                   required: !f.optional,
                   "aria-invalid": !!errors[f.id],
                   "aria-describedby": errors[f.id] ? f.id + "-error" : undefined,
@@ -207,84 +207,90 @@ export function ExperienceForm({ stream, cycle, expansion, initial, revision, fi
         <div className="mt-5">
           <Funding stream={stream} answers={answers} />
         </div>
-        <section className="space-y-4 py-6">
-          <h2 className="text-lg font-semibold">Supporting documents</h2>
-          {answers.destination === "International" && (
-            <a href={originals.attestation} className="text-sm text-brand-700 underline">
-              Official attestation form
-            </a>
-          )}
-          {hold ? (
-            <p role="alert" className="font-medium">
-              {holdText} Only the draft answers will be saved.
-            </p>
-          ) : (
-            <>
-              <p className="text-sm text-muted">
-                PDF only, up to 5 MB each. Keep signed pages intact. Do not include Protected B or
-                research-security documents.
+        {slots.length > 0 && (
+          <section className="space-y-4 py-6">
+            <h2 className="text-lg font-semibold">Supporting documents</h2>
+            {answers.destination === "International" && (
+              <a href={originals.attestation} className="text-sm text-brand-700 underline">
+                Official attestation form
+              </a>
+            )}
+            {hold ? (
+              <p role="alert" className="font-medium">
+                {holdText} Only the draft answers will be saved.
               </p>
-              {slots.map((d) => {
-                const file = uploads[d.slot] ?? stored.find((f) => f.slot === d.slot);
-                return (
-                  <div key={d.slot} className="space-y-1">
-                    <label htmlFor={d.slot} className="text-sm font-semibold">
-                      {d.label}
-                    </label>
-                    <p className="text-sm text-muted">
-                      {d.hint}{" "}
-                      {d.source && (
-                        <a
-                          className="text-brand-700 underline"
-                          href={d.source}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          <Download size={14} className="inline" /> Official form
-                        </a>
+            ) : (
+              <>
+                <p className="text-sm text-muted">
+                  PDF only, up to 5 MB each. Do not include Protected B or research-security documents.
+                </p>
+                {slots.map((d) => {
+                  const file = uploads[d.slot] ?? stored.find((f) => f.slot === d.slot);
+                  return (
+                    <div key={d.slot} className="space-y-1">
+                      <label htmlFor={d.slot} className="text-sm font-semibold">
+                        {d.label}
+                      </label>
+                      <p className="text-sm text-muted">
+                        {d.hint}{" "}
+                        {d.source && (
+                          <a
+                            className="text-brand-700 underline"
+                            href={d.source}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <Download size={14} className="inline" /> Official form
+                          </a>
+                        )}
+                      </p>
+                      {file && (
+                        <div className="flex items-center gap-2 text-sm [overflow-wrap:anywhere]">
+                          {file.name}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            aria-label={"Remove " + d.label}
+                            onClick={() => {
+                              const next = { ...uploads };
+                              delete next[d.slot];
+                              setUploads(next);
+                              setRemove([...remove, d.slot]);
+                              setConfirming(false);
+                              setMessage("Unsaved changes");
+                            }}
+                          >
+                            <Trash2 size={16} />
+                          </Button>
+                        </div>
                       )}
-                    </p>
-                    {file && (
-                      <div className="flex items-center gap-2 text-sm [overflow-wrap:anywhere]">
-                        {file.name}
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          aria-label={"Remove " + d.label}
-                          onClick={() => {
-                            const next = { ...uploads };
-                            delete next[d.slot];
-                            setUploads(next);
-                            setRemove([...remove, d.slot]);
-                            setConfirming(false);
-                            setMessage("Unsaved changes");
-                          }}
-                        >
-                          <Trash2 size={16} />
-                        </Button>
-                      </div>
-                    )}
-                    <input
-                      key={record.revision + ":" + String(!!file)}
-                      id={d.slot}
-                      className="w-full scroll-mt-24 text-sm file:mr-3 file:rounded-md file:bg-brand-50 file:px-3 file:py-2 file:text-brand-800"
-                      type="file"
-                      accept="application/pdf"
-                      onChange={(e) => {
-                        const selected = e.target.files?.[0];
-                        if (!selected) return;
-                        setUploads({ ...uploads, [d.slot]: selected });
-                        setConfirming(false);
-                        setMessage("Unsaved changes");
-                      }}
-                    />
-                    {errors[d.slot] && <p className="text-sm text-rose-600">{errors[d.slot]}</p>}
-                  </div>
-                );
-              })}
-            </>
-          )}
-        </section>
+                      <input
+                        key={record.revision + ":" + String(!!file)}
+                        id={d.slot}
+                        className="w-full scroll-mt-24 text-sm file:mr-3 file:rounded-md file:bg-brand-50 file:px-3 file:py-2 file:text-brand-800"
+                        type="file"
+                        accept="application/pdf"
+                        onChange={(e) => {
+                          const selected = e.target.files?.[0];
+                          if (!selected) return;
+                          setUploads({ ...uploads, [d.slot]: selected });
+                          setConfirming(false);
+                          setMessage("Unsaved changes");
+                        }}
+                      />
+                      {errors[d.slot] && <p className="text-sm text-rose-600">{errors[d.slot]}</p>}
+                    </div>
+                  );
+                })}
+              </>
+            )}
+          </section>
+        )}
+        <p className="my-4 text-sm">
+          You will receive a one-time code to sign.{" "}
+          {stream !== "mobility" &&
+            "Use a separate work email for each supervisor. They will receive individual links after you sign."}
+        </p>
         {errorKeys.length > 0 && (
           <p role="alert" className="mb-3 text-sm text-rose-600">
             {errorKeys.length} fields need attention.{" "}
@@ -295,12 +301,12 @@ export function ExperienceForm({ stream, cycle, expansion, initial, revision, fi
         )}
         {confirming && (
           <p className="mb-3 text-sm">
-            Check your answers and signed documents. Submission locks this application.
+            Review a fixed copy before signing. This does not submit the application.
           </p>
         )}
-        <Button type="button" id="confirm" disabled={hold} onClick={() => send("submit")}>
+        <Button type="button" id="confirm" disabled={hold} onClick={() => send("prepare")}>
           <Check size={16} />
-          {confirming ? "Confirm submission" : "Check application"}
+          {confirming ? "Review and sign" : "Check application"}
         </Button>
       </fieldset>
     </form>

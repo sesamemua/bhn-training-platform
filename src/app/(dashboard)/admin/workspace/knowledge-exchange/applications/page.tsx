@@ -24,7 +24,7 @@ export default async function ExperienceQueue({
   if (query.id) {
     const item = await prisma.experienceApplication.findFirst({
       where: { id: query.id, submittedAt: { not: null } },
-      include: { files: { select: { slot: true, name: true } } },
+      include: { files: { select: { slot: true, name: true } }, signoffs: { orderBy: { signedAt: "asc" } } },
     });
     if (!item || !isStream(item.stream)) redirect(adminPath);
     return (
@@ -41,6 +41,23 @@ export default async function ExperienceQueue({
           files={item.files}
           answers={item.answers as Answers}
         />
+        <section className="space-y-3 [overflow-wrap:anywhere]">
+          <h2 className="text-lg font-semibold">Signature evidence · Revision {item.revision}</h2>
+          {item.signoffs
+            .filter((row) => row.revision === item.revision && row.signedAt)
+            .map((row) => (
+              <details key={row.id}>
+                <summary className="cursor-pointer text-sm">
+                  <strong>
+                    {row.role}: {row.signedName}
+                  </strong>{" "}
+                  · {row.email} · {row.signedAt?.toISOString()}
+                </summary>
+                <p className="my-2 text-sm whitespace-pre-line">{row.declaration}</p>
+                <p className="text-xs">Private mailbox link + one-time code · SHA-256 {row.digest}</p>
+              </details>
+            ))}
+        </section>
         {item.reviewedAt ? (
           <section>
             <h2 className="font-semibold">Internal review</h2>

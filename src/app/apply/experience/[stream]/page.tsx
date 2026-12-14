@@ -1,10 +1,12 @@
-import Link from "next/link";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Logo } from "@/components/ui/Logo";
 import { ExperienceForm } from "@/components/experience/ExperienceForm";
 import { ApplicationSummary } from "@/components/experience/ApplicationSummary";
-import { actor } from "@/lib/experience/access";
-import { isStream, pathFor, titles, type Answers } from "@/lib/experience/applications";
+import { mailbox, mailboxCookie, ownerKey, AccessError } from "@/lib/experience/mailbox";
+import { signingView } from "@/lib/experience/signing";
+import { MailboxActions } from "@/components/experience/MailboxActions";
+import { isStream, titles, type Answers } from "@/lib/experience/applications";
 import { intake } from "@/lib/experience/intake";
 import { prisma } from "@/lib/prisma";
 
@@ -14,7 +16,12 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
   const { stream } = await params;
   if (!isStream(stream)) notFound();
   const gate = await intake(stream);
-  const user = gate.cycle ? await actor() : null;
+  const session = gate.open ? (await cookies()).get(mailboxCookie(stream))?.value : undefined;
+  const pass = gate.open ? await mailbox(stream, session) : null;
+  const user =
+    pass?.scope === "applicant"
+      ? { id: ownerKey(stream, gate.cycle, pass.email), name: pass.name, email: pass.email }
+      : null;
   const application = user
     ? await prisma.experienceApplication.findUnique({
         where: { userId_stream_cycle: { userId: user.id, stream, cycle: gate.cycle } },
@@ -22,11 +29,44 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
           id: true,
           revision: true,
           answers: true,
+          status: true,
           submittedAt: true,
           files: { select: { slot: true, name: true } },
         },
       })
     : null;
+  if (pass && session && (!user || application?.status === "signing")) {
+    const view = await signingView(stream, session).catch((err) => {
+      if (err instanceof AccessError) return null;
+      throw err;
+    });
+    if (!view)
+      return (
+        <main className="mx-auto max-w-xl p-8">
+          This signing request is expired, completed or no longer current.
+        </main>
+      );
+    const { full, placement, ...details } = view;
+    return (
+      <main className="mx-auto max-w-3xl space-y-6 px-5 py-8 text-fg">
+        <Logo />
+        <h1 className="text-2xl font-bold">{titles[stream]}</h1>
+        {full ? (
+          <ApplicationSummary {...full} stream={stream} />
+        ) : (
+          <dl className="space-y-3 [overflow-wrap:anywhere]">
+            {placement.map(([label, value]) => (
+              <div key={label}>
+                <dt className="font-semibold">{label}</dt>
+                <dd className="whitespace-pre-line">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        <MailboxActions stream={stream} details={details} />
+      </main>
+    );
+  }
   return (
     <main className="mx-auto min-h-screen w-full max-w-4xl px-5 py-8 text-fg sm:px-10">
       <Logo />
@@ -52,12 +92,7 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
           </a>
         </>
       ) : !user ? (
-        <Link
-          className="inline-block rounded-lg bg-brand-600 px-5 py-3 font-semibold text-white"
-          href={"/login?callbackUrl=" + encodeURIComponent(pathFor(stream))}
-        >
-          Sign in to start or resume
-        </Link>
+        <MailboxActions stream={stream} />
       ) : (
         <ExperienceForm
           stream={stream}
