@@ -8,6 +8,7 @@
  * is left out of the production build while EXPERIENCE is paused.
  */
 import { headers } from "next/headers";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Award } from "lucide-react";
 import { deniedRedirect, requireRole } from "@/lib/auth";
@@ -46,6 +47,9 @@ export default async function KnowledgeExchangeIntakePage() {
         description="Send awardees one link and they fill in their project, institutions, a photo, a quote and their LinkedIn — no account needed. Submissions are filed by round; the round is only visible here."
       />
       <div className="mx-auto max-w-4xl space-y-6 pb-12">
+        <Link className="inline-block font-semibold text-brand-700 underline" href="/admin/workspace/knowledge-exchange/applications">
+          EXPERIENCE applications and intake
+        </Link>
         <KeAwardeesManager
           link={`${origin}/knowledge-exchange/awardee`}
           settings={settingsFrom(settings)}

@@ -2290,6 +2290,39 @@ model PlatformSetting {
   updatedAt DateTime @updatedAt
 }
 
+/// Private EXPERIENCE applications, independent of awardee publicity and the talent pool.
+model ExperienceApplication {
+  id          String   @id @default(cuid())
+  userId      String
+  stream      String
+  cycle       String
+  status      String   @default("draft")
+  revision    Int      @default(1)
+  answers     Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  submittedAt DateTime?
+  reviewedAt  DateTime?
+  reviewedBy  String?
+  reviewNote  String?
+  files       ExperienceDocument[]
+
+  @@unique([userId, stream, cycle])
+  @@index([stream, cycle, submittedAt])
+}
+
+/// Owner-only during drafting; never public or accessible via the general asset manager.
+model ExperienceDocument {
+  applicationId String
+  slot          String
+  application   ExperienceApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  content       Bytes
+  name          String
+  uploadedAt    DateTime @default(now())
+
+  @@id([applicationId, slot])
+}
+
 /// Free-text site copy editable from /admin/copy.
 /// Stable code-side defaults live in src/lib/copy-registry.ts;
 /// a row here is an override. Missing row = use the code default.
