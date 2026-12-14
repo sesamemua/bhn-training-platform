@@ -218,6 +218,7 @@
     "ExperienceSignoff": "Version-specific funding declarations and countersignature evidence contain personal data, not content review.",
     "ExperienceApplication": "Private applicant data and funding assessments, not editorial preferences or media feedback.",
     "ExperienceDocument": "Confidential applicant uploads and signatures; never editorial feedback.",
+    "ExperienceAttestation": "Restricted encrypted research security attestations; never editorial feedback or ordinary documents.",
     "PageReviewTextCheckpoint": "Private crash-recovery buffer, not submitted wording, feedback, approval, or revision evidence. Final edits and posted comments use the existing registered history paths.",
     "IceFishingPlayer": "Game scores for the staff home-page ice-fishing game: balances, catch counts and upgrade levels. No wording, comments, approvals or revisions."
   },

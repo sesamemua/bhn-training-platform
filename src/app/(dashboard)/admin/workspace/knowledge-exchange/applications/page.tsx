@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { deniedRedirect } from "@/lib/auth";
 import { actor } from "@/lib/experience/access";
+import { restrictedStaff } from "@/lib/experience/attestation";
+import { RestrictedDownload } from "@/components/experience/Attestation";
 import { adminPath, isStream, titles, type Answers } from "@/lib/experience/applications";
 import { initialFilters, reviewAccess } from "@/lib/experience/queue";
 import { applicationsPage, pipeline } from "@/lib/experience/review-store";
@@ -26,6 +28,14 @@ export default async function ExperienceQueue({ searchParams }: { searchParams: 
     });
     if (!item || !isStream(item.stream)) redirect(adminPath);
     const access = reviewAccess(item, user);
+    const restricted =
+      restrictedStaff(user) &&
+      access !== "conflict" &&
+      item.stream !== "mobility" &&
+      (await prisma.experienceAttestation.findFirst({
+        where: { applicationId: item.id, revision: item.revision },
+        select: { revision: true },
+      }));
     return (
       <main className="mx-auto max-w-3xl space-y-5 p-5">
         <Link className="text-brand-700 underline" href={adminPath}>
@@ -40,6 +50,7 @@ export default async function ExperienceQueue({ searchParams }: { searchParams: 
           files={item.files}
           answers={item.answers as Answers}
         />
+        {restricted && <RestrictedDownload stream={item.stream} access={{ staffApplication: item.id }} />}
         <section className="space-y-3 [overflow-wrap:anywhere]">
           <h2 className="text-lg font-semibold">Signature evidence · Revision {item.revision}</h2>
           {item.signoffs

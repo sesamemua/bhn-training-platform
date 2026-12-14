@@ -7,6 +7,34 @@ import ExperienceApplyPage from "@/app/apply/experience/[stream]/page";
 import { POST } from "@/app/api/experience-applications/[stream]/route";
 import { intake } from "@/lib/experience/intake";
 import { streams } from "@/lib/experience/applications";
+import { validExperienceOrigin } from "@/lib/experience/mailbox";
+
+test("production trusts only the public portal Origin behind the loopback proxy", () => {
+  const previous = process.env.NODE_ENV;
+  try {
+    Object.assign(process.env, { NODE_ENV: "production" });
+    const allowed = (origin: string, marker = "v7") =>
+      validExperienceOrigin(
+        new NextRequest("http://127.0.0.1:3000/api/experience-applications/access", {
+          method: "POST",
+          headers: { origin, "x-bhn-application": marker, "x-forwarded-host": "elsewhere.example.org" },
+        }),
+      );
+    assert.ok(allowed("https://portal.biohubnet.ca"));
+    for (const origin of [
+      "https://elsewhere.example.org",
+      "null",
+      "http://127.0.0.1:3000",
+      "http://portal.biohubnet.ca",
+      "https://portal.biohubnet.ca.example.org",
+    ])
+      assert.ok(!allowed(origin));
+    assert.ok(!allowed("https://portal.biohubnet.ca", ""));
+  } finally {
+    if (previous === undefined) Reflect.deleteProperty(process.env, "NODE_ENV");
+    else Object.assign(process.env, { NODE_ENV: previous });
+  }
+});
 
 test("closed portal: no form, no intake controls, no cache, no untrusted writes", async () => {
   const prev = process.env.BHN_EXPERIENCE_WINDOWS;

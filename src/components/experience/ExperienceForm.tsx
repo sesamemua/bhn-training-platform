@@ -8,7 +8,8 @@ import {
   documents,
   sections,
   internationalHold,
-  originals,
+  requiresAttestation,
+  otherSecurityHold,
   holdText,
   wordsIn,
   type Stream,
@@ -17,6 +18,7 @@ import {
 } from "@/lib/experience/applications";
 import { errorsFor, nights } from "@/lib/experience/validation";
 import { Funding } from "./ApplicationSummary";
+import { Attestation } from "./Attestation";
 
 type Props = {
   stream: Stream;
@@ -25,10 +27,30 @@ type Props = {
   revision: number;
   initial: Answers;
   files: FileInfo[];
-  onTestSave?: (answers: Answers, prepare: boolean, revision: number, files: FileInfo[]) => void;
+  protectedScope?: string;
+  hasAttestation?: boolean;
+  onTestSave?: (
+    answers: Answers,
+    prepare: boolean,
+    revision: number,
+    files: FileInfo[],
+    attested: boolean,
+  ) => void;
 };
 
-export function ExperienceForm({ stream, cycle, expansion, initial, revision, files, onTestSave }: Props) {
+export function ExperienceForm({
+  stream,
+  cycle,
+  expansion,
+  initial,
+  revision,
+  files,
+  onTestSave,
+  protectedScope = "",
+  hasAttestation = false,
+}: Props) {
+  const [attested, setAttested] = useState(hasAttestation);
+  const [dirty, setDirty] = useState(false);
   const [answers, setAnswers] = useState(initial);
   const [record, setRecord] = useState({ revision, files });
   const [uploads, setUploads] = useState<Record<string, File>>({});
@@ -39,13 +61,15 @@ export function ExperienceForm({ stream, cycle, expansion, initial, revision, fi
   const [confirming, setConfirming] = useState(false);
   const groups = sections(stream, answers, expansion);
   const slots = documents(stream, answers);
-  const hold = internationalHold(stream, answers);
+  const hold = internationalHold(stream, answers, attested);
   const stored = record.files.filter((f) => !remove.includes(f.slot));
   const attached = [...stored.map((f) => f.slot), ...Object.keys(uploads)];
-  const errors = checking ? errorsFor(stream, answers, attached, expansion) : {};
+  const errors = checking ? errorsFor(stream, answers, attached, expansion, attested) : {};
   const errorKeys = Object.keys(errors);
 
   function change(id: string, value: string) {
+    setDirty(true);
+    setAttested(false);
     setAnswers({ ...answers, [id]: value });
     if (internationalHold(stream, { ...answers, [id]: value })) setUploads({});
     setMessage("Unsaved changes");
@@ -56,7 +80,7 @@ export function ExperienceForm({ stream, cycle, expansion, initial, revision, fi
     if (busy) return;
     if (action === "prepare") {
       setChecking(true);
-      const invalid = Object.keys(errorsFor(stream, answers, attached, expansion));
+      const invalid = Object.keys(errorsFor(stream, answers, attached, expansion, attested));
       if (invalid.length || !confirming) {
         setConfirming(!invalid.length);
         requestAnimationFrame(() => document.getElementById(invalid[0] || "confirm")?.focus());
@@ -70,12 +94,13 @@ export function ExperienceForm({ stream, cycle, expansion, initial, revision, fi
     if (onTestSave) {
       const next = {
         revision: record.revision + 1,
-        files: hold ? [] : stored.filter((f) => slots.some((d) => d.slot === f.slot)),
+        files: stored.filter((f) => slots.some((d) => d.slot === f.slot)),
       };
       setRecord(next);
       setRemove([]);
       setMessage("Test draft saved");
-      onTestSave(visible, action === "prepare", next.revision, next.files);
+      setDirty(false);
+      onTestSave(visible, action === "prepare", next.revision, next.files, attested);
       return;
     }
     form.set(
@@ -101,6 +126,8 @@ export function ExperienceForm({ stream, cycle, expansion, initial, revision, fi
         return;
       }
       setRecord({ revision: result.revision, files: result.files });
+      setDirty(false);
+      setAttested(result.attested === true);
       setAnswers(visible);
       setUploads({});
       setRemove([]);
@@ -219,17 +246,33 @@ export function ExperienceForm({ stream, cycle, expansion, initial, revision, fi
         <div className="mt-5">
           <Funding stream={stream} answers={answers} />
         </div>
+        {requiresAttestation(stream, answers) && (
+          <Attestation
+            key={record.revision}
+            stream={stream}
+            revision={record.revision}
+            dirty={dirty}
+            sample={!!onTestSave}
+            scope={protectedScope}
+            received={attested}
+            setBusy={setBusy}
+            onUploaded={(next) => {
+              setRecord({ ...record, revision: next });
+              setAttested(true);
+              setConfirming(false);
+              setMessage(onTestSave ? "Sample attestation attached" : "Signed PDF received");
+              onTestSave?.(answers, false, next, record.files, true);
+            }}
+          />
+        )}
         {slots.length > 0 && (
           <section className="space-y-4 py-6">
             <h2 className="text-lg font-semibold">Supporting documents</h2>
-            {answers.destination === "International" && (
-              <a href={originals.attestation} className="text-sm text-brand-700 underline">
-                Official attestation form
-              </a>
-            )}
             {hold ? (
               <p role="alert" className="font-medium">
-                {holdText} Only the draft answers will be saved.
+                {otherSecurityHold(stream, answers)
+                  ? "Submission is on hold. Confirm the research security requirements with BioHubNet. Risk assessments and mitigation plans cannot be uploaded here or emailed."
+                  : holdText}
               </p>
             ) : (
               <>

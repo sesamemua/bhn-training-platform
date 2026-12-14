@@ -33,6 +33,12 @@ export const ownerKey = (s: Stream, cycle: string, email: string) =>
 const opaque = () => randomBytes(32).toString("base64url");
 const invalid = "This private link or session has expired. Request a new link.";
 export const privateOrigin = "https://portal.biohubnet.ca";
+// The reverse proxy terminates TLS; Next may see the loopback URL. Never trust a
+// supplied Host or X-Forwarded-Host as the browser's allowed production origin.
+export function validExperienceOrigin(req: { nextUrl: { origin: string }; headers: Headers }) {
+  const expected = process.env.NODE_ENV === "production" ? privateOrigin : req.nextUrl.origin;
+  return req.headers.get("origin") === expected && req.headers.get("x-bhn-application") === "v7";
+}
 
 export async function openGate(tx: Prisma.TransactionClient, s: Stream, cycle: string) {
   const gate = await intake(s, tx);

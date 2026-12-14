@@ -1,7 +1,8 @@
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import type { Prisma, ExperiencePass, ExperienceSignoff } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { amounts, documents, titles, type Stream, type Answers } from "./applications";
+import { amounts, documents, titles, requiresAttestation, type Stream, type Answers } from "./applications";
+import { readAttestation, advanceAttestation } from "./attestation";
 import { errorsFor } from "./validation";
 import {
   AccessError,
@@ -109,9 +110,10 @@ async function locked(tx: Tx, s: Stream, session: string) {
   )
     throw new AccessError(stale);
   const fileSlots = app.files.map((f) => f.slot);
+  const protectedPdf = requiresAttestation(s, a) ? await readAttestation(tx, app) : null;
   if (
     documents(s, a).length !== fileSlots.length ||
-    Object.keys(errorsFor(s, a, fileSlots, gate.expansion)).length
+    Object.keys(errorsFor(s, a, fileSlots, gate.expansion, !!protectedPdf)).length
   )
     throw new AccessError(stale);
   const digest = sha(
@@ -125,6 +127,7 @@ async function locked(tx: Tx, s: Stream, session: string) {
       funding: amounts(s, a),
       people,
       files: app.files.map((f) => [f.slot, f.name, sha(f.content)]),
+      ...(protectedPdf ? { restricted: sha(protectedPdf) } : {}),
     }),
   );
   const rows = await tx.experienceSignoff.findMany({ where: { applicationId: id, revision: app.revision } });
@@ -217,6 +220,7 @@ export async function signingOperation(
     if (op.digest !== digest || op.revision !== app.revision) throw new AccessError(stale, 409);
     const ref = { applicationId: app.id, revision: app.revision };
     if (owner && op.kind === "edit") {
+      if (requiresAttestation(s, app.answers as Answers)) await advanceAttestation(tx, app, null);
       await tx.experienceApplication.update({
         where: { id: app.id },
         data: { status: "draft", revision: { increment: 1 } },

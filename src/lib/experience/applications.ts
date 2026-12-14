@@ -77,10 +77,20 @@ export const formatCAD = (value: number) =>
     minimumFractionDigits: 0,
   });
 export const includesMobility = (s: Stream, a: Answers) => s !== "long-term" || a.mobility === "Yes";
-export const internationalHold = (s: Stream, a: Answers) =>
-  s !== "mobility" && a.destination === "International" && (s === "short-term" || a.securityRisk !== "No");
+export const attestationOnly = "Attestation only (no other risk documents required)";
+export const requiresAttestation = (s: Stream, a: Answers) =>
+  a.destination === "International" &&
+  (s === "short-term" ||
+    (s === "long-term" && (a.securityRisk === "Yes" || a.securityRisk === attestationOnly)));
+export const otherSecurityHold = (s: Stream, a: Answers) =>
+  s === "long-term" &&
+  a.destination === "International" &&
+  a.securityRisk !== "No" &&
+  a.securityRisk !== attestationOnly;
+export const internationalHold = (s: Stream, a: Answers, received = false) =>
+  otherSecurityHold(s, a) || (requiresAttestation(s, a) && !received);
 export const holdText =
-  "Submission is on hold. The completed attestation is Protected B. Do not upload or email it or any research-security documents. Wait for a confirmed secure channel from BioHubNet.";
+  "Submission is on hold. Use the dedicated upload only for the signed Protected B attestation. Do not email it or attach it with other documents.";
 
 export function amounts(s: Stream, a: Answers) {
   const index = positions.indexOf(a.position);
@@ -259,8 +269,8 @@ export function sections(s: Stream, a: Answers, expansion: boolean): Section[] {
         ),
         select(
           "securityRisk",
-          "Does your project involve a potential research security risk or require an attestation?",
-          ["Yes", "No", "Unsure"],
+          "Does your project involve a potential research security risk? If only an attestation is required, select that option.",
+          ["Yes", "No", "Unsure", attestationOnly],
         ),
       );
     if (long) {

@@ -2,6 +2,8 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Logo } from "@/components/ui/Logo";
 import { ExperienceForm } from "@/components/experience/ExperienceForm";
+import { RestrictedDownload } from "@/components/experience/Attestation";
+import { vaultReady, uploadScope } from "@/lib/experience/attestation";
 import { ApplicationSummary } from "@/components/experience/ApplicationSummary";
 import { mailbox, mailboxCookie, ownerKey, AccessError } from "@/lib/experience/mailbox";
 import { signingView } from "@/lib/experience/signing";
@@ -31,10 +33,21 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
           answers: true,
           status: true,
           submittedAt: true,
+          attestation: { select: { revision: true } },
           files: { select: { slot: true, name: true } },
         },
       })
     : null;
+  const hasAttestation =
+    !!application?.attestation && application.revision === application.attestation.revision;
+  const protectedScope = stream !== "mobility" && user && pass && vaultReady() ? uploadScope(pass.id) : "";
+  const download =
+    hasAttestation && protectedScope && application ? (
+      <RestrictedDownload
+        stream={stream}
+        access={{ scope: protectedScope, revision: application.revision }}
+      />
+    ) : null;
   if (pass && session && (!user || application?.status === "signing")) {
     const view = await signingView(stream, session).catch((err) => {
       if (err instanceof AccessError) return null;
@@ -63,6 +76,7 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
             ))}
           </dl>
         )}
+        {full && download}
         <MailboxActions stream={stream} details={details} />
       </main>
     );
@@ -83,6 +97,7 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
             answers={application.answers as Answers}
             files={application.files}
           />
+          {download}
         </>
       ) : !gate.open ? (
         <>
@@ -102,6 +117,8 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
           initial={
             (application?.answers as Answers | undefined) ?? { name: user.name ?? "", email: user.email }
           }
+          protectedScope={protectedScope}
+          hasAttestation={hasAttestation}
           files={application?.files ?? []}
         />
       )}

@@ -33,6 +33,7 @@ type Example = {
   stream: Stream;
   answers: Answers;
   files: FileInfo[];
+  attested?: boolean;
   revision: number;
   step: Stage | "draft" | "signing";
   signed: string[];
@@ -196,8 +197,9 @@ export function ExperienceSandbox({ standalone = false }: { standalone?: boolean
               revision={current.revision}
               files={current.files}
               initial={current.answers}
-              onTestSave={(answers, prepare, revision, files) => {
-                update(current, { answers, revision, files, step: prepare ? "signing" : "draft" });
+              hasAttestation={current.attested}
+              onTestSave={(answers, prepare, revision, files, attested) => {
+                update(current, { answers, revision, files, attested, step: prepare ? "signing" : "draft" });
                 if (prepare) window.scrollTo(0, 0);
               }}
             />
@@ -275,7 +277,17 @@ export function ExperienceSandbox({ standalone = false }: { standalone?: boolean
                     >
                       Submit test application
                     </Button>
-                    <Button variant="ghost" onClick={() => update(current, { signed: [], step: "draft" })}>
+                    <Button
+                      variant="ghost"
+                      onClick={() =>
+                        update(current, {
+                          signed: [],
+                          step: "draft",
+                          attested: false,
+                          revision: current.revision + 1,
+                        })
+                      }
+                    >
                       Edit and clear signatures
                     </Button>
                   </div>

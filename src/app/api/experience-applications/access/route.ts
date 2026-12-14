@@ -3,7 +3,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { pathFor, streams } from "@/lib/experience/applications";
 import { intake } from "@/lib/experience/intake";
-import { AccessError, issueLink, mailboxCookie, redeem } from "@/lib/experience/mailbox";
+import {
+  AccessError,
+  issueLink,
+  mailboxCookie,
+  redeem,
+  validExperienceOrigin,
+} from "@/lib/experience/mailbox";
 import { signingOperation } from "@/lib/experience/signing";
 
 export const dynamic = "force-dynamic";
@@ -70,8 +76,7 @@ const schema = z.union([
 
 export async function POST(req: NextRequest) {
   const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: privateHeaders });
-  if (req.headers.get("origin") !== req.nextUrl.origin || req.headers.get("x-bhn-application") !== "v7")
-    return json({}, 403);
+  if (!validExperienceOrigin(req)) return json({}, 403);
   const length = Number(req.headers.get("content-length"));
   if (!(length > 0 && length <= 4096)) return json({}, 413);
   const input = schema.safeParse(await req.json().catch(() => null));

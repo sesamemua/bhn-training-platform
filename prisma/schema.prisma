@@ -2307,9 +2307,18 @@ model ExperienceApplication {
   reviewNote  String?
   files       ExperienceDocument[]
   signoffs    ExperienceSignoff[]
+  attestation ExperienceAttestation?
 
   @@unique([userId, stream, cycle])
   @@index([stream, cycle, submittedAt])
+}
+
+/// One encrypted PDF, never a general-purpose document or public asset.
+model ExperienceAttestation {
+  applicationId String @id
+  revision Int
+  sealed Bytes
+  application ExperienceApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
 }
 
 /// Private mailbox grant. No relationship to portal accounts or access to dashboard routes.

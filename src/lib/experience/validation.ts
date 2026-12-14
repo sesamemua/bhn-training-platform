@@ -34,7 +34,7 @@ function monthEnd(start: string, count: number) {
   return date.toISOString().slice(0, 10);
 }
 
-export function errorsFor(s: Stream, raw: Answers, files: string[], expansion: boolean) {
+export function errorsFor(s: Stream, raw: Answers, files: string[], expansion: boolean, attested = false) {
   const a = cleanAnswers(s, raw, expansion);
   const errors: Answers = {};
   for (const { fields } of sections(s, a, expansion)) {
@@ -75,7 +75,7 @@ export function errorsFor(s: Stream, raw: Answers, files: string[], expansion: b
     const home = INSTITUTIONS.find((i) => i.name === a.home);
     if (home && [home.name, home.shortName, home.slug].some((n) => n && norm(n) === norm(a.host)))
       errors.host = "Choose a different institution.";
-    if (internationalHold(s, a)) errors.destination = holdText;
+    if (internationalHold(s, a, attested)) errors.destination = holdText;
   }
   if (s === "long-term") {
     const keywords = a.keywords.split(/[,;\n]/).filter((k) => k.trim());

@@ -1,9 +1,19 @@
 import { Prisma } from "@prisma/client";
+import { isDeepStrictEqual } from "node:util";
 import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { validatePublicEquipDocumentUpload } from "@/lib/equip/public-document-upload";
-import { documents, holdText, internationalHold, isStream, type Stream } from "./applications";
+import {
+  documents,
+  holdText,
+  internationalHold,
+  isStream,
+  requiresAttestation,
+  type Answers,
+  type Stream,
+} from "./applications";
+import { advanceAttestation, readAttestation } from "./attestation";
 import { mailbox, ownerKey, emailOf } from "./mailbox";
 import { intake } from "./intake";
 import { cleanAnswers, errorsFor } from "./validation";
@@ -29,6 +39,8 @@ const metadata = z
 const conflict = "This draft has changed. Reload before continuing.";
 
 async function readDocument(slot: string, file: File) {
+  if (/attestation|\bstrac\b|risk[ _-]*assessment|mitigation[ _-]*plan/i.test(file.name))
+    throw new InvalidApplication(holdText, 422);
   if (
     file.size > 5 * 1024 * 1024 ||
     file.type !== "application/pdf" ||
@@ -83,7 +95,7 @@ export async function persistApplication(stream: Stream, session: string, data: 
   const incoming = new Map<string, Awaited<ReturnType<typeof readDocument>>>();
   for (const [key, value] of data.entries()) {
     if (key === "metadata") continue;
-    if (internationalHold(stream, answers)) throw new InvalidApplication(holdText);
+    if (internationalHold(stream, answers, true)) throw new InvalidApplication(holdText);
     if (!slots.includes(key) || incoming.has(key) || typeof value === "string")
       throw new InvalidApplication("Unexpected document.");
     incoming.set(key, await readDocument(key, value));
@@ -98,10 +110,23 @@ export async function persistApplication(stream: Stream, session: string, data: 
       if (!(await mailbox(stream, session, tx))) throw new InvalidApplication("Session expired.", 403);
       const current = await tx.experienceApplication.findUnique({
         where: { userId_stream_cycle: identity },
-        select: { id: true, status: true, revision: true, files: { select: { slot: true } } },
+        select: { id: true, status: true, revision: true, answers: true, files: { select: { slot: true } } },
       });
       if ((current && current.status !== "draft") || (current?.revision ?? 0) !== revision)
         throw new InvalidApplication(conflict, 409);
+      const prior = current ? { ...identity, id: current.id, revision: current.revision } : null;
+      const previousAnswers = current?.answers as Answers | undefined;
+      const protectedPdf =
+        prior &&
+        previousAnswers &&
+        requiresAttestation(stream, answers) &&
+        isDeepStrictEqual(previousAnswers, answers)
+          ? await readAttestation(tx, prior)
+          : null;
+      if ((incoming.size || prepare) && internationalHold(stream, answers, !!protectedPdf))
+        throw new InvalidApplication(holdText, 422);
+      if (protectedPdf && [...incoming.values()].some((file) => protectedPdf.equals(file.content)))
+        throw new InvalidApplication(holdText, 422);
       const keep = (current?.files ?? [])
         .map((f) => f.slot)
         .filter((slot) => slots.includes(slot) && !remove.includes(slot));
@@ -114,7 +139,13 @@ export async function persistApplication(stream: Stream, session: string, data: 
             "The applicant and both supervisors need different email addresses.",
             422,
           );
-        const errors = errorsFor(stream, answers, [...keep, ...incoming.keys()], gate.expansion);
+        const errors = errorsFor(
+          stream,
+          answers,
+          [...keep, ...incoming.keys()],
+          gate.expansion,
+          !!protectedPdf,
+        );
         if (Object.keys(errors).length) throw new InvalidApplication(Object.values(errors)[0], 422);
       }
       const values = {
@@ -129,6 +160,8 @@ export async function persistApplication(stream: Stream, session: string, data: 
           data: { ...values, revision: { increment: 1 } },
         });
         if (update.count !== 1) throw new InvalidApplication(conflict, 409);
+        if (prior && previousAnswers && requiresAttestation(stream, previousAnswers))
+          await advanceAttestation(tx, prior, protectedPdf);
         id = current.id;
         await tx.experienceDocument.deleteMany({
           where: { applicationId: id, slot: { notIn: keep.filter((k) => !incoming.has(k)) } },
@@ -140,10 +173,11 @@ export async function persistApplication(stream: Stream, session: string, data: 
         await tx.experienceDocument.createMany({
           data: [...incoming.values()].map((doc) => ({ ...doc, applicationId: id })),
         });
-      return tx.experienceApplication.findUniqueOrThrow({
+      const saved = await tx.experienceApplication.findUniqueOrThrow({
         where: { id },
         select: { id: true, revision: true, status: true, files: { select: { slot: true, name: true } } },
       });
+      return { ...saved, attested: !!protectedPdf };
     })
     .catch((error) => {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")
@@ -158,6 +192,7 @@ export async function accessibleDocument(
   session: string | undefined,
   admin: boolean,
 ) {
+  if (!["homeLetter", "hostLetter", "proof", "cv"].includes(slot)) return null;
   const app = await prisma.experienceApplication.findUnique({
     where: { id },
     select: { stream: true, userId: true, cycle: true, submittedAt: true },
