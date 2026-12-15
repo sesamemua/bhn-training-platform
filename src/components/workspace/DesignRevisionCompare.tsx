@@ -3,8 +3,9 @@
 import { useRef, useState } from "react";
 import { Columns2, X } from "lucide-react";
 import type { DesignVersion } from "@/lib/design-review/versions";
+import { DesignOutputActions } from "./DesignOutputActions";
 
-export function DesignRevisionCompare({ versions }: { versions: DesignVersion[] }) {
+export function DesignRevisionCompare({ artworkId, versions }: { artworkId: string; versions: DesignVersion[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [selection, setSelection] = useState(versions.slice(-2).map(({ round }) => round));
   const [shown, setShown] = useState(selection);
@@ -29,7 +30,10 @@ export function DesignRevisionCompare({ versions }: { versions: DesignVersion[] 
         </header>
         <div className="min-h-0 flex-1 overflow-auto p-3" tabIndex={0} role="region" aria-label="Compared designs. One shared scroll area.">
           <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${compare.length}, minmax(250px, 1fr))` }}>
-            {compare.map(({ round }, index) => <h3 key={round} className="sticky top-0 z-10 bg-card p-2 text-sm font-bold">{index === 0 ? "Before · " : ""}Round {round}</h3>)}
+            {compare.map(({ round, pages }, index) => <div key={round} className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 bg-card p-2">
+              <h3 className="text-sm font-bold">{index === 0 ? "Before · " : ""}Round {round}</h3>
+              {pages.length > 0 && <DesignOutputActions id={artworkId} round={round} />}
+            </div>)}
             {Array.from({ length: maxPages }, (_, index) => compare.map(({ round, pages }, column) => {
               const page = pages[index], before = compare[0].pages[index];
               const changed = column > 0 && page?.key !== before?.key;

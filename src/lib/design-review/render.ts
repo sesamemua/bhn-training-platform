@@ -8,13 +8,13 @@
  * ponytail: CDN-loaded pdf.js 3.11 (UMD). If the CDN is ever blocked, add
  * pdfjs-dist as a dependency and import it here instead.
  */
-import { MAX_PAGE_BYTES, MAX_PAGES } from "@/lib/design-review/types";
+import { MAX_PAGE_BYTES, MAX_PAGES, type Page } from "@/lib/design-review/types";
 
 const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174";
 /** Long side of a stored page, in pixels: readable when zoomed, a reasonable file. */
 const LONG_SIDE = 3200;
 
-export interface RenderedPage { blob: Blob; w: number; h: number }
+export interface RenderedPage { blob: Blob; w: number; h: number; paper?: Page["paper"] }
 
 type PdfJs = {
   GlobalWorkerOptions: { workerSrc: string };
@@ -72,7 +72,7 @@ export async function renderFile(file: File, onProgress?: (done: number, total: 
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       await page.render({ canvasContext: ctx, viewport }).promise;
-      out.push(await toJpeg(canvas));
+      out.push({ ...await toJpeg(canvas), paper: [base.width, base.height] });
       onProgress?.(n, doc.numPages);
     }
     return out;
@@ -96,7 +96,7 @@ export async function renderFile(file: File, onProgress?: (done: number, total: 
 export async function uploadFile(file: File, onProgress?: (label: string) => void) {
   onProgress?.("Reading the file…");
   const pages = await renderFile(file, (d, t) => onProgress?.(`Preparing page ${d} of ${t}…`));
-  const out: { key: string; url: string; w: number; h: number }[] = [];
+  const out: Page[] = [];
   for (let i = 0; i < pages.length; i++) {
     onProgress?.(`Uploading page ${i + 1} of ${pages.length}…`);
     const fd = new FormData();
@@ -104,7 +104,8 @@ export async function uploadFile(file: File, onProgress?: (label: string) => voi
     const r = await fetch("/api/workspace/design-review/upload", { method: "POST", body: fd }).catch(() => null);
     const j = (await r?.json().catch(() => ({}))) as { ok?: boolean; key?: string; url?: string; error?: string };
     if (!r?.ok || !j.key || !j.url) throw new Error(j.error ?? "A page didn't upload — try again.");
-    out.push({ key: j.key, url: j.url, w: pages[i].w, h: pages[i].h });
+    const { w, h, paper } = pages[i];
+    out.push({ key: j.key, url: j.url, w, h, ...(paper && { paper }) });
   }
   return out;
 }

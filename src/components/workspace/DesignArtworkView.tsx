@@ -20,6 +20,7 @@ import {
 } from "@/lib/design-review/actions";
 import { ConfirmPopover } from "@/components/ui/ConfirmPopover";
 import { DesignRevisionCompare } from "./DesignRevisionCompare";
+import { DesignOutputActions } from "./DesignOutputActions";
 import { ReviewGroupInvite } from "./ReviewGroupInvite";
 import { ReviewSentHistory } from "./ReviewSentHistory";
 import { designReviewSentHistory, sendDesignReviewGroup } from "@/lib/design-review/review-tools";
@@ -174,6 +175,7 @@ export function DesignArtworkView({ artwork, me, approver, embedded = false, ful
             <button type="button" onClick={() => { setViewRound(null); setOpenId(null); }} className="rounded-md border border-line px-2 py-1 font-semibold">Back to current artwork</button></> : locked
             ? <span className="inline-flex items-center gap-1.5 font-semibold text-amber-700"><Lock size={14} /> Round {artwork.round} is locked — start the next round to comment again</span>
             : <span className="inline-flex items-center gap-1.5 font-semibold text-fg"><MessageSquarePlus size={14} /> Round {artwork.round} · Click anywhere on the artwork to comment</span>}
+          {visiblePages.length > 0 && <DesignOutputActions id={artwork.id} round={archivedView?.round ?? artwork.round} />}
           <span className="ml-auto inline-flex items-center gap-1">
             <button type="button" aria-label="Zoom out" disabled={zoom === ZOOMS[0]} onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])} className="rounded-md border border-line p-1 text-fg disabled:opacity-40"><Minus size={13} /></button>
             <span className="w-12 text-center tabular-nums text-fg">{Math.round(zoom * 100)}%</span>
@@ -372,7 +374,7 @@ export function DesignArtworkView({ artwork, me, approver, embedded = false, ful
               </ConfirmPopover>
           </div>
           <div className="mt-2 space-y-2">
-            {versions.length > 1 && <DesignRevisionCompare key={artwork.round} versions={versions} />}
+            {versions.length > 1 && <DesignRevisionCompare key={artwork.round} artworkId={artwork.id} versions={versions} />}
             <ReviewGroupInvite key={artwork.round} disabled={locked} send={(ids) => sendDesignReviewGroup(artwork.id, artwork.round, ids)} />
             <ReviewSentHistory load={() => designReviewSentHistory(artwork.id)} />
           </div>

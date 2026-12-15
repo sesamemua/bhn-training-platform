@@ -18,6 +18,8 @@ export const PageSchema = z.object({
   url: z.string().url().max(500),
   w: z.number().int().min(1).max(20000),
   h: z.number().int().min(1).max(20000),
+  // PDF page size in points, independent of preview screen resolution.
+  paper: z.tuple([z.number().positive().max(14400), z.number().positive().max(14400)]).optional(),
 });
 export type Page = z.infer<typeof PageSchema>;
 export const PagesSchema = z.array(PageSchema).min(1).max(MAX_PAGES);

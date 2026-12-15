@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, FilePlus, GitCompare, History, Link2, LockKeyhole, MessageSquare, Printer, Trash2 } from "lucide-react";
+import { BookOpen, FilePlus, GitCompare, History, Link2, LockKeyhole, MessageSquare, Trash2 } from "lucide-react";
+import { ReviewOutputActions } from "../ReviewOutputActions";
 import { PageReviewClient } from "@/components/workspace/PageReviewClient";
 import { useConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { REPORT_API, reportSchema, type Report, type ReportPhoto } from "@/lib/symposium-report/document";
@@ -436,7 +437,7 @@ export function ReportEditor({ report: initial, revision, history, review: initi
             <button type="button" disabled={!!edit || busy || dirty || commentDraft || transitioning} className={nextRoundReady ? styles.reviewLaunch : undefined} onClick={() => write("advance")}>Start Round {review.round + 1} review</button>
           )}
           {isAdmin && editable && <button type="button" disabled={controlsDisabled || dirty || commentDraft} onClick={() => write("approve")}>Approve report</button>}
-          {approved && layout && <button type="button" className={styles.primary} onClick={() => window.print()}><Printer size={15} /> Print / Save PDF</button>}
+          {approved && layout && <ReviewOutputActions className={styles.primary} tool={{ kind: "print-layout", print: () => window.print() }} />}
           <label className={styles.trackToggle} title={past !== null ? "Switch to Current copy to see changes." : "Mark what changed this round"}>
             <input type="checkbox" role="switch" checked={showChanges} disabled={past !== null || !!edit || commentDraft} onChange={(event) => toggleChanges(event.target.checked)} />
             Show changes

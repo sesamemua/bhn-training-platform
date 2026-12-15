@@ -30,6 +30,15 @@ In the shared inline editor, two seconds without typing checkpoints only changed
 | Edit text | Editable wording, save/discard state, clear conflict result | HTML text patch, report-field edit, social copy edit, or unsupported |
 | Locate | Scroll/focus the correct target, or report missing/ambiguous | Target lookup and coordinate transformation |
 | Compare | Explicit selection of saved versions; never create a version on read | Text diff, visual side-by-side, or unsupported |
+| Output | Download a PDF or print a clean layout without review controls, comments or any review mutation | A staff-only round PDF or a print-ready document layout with its own approval gate |
 | Copy comments | Chosen scope, context, author and replies; no state mutation | Authorized thread data and target label, not a duplicated copy button |
 
 Register a capability only when it has a genuine implementation and permission checks. Do not make image editing mean contenteditable HTML, force report saves through newsletter storage, or give a video a text diff. Migrate older comment/navigation/comparison branches incrementally with the same contract tests; do not introduce a second review database or duplicate toolbar per medium.
+
+## Printable reviews
+
+`ReviewOutputActions` uses the output contract in `media-tools.ts`. Design, comparison and embedded social artwork supply the displayed round. Approved report layouts offer the existing browser Print / Save PDF action. Website, newsletter, email and social text overlays have no clean print layout and do not print the surrounding web page.
+
+The authenticated design endpoint never accepts a URL or file path. It selects the requested saved pages, then checks for a matching, operator-verified review PDF in `DESIGN_REVIEW_PDF_DIR` (default `/srv/portal/shared/review-pdfs`, outside the web root). To provision one, verify the clean source against that exact revision, name it `<reviewPdfKey>.pdf` using `src/lib/design-review/output.ts`, and install it read-only for the portal service. The key binds artwork ID, round and ordered object keys. Never put an untrusted upload or a file with internal notes here. Remove the private copy when retiring the artwork.
+
+Without a matching file, the endpoint generates a PDF proof from the reviewed images. Newly rendered PDFs retain their physical dimensions; older pages without dimensions fit on portrait or landscape Letter. A proof is not a commercial press master. Original uploads are not automatically retained. There is no change to feedback storage, round creation or approval.

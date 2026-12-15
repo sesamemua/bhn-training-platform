@@ -14,10 +14,10 @@ test("one toolbar delegates the same edit tool to different media implementation
     } };
     const make = (tag: string, cls = "", text = "") => { const node = document.createElement(tag); node.className = cls; node.textContent = text; return node; };
     const addButton = (text: string, cls: string, click: () => void) => { const button = make("button", cls, text); button.addEventListener("click", click); return button; };
-    const mount = new Function("document", "make", "addButton", "state", "style", "reviewMediaTools", "contextualReview", "root",
+    const mount = new Function("document", "make", "addButton", "state", "style", "reviewMediaTools", "contextualReview", "root", "hasTeamRounds",
       commentCopySource() + ";renderCommentCopy();return commentActionDock;");
     const dock = mount(document, make, addButton, { viewer: {}, review: { title: "Review", round: 1 }, comments: [], draft: "", replyTo: null, editingId: null },
-      { textContent: "" }, adapter, true, document.querySelector("main"));
+      { textContent: "" }, adapter, true, document.querySelector("main"), () => false);
     assert.equal(document.querySelector("main")!.contains(dock), false);
     const buttons = Array.from(dock.querySelectorAll("button")) as HTMLButtonElement[];
     buttons.find(b => b.textContent === "Save revision")!.click();

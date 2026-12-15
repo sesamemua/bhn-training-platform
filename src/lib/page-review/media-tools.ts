@@ -13,4 +13,10 @@ export interface ReviewTextTool {
 }
 export interface ReviewMediaTools {
   editText?: ReviewTextTool;
+  output?: ReviewOutputTool;
 }
+
+/** Only a media adapter with a clean output surface should offer this tool. */
+export type ReviewOutputTool =
+  | { kind: "pdf"; url: string; round: number }
+  | { kind: "print-layout"; print: () => void };
