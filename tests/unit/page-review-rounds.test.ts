@@ -12,6 +12,7 @@ type FindReview = { where: { shareToken?: string; id?: string; round?: number; s
 type FindComments = { where: Record<string, unknown>; orderBy: unknown; take: number; select: Record<string, boolean> };
 
 const review: Review = { id: "newsletter-october", title: "October newsletter", round: 3, status: "open" };
+const teamMetadata = { teamRound: 1, teamRoundStartedAt: null };
 const content: Content = { kind: "paste", snapshotHtml: "<p>Before revision</p>", pastedHtml: "<p>After revision</p>" };
 const require = createRequire(import.meta.url);
 const compiled = ts.transpileModule(readFileSync(new URL("../../src/app/api/public/page-review/[token]/route.ts", import.meta.url), "utf8"), {
@@ -49,7 +50,7 @@ function harness(options: { review?: Review | null; content?: Content | null; ve
         if (query.where.shareToken) {
           reads.metadata++;
           assert.deepEqual(query.where, { shareToken: "shared-token" });
-          assert.deepEqual(query.select, { id: true, title: true, round: true, status: true, kind: true });
+          assert.deepEqual(query.select, { id: true, title: true, round: true, status: true, kind: true, teamRound: true, teamRoundStartedAt: true });
           return selectedReview;
         }
         reads.content++;
@@ -86,7 +87,7 @@ test("normal polling returns all review rounds without loading HTML or leaking a
     assert.deepEqual(result.comments.map((comment: { id: string }) => comment.id), fixture.comments.map((comment) => comment.id));
     assert.equal(result.comments[0].isMine, false);
     assert.equal(result.comments[1].isMine, true);
-    assert.deepEqual(result.review, { title: review.title, round: 3, status: "open" });
+    assert.deepEqual(result.review, { title: review.title, round: 3, status: "open", ...teamMetadata });
     assert.equal(fixture.reads.content, 0);
     assert.equal(fixture.reads.comments, 1);
     assert.doesNotMatch(JSON.stringify(result), /authorUserId|other-private-id|snapshotHtml|pastedHtml|beforeHtml|afterHtml|Before revision|After revision/);
@@ -122,7 +123,7 @@ test("comparison returns only the two HTML snapshots and public review metadata"
     const result = await response.json();
     assert.deepEqual(result, {
       ok: true,
-      review: { title: review.title, round: review.round, status },
+      review: { title: review.title, round: review.round, status, ...teamMetadata },
       comparison: { beforeHtml: content.snapshotHtml, afterHtml: content.pastedHtml,
         versions: [{ round: 2, html: content.snapshotHtml }, { round: 3, html: content.pastedHtml }], availableRounds: [2, 3] },
     });
@@ -179,7 +180,7 @@ test("a revision or closure between metadata and snapshot reads returns no compa
   const result = await response.json();
   assert.deepEqual(result, {
     ok: true,
-    review: { title: review.title, round: review.round, status: review.status },
+    review: { title: review.title, round: review.round, status: review.status, ...teamMetadata },
     comparison: null,
   });
   assert.deepEqual(fixture.reads, { metadata: 1, content: 1, comments: 0, credentials: 1 });

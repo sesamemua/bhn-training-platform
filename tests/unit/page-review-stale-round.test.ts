@@ -37,10 +37,11 @@ function harness(pageRound = 3) {
     replyTo: null, replyDraft: "", expandedThreads: {} as Record<string, boolean>,
   };
   const posted: Array<Record<string, unknown>> = [];
-  const events = { renders: 0, reloads: 0, refreshes: 0 };
+  const events = { renders: 0, reloads: 0, refreshes: 0, cleared: 0 };
   const context = vm.createContext({
     state, endpoint, credential: "signed-viewer", reportCommentEndpoint: null, htmlReview: true,
     inlineDirty: () => false,
+    clearWebsiteSuggestionCheckpoint: () => { events.cleared++; },
     render() { events.renders++; },
     make(_tag: string, _className: string, text: string) { return element(text); },
     addButton(label: string, _className: string, click: () => void) { return { ...element(label), click }; },
@@ -85,7 +86,8 @@ for (const comparisonState of ["missing", "pending", "failed"] as const) {
     assert.equal(fixture.events.refreshes, 0);
     const container = fixture.renderComposer();
     assert.equal(container.children.length, 2, "keep unsaved feedback accessible before reload");
-    assert.match(container.children[0].textContent, /new round was saved.*Reload to comment/i);
+    assert.equal(fixture.events.cleared, 0);
+    assert.match(container.children[0].textContent, /new version was saved.*Reload to comment/i);
     const reload = container.children[0].children[0];
     assert.equal(reload.textContent, "Reload current version");
     assert.ok(reload.click);
@@ -105,6 +107,7 @@ test("matching-round pages still post new anchored comments and refresh the list
   assert.equal(fixture.state.saving, false);
   assert.equal(fixture.state.draft, "");
   assert.equal(fixture.events.refreshes, 1);
+  assert.equal(fixture.events.cleared, 1);
 });
 
 test("stale newsletter pages cannot file replies into a newer round", async () => {

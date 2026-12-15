@@ -22,7 +22,7 @@ test("copying fetches fresh open newsletter threads, replies and earlier notes w
   ];
   const earlier = [{ id: "earlier", body: "Clarify eligibility.", authorName: "Editor", editedByName: "Reviewer",
     status: "open", anchorQuote: "Eligibility", anchorLabel: "Paragraph", cssPath: ".eligibility", pieceId: "piece", createdAt: base.createdAt }];
-  let review: any = { round: 9, status: "open", comments };
+  let review: any = { id: "newsletter-october", round: 9, teamRound: 1, status: "open", comments };
   const require = createRequire(import.meta.url);
   const compiled = ts.transpileModule(readFileSync("src/lib/newsletter/review-comments.ts", "utf8"), { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true,
@@ -54,7 +54,8 @@ test("copying fetches fresh open newsletter threads, replies and earlier notes w
   assert.match(result.brief, /\*\*Open items:\*\* 2/);
   assert.match(result.brief, /Correct the date/);
   assert.match(result.brief, /Use October 29/);
-  assert.match(result.brief, /Carried over from Round 7/);
+  assert.match(result.brief, /Carried over from Version 7/);
+  assert.match(result.brief, /\*\*Team review round:\*\* 1/);
   assert.match(result.brief, /Earlier newsletter note: Paragraph/);
   assert.match(result.brief, /Clarify eligibility/);
   assert.match(result.brief, /edited by Reviewer/);

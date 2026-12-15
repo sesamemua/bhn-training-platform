@@ -119,7 +119,7 @@ test("starting a round without replacing HTML archives pasted content and refuse
   const db = {
     $transaction: async (operation: any) => operation(db),
     pageReview: {
-      findUnique: async ({ where }: any) => where.round !== undefined ? { kind, pastedHtml: "Saved second round" } : { id: "newsletter-test", round: 2, status: "exported", title: "Newsletter", comments: [] },
+      findUnique: async ({ where }: any) => where.round !== undefined ? { kind, pastedHtml: "Saved second round" } : { id: where.id, round: 2, status: "exported", title: "Review", comments: [] },
       updateMany: async ({ where }: any) => { assert.equal(where.round, 2); return { count: canAdvance ? 1 : 0 }; },
     },
     pageReviewVersion: { upsert: async ({ create }: any) => { archived.push(create); } },
@@ -132,11 +132,13 @@ test("starting a round without replacing HTML archives pasted content and refuse
   };
   const exports: any = {};
   new Function("require", "exports", compiled)((id: string) => mocks[id] ?? require(id), exports);
-  const call = () => exports.POST(new Request("https://review.test/api/workspace/page-review/newsletter-test", {
+  const call = (id = "page-test") => exports.POST(new Request("https://review.test/api/workspace/page-review/" + id, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "startNextRound" }),
-  }), { params: Promise.resolve({ id: "newsletter-test" }) });
+  }), { params: Promise.resolve({ id }) });
+  assert.equal((await call("newsletter-test")).status, 409, "only Newsletter Review can start its next team round");
+  assert.equal(archived.length, 0);
   assert.equal((await call()).status, 200);
-  assert.deepEqual(archived, [{ reviewId: "newsletter-test", round: 2, html: "Saved second round" }]);
+  assert.deepEqual(archived, [{ reviewId: "page-test", round: 2, html: "Saved second round" }]);
   assert.equal(resolved, 1);
   kind = "url";
   assert.equal((await call()).status, 200);
@@ -152,7 +154,8 @@ test("newsletter uses the existing overlay and revision endpoint while retaining
   const client = readFileSync("src/components/workspace/NewsletterPageReview.tsx", "utf8");
   const page = readFileSync("src/app/(dashboard)/admin/workspace/marketing/newsletter/review/page.tsx", "utf8");
   assert.match(client, /\/api\/workspace\/page-review\/\$\{encodeURIComponent\(review.id\)\}\/launch/);
-  assert.match(client, /Save revision/);
+  assert.match(client, /Save version/);
+  assert.match(client, /Open next team review/);
   assert.match(client, /Mailchimp HTML/);
   assert.match(page, /<SignOff /);
   assert.match(page, /Earlier newsletter notes/);
@@ -171,7 +174,8 @@ test("newsletter code is hidden by default and only a noninteractive sandboxed t
       issueId: "october", html: "<p>Generated version</p>", initialPaste: "<p>Latest saved newsletter</p>",
       initialReview: { id: "newsletter-october", round: 9, status: "open" }, canEdit,
     }));
-    assert.match(markup, /Round 9/);
+    assert.match(markup, /Team review · Round 1/);
+    assert.match(markup, /Saved version 9/);
     assert.match(markup, /Open full-page review/);
     assert.match(markup, /href="\/api\/workspace\/page-review\/newsletter-october\/launch" target="_blank" rel="noopener noreferrer"/);
     assert.match(markup, /View code/);
@@ -181,7 +185,8 @@ test("newsletter code is hidden by default and only a noninteractive sandboxed t
     assert.match(markup, /class="pointer-events-none [^"]+" aria-hidden="true"/);
     assert.equal((markup.match(/<iframe/g) ?? []).length, 1);
     assert.doesNotMatch(markup, /<textarea|Latest saved newsletter|Generated version|Your name|srcDoc=|allow-scripts|allow-same-origin/);
-    assert.equal(markup.includes("Save revision"), canEdit);
+    assert.equal(markup.includes("Save version"), canEdit);
+    assert.equal(markup.includes("Open next team review"), canEdit);
   }
 });
 
