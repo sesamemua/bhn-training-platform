@@ -467,6 +467,9 @@
     "src/app/api/workspace/symposium-2026/report/review/route.ts": {
       "workflow": "report"
     },
+    "src/app/equip-review/[id]/route.ts": {
+      "excluded": "Sign-in redirect to an existing restricted EQUIP application. No editorial comments, content decisions or applicant data are captured here."
+    },
     "src/app/events/2026-annual-symposium/feedback/page.tsx": {
       "excluded": "Existing assessment, applicant, learner, access-approval or AI-feedback surface; outside editorial content-style learning."
     },

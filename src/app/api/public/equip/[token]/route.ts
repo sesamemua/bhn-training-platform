@@ -19,6 +19,7 @@ import { buildVentureConnectApplicationPacket } from "@/lib/equip/venture-connec
 import { buildInnovationFellowshipSubmissionReceipt } from "@/lib/equip/innovation-fellowship-receipt";
 import { buildInnovationFellowshipApplicationPacket } from "@/lib/equip/innovation-fellowship-packet";
 import { getEquipCopyRecipients } from "@/lib/equip/emails";
+import { notifyEquipSubmission } from "@/lib/equip/submission-alert";
 import { canDelete } from "@/lib/equip/delete";
 import { intakeClosedMessage } from "@/lib/equip/deadlines";
 import { purgeApplication } from "@/lib/equip/purge";
@@ -164,8 +165,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
   const fellowshipData = isInnovationFellowship
     ? app.formData as InnovationFellowshipFormData
     : null;
-  await prisma.equipApplication.update({
-    where: { id: app.id },
+  const saved = await prisma.equipApplication.updateMany({
+    where: { id: app.id, publicToken: token, status: app.status, updatedAt: app.updatedAt },
     data: {
       status: "submitted",
       submittedAt,
@@ -173,6 +174,16 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
         ? { requestedAmount: innovationFellowshipRequestedAmount(fellowshipData.opportunity) }
         : {}),
     },
+  });
+
+  if (saved.count !== 1) {
+    return NextResponse.json({ error: "This application changed. Reload to see its current status." }, { status: 409 });
+  }
+  const formData = app.formData as VentureConnectFormData | InnovationFellowshipFormData;
+  await notifyEquipSubmission({
+    id: app.id, stream: isVentureConnect ? "venture_connect" : "innovation_fellowship",
+    applicantName: formData.fullName?.trim() || app.applicantName || "Applicant",
+    resubmitted: app.status === "info_requested",
   });
 
   if (isVentureConnect) {
@@ -190,7 +201,6 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
 
   // Confirmation is best-effort. The application is already safely
   // submitted before email is attempted, so an SMTP issue cannot lose it.
-  const formData = app.formData as VentureConnectFormData | InnovationFellowshipFormData;
   const institutionEmail = formData.institutionEmail?.trim() ?? "";
   const recipient = EMAIL.test(institutionEmail)
     ? institutionEmail

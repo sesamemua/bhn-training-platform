@@ -34,6 +34,7 @@ import {
 } from "@/lib/equip/types";
 import { nextOpenDeadline } from "@/lib/equip/deadlines";
 import { buildEquipSubmissionEmail, getEquipCopyRecipients } from "@/lib/equip/emails";
+import { notifyEquipSubmission } from "@/lib/equip/submission-alert";
 import { buildVentureConnectApplicationPacket } from "@/lib/equip/venture-connect-packet";
 import { sendMail, mailConfigured, type MailAttachment } from "@/lib/mail";
 import { validateVentureConnect, sumVcBudget } from "@/lib/equip/submit-validation";
@@ -140,7 +141,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const app = await prisma.equipApplication.findUnique({
     where: { id },
     select: {
-      id: true, userId: true, stream: true, status: true,
+      id: true, userId: true, stream: true, status: true, updatedAt: true,
       applicationStage: true, formData: true, documents: true,
       applicantType: true, institution: true,
     },
@@ -262,12 +263,23 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
 
   const updated = await prisma.equipApplication.update({
-    where: { id },
+    where: { id, userId, status: app.status, updatedAt: app.updatedAt },
     data,
     select: {
       id: true, status: true, submittedAt: true, fullAppSubmittedAt: true,
       requestedAmount: true,
     },
+  }).catch(error => {
+    if (error?.code === "P2025") return null;
+    throw error;
+  });
+  if (!updated) {
+    return NextResponse.json({ error: "This application changed. Reload to see its current status." }, { status: 409 });
+  }
+  await notifyEquipSubmission({
+    id, stream: app.stream as EquipStream, stage,
+    applicantName: String((isVlFullSubmit ? formData.applicantFullName : formData.fullName) || session.user?.name || "Applicant"),
+    resubmitted: status === "info_requested",
   });
 
   if (app.stream === "venture_connect") {

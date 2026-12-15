@@ -155,6 +155,8 @@ test("mailbox to staff queue and back, with real PostgreSQL isolation", { skip: 
   process.env.NEXTAUTH_URL = "https://portal.example.test";
   process.env.NEXTAUTH_SECRET = randomBytes(32).toString("hex");
   const mail: { to: string; text: string; subject: string; attachments?: { content: Buffer; contentType: string }[] }[] = [];
+  const staffAlerts: typeof mail = [];
+  process.env.EQUIP_SUBMISSION_ALERT_EMAIL = "synthetic.staff@utoronto.ca";
   const files = new Map<string, Uint8Array>();
   let simulateMailFailure = false;
   let role = "";
@@ -176,6 +178,11 @@ test("mailbox to staff queue and back, with real PostgreSQL isolation", { skip: 
     "@/lib/equip/purge": {},
     "./lift-window": { liftWindow: (tx = db) => liftWindow(tx), acceptingLift },
   };
+  const alerts = load("src/lib/equip/submission-alert.ts", {
+    "@/lib/mail": { mailConfigured: () => true, sendMail: async (m: typeof mail[number]) => staffAlerts.push(m) },
+  });
+  mocks["./submission-alert"] = alerts;
+  mocks["@/lib/equip/submission-alert"] = alerts;
   mocks["@/lib/equip/lift-window"] = mocks["./lift-window"];
   mocks["@/lib/committees/membership"] = load("src/lib/committees/membership.ts", mocks);
   mocks["@/lib/equip/lift-intake"] = load("src/lib/equip/lift-intake.ts", mocks);
@@ -238,12 +245,21 @@ test("mailbox to staff queue and back, with real PostgreSQL isolation", { skip: 
   assert.deepEqual(readDeck(id, key, ciphertext), Buffer.from(bytes));
   const submit = { ...save, action: "submit", consent: true, revision: deck.data.revision };
   assert.equal((await call({ ...submit, consent: false }, token)).status, 400);
+  assert.equal(staffAlerts.length, 0);
   const submitted = (await call(submit, token)).data;
   assert.equal(submitted.status, "submitted");
   assert.equal(submitted.receiptStatus, "sent");
   assert.ok(!JSON.stringify(submitted).includes(key));
   assert.equal((await call(submit, token)).status, 409);
   assert.equal(mail.length, 3);
+  assert.deepEqual(staffAlerts.map(a => a.to).sort(), ["equip@biohubnet.ca", "synthetic.staff@utoronto.ca"]);
+  for (const a of staffAlerts) {
+    assert.ok(a.subject.includes(name) && a.subject.includes("VentureLift"));
+    assert.match(a.subject, /Pre-screening submitted/);
+    assert.ok(a.text.includes("https://portal.example.test/equip-review/" + id));
+    assert.ok(!a.text.includes(token) && !a.text.includes(key));
+    assert.ok(!a.attachments && !("cc" in a) && !("bcc" in a));
+  }
   assert.ok(mail.every(m => m.to === email && m.subject.includes(name)));
   const receipt = mail[2];
   assert.equal(receipt.attachments?.length, 1);
@@ -336,6 +352,8 @@ test("mailbox to staff queue and back, with real PostgreSQL isolation", { skip: 
   assert.match(result.html, /by invitation only/);
   assert.ok(result.subject.includes(name));
   assert.equal(mail.length, 4);
+  assert.equal(staffAlerts.length, 4);
+  assert.ok(staffAlerts.slice(2).every(a => a.subject.includes("resubmitted") && !a.text.includes("Question for applicant")));
   assert.equal(mail[3].attachments?.length, 1);
   assert.doesNotMatch(mail[3].text, /Question for applicant/);
   for (const [currentRole, label, special] of additionalRoles) {
@@ -386,4 +404,120 @@ test("mailbox to staff queue and back, with real PostgreSQL isolation", { skip: 
   await db.equipDeadline.update({ where: { id: window.id }, data: { status: "closed" } });
   assert.equal((await call(open, token)).status, 409);
   assert.equal((await call(submit, token)).status, 409);
+  assert.equal(staffAlerts.length, 4 + additionalRoles.length * 2);
+  await checkOtherSubmissions(db, mocks, staffAlerts, mail);
 });
+
+test("EQUIP alerts are internal, independent and retain the protected review destination after sign-in", async t => {
+  const env = { ...process.env };
+  t.after(() => { process.env = env; });
+  process.env.NEXTAUTH_URL = "https://portal.example.test";
+  process.env.EQUIP_SUBMISSION_ALERT_EMAIL = "synthetic.staff@utoronto.ca";
+  const sent: { to: string; text: string; subject: string; html: string }[] = [];
+  const alerts = load("src/lib/equip/submission-alert.ts", {
+    "@/lib/mail": { mailConfigured: () => true, sendMail: async (m: typeof sent[number]) => {
+      if (m.to === "equip@biohubnet.ca") throw new Error("Synthetic mail failure");
+      sent.push(m);
+    } },
+  });
+  const id = randomUUID();
+  await alerts.notifyEquipSubmission({
+    id, stream: "venture_connect", applicantName: "Ada\r\n<Example>", resubmitted: false,
+  });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, "synthetic.staff@utoronto.ca");
+  assert.equal(sent[0].subject, "EQUIP | VentureConnect | Ada <Example> | Application submitted");
+  assert.ok(sent[0].html.includes("&lt;Example&gt;") && !sent[0].html.includes("<Example>"));
+  const link = "https://portal.example.test/equip-review/" + id;
+  assert.ok(sent[0].html.includes('href="' + link + '"') && sent[0].text.includes(link));
+  let signedIn = false;
+  const route = load("src/app/equip-review/[id]/route.ts", {
+    "@/lib/auth": { getSession: async () => signedIn ? { user: { id: "staff" } } : null },
+  });
+  const visit = (value: string) => route.GET(new Request(link), { params: Promise.resolve({ id: value }) });
+  const loggedOut = await visit(id);
+  const login = new URL(loggedOut.headers.get("location"));
+  assert.equal(login.pathname, "/login");
+  assert.equal(login.searchParams.get("callbackUrl"), "/admin/equip/" + id);
+  assert.equal(loggedOut.headers.get("cache-control"), "private, no-store");
+  signedIn = true;
+  assert.equal((await visit(id)).headers.get("location"), "https://portal.example.test/admin/equip/" + id);
+  assert.equal((await visit("../other")).status, 404);
+});
+
+async function checkOtherSubmissions(
+  db: PrismaClient, mocks: Record<string, unknown>, alerts: { to: string; text: string; subject: string }[],
+  receipts: { to: string; text: string; subject: string }[],
+) {
+  // Exercise the real submission writes against the same disposable schema.
+  // Existing stream validators have separate fixtures; isolate receipts and analytics.
+  const dependencies = {
+    ...mocks,
+    "@/lib/auth": { getSession: async () => ({ user: { id: "staff", role: "admin" } }) },
+    "@/lib/analytics": { trackServer: async () => {} },
+    "@/lib/equip/deadlines": { intakeClosedMessage: async () => null },
+    "@/lib/equip/emails": {
+      getEquipCopyRecipients: async () => ({ venture_connect: [], innovation_fellowship: [] }),
+      buildEquipSubmissionEmail: async () => ({ subject: "Synthetic", text: "Synthetic" }),
+    },
+    "@/lib/equip/venture-connect-packet": { buildVentureConnectApplicationPacket: async () => ({}) },
+    "@/lib/equip/innovation-fellowship-packet": { buildInnovationFellowshipApplicationPacket: async () => ({}) },
+    "@/lib/equip/innovation-fellowship-validation": { validateInnovationFellowship: () => [] },
+    "@/lib/equip/innovation-fellowship-receipt": { buildInnovationFellowshipSubmissionReceipt: () => ({ text: "Synthetic" }) },
+  };
+  const guest = load("src/app/api/public/equip/[token]/route.ts", dependencies);
+  const account = load("src/app/api/equip/applications/[id]/submit/route.ts", dependencies);
+  const connect = {
+    ...form, currentRole: "phd_student", institutionEmail: email, graduationTimeline: "current_student", companyRole: "Founder",
+    hasBiomanufacturingOrHumanHealthApplication: true, ventureDescription: "A long enough synthetic test description.",
+    fundingJustification: "A long enough example funding justification.", eventCategory: "conference",
+    eventName: "Example", eventLocation: "Toronto", eventDates: "October 29",
+    ip: { fullPatentChecked: true, fullPatentDate: "2025-01-01" }, budgetAirfare: 100,
+    supportingDocs: ["pitch_deck"], acknowledged: true,
+  };
+  const full = {
+    ...form, fullName: "Old name", applicantFullName: name, projectTitle: "Example", applicantRole: "grad",
+    applicantInstitution: "Example", piInstitution: "Example", piRoleDescription: "Example", natureProduct: true,
+    innovationCompanyOverview: "A", innovationProblemAndImpact: "B", innovationIpDescription: "C",
+    marketOverview: "D", marketCompetitive: "E", marketAdvancement: "F", planActivities: "G", planRationale: "H",
+    commercializationMilestones: "I", commercializationImpacts: "J", commercializationEngagement: "K",
+    impactNextSteps: "L", planTimeline: [{ deliverables: "M" }], budgetLines: [{ amount: 100 }],
+    primarySignatureName: name, piSignatureName: "PI", primarySignatureDate: "2025-01-01",
+    piSignatureDate: "2025-01-01", acknowledged: true,
+  };
+  for (const [stream, label, signed, stage, fields] of [
+    ["venture_connect", "VentureConnect", false, "pre_screen", connect],
+    ["innovation_fellowship", "Innovation Fellowship", false, "pre_screen",
+      { fullName: name, institutionEmail: email, opportunity: "trainee_fellowship_grad" }],
+    ["venture_connect", "VentureConnect", true, "pre_screen", connect],
+    ["venture_lift", "VentureLift", true, "pre_screen", form],
+    ["venture_lift", "VentureLift", true, "full_app", full],
+  ] as const) {
+    const id = randomUUID(), token = randomUUID();
+    await db.equipApplication.create({ data: {
+      id, stream, status: "draft", userId: signed ? "staff" : null, publicToken: signed ? null : token,
+      applicationStage: stage, applicantType: "grad", institution: "other", formData: fields,
+      documents: [{ kind: "cv" }, { kind: "ip_doc" }],
+    } });
+    const post = () => (signed ? account : guest).POST(new Request("https://portal.example.test", {
+      method: "POST", body: "{}",
+    }), { params: Promise.resolve({ id, token }) });
+    const start = alerts.length;
+    const applicantStart = receipts.length;
+    const results = await Promise.all([post(), post()]);
+    assert.ok(results.some(r => r.status === 200));
+    assert.equal(alerts.length - start, 2);
+    assert.deepEqual(alerts.slice(start).map(a => a.to).sort(), ["equip@biohubnet.ca", "synthetic.staff@utoronto.ca"]);
+    assert.equal(receipts.length - applicantStart, 1);
+    assert.equal(receipts[applicantStart].to, signed ? "staff@example.test" : email);
+    // The public EQUIP contact already appears in the receipt footer.
+    assert.doesNotMatch(receipts[applicantStart].text, /equip-review|synthetic\.staff@/);
+    assert.ok(!("cc" in receipts[applicantStart]));
+    for (const a of alerts.slice(start)) {
+      assert.ok(a.subject.includes(name) && a.subject.includes(label));
+      if (stage === "full_app") assert.match(a.subject, /Full application/);
+      assert.ok(a.text.includes("/equip-review/" + id) && !a.text.includes(token));
+    }
+    await db.equipApplication.delete({ where: { id } });
+  }
+}

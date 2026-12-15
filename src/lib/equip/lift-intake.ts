@@ -10,6 +10,7 @@ import { draftExpiresAt, isExpiredDraft } from "./draft-expiry";
 import { formatDeadlineEastern } from "./deadlines";
 import { issueLiftLink, liftConfigured, sealDeck, readDeck, type LiftIdentity } from "./lift-private";
 import { liftReceiptSections } from "./lift-receipt";
+import { notifyEquipSubmission } from "./submission-alert";
 import { buildEquipApplicationPacket } from "./venture-connect-packet";
 import { acceptingLift, liftWindow } from "./lift-window";
 import { LIFT_PATH, LIFT_INTENT, liftFields, validatePublicLift } from "./lift-prescreen";
@@ -194,7 +195,7 @@ export async function useLift(who: LiftIdentity, op: Action) {
     if (updated.count !== 1) throw stale();
     // Capture this exact submission, not a later edit. Never return its private key to the browser.
     return { revision: updatedAt.toISOString(), status: submit ? "submitted" : app.status,
-      receipt: submit ? { signedAt: now, deck: docs[0] } : undefined,
+      receipt: submit ? { signedAt: now, deck: docs[0], resubmitted: app.status === "info_requested" } : undefined,
       fileName: replacing ? attached?.name ?? null : docs[0]?.name ?? null };
   }, { isolationLevel: "Serializable" }).catch(async e => {
     if (attached) await deleteR2ObjectByUrl(attached.key).catch(() => {});
@@ -203,6 +204,10 @@ export async function useLift(who: LiftIdentity, op: Action) {
   });
   if (old) await deleteR2ObjectByUrl(old).catch(() => {});
   if (op.action === "submit" && receipt) {
+    await notifyEquipSubmission({
+      id: who.id, stream: "venture_lift", stage: "pre_screen",
+      applicantName: op.fields.fullName || who.name, resubmitted: receipt.resubmitted,
+    });
     const receiptStatus = await sendLiftReceipt(who, op.fields, receipt.signedAt, receipt.deck).catch(() => {
       console.error("[venture-lift] Submission saved but receipt delivery failed");
       return "failed";
