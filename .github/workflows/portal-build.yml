@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 35
     services:
       postgres:
-        image: postgres:17
+        image: pgvector/pgvector:pg17
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: vl8_synthetic
@@ -61,6 +61,8 @@ jobs:
           npm ci --no-audit --no-fund
           npm run check:review-feedback
           npm run test:review-feedback
+          printf '%s\n' 'CREATE EXTENSION IF NOT EXISTS vector;' |
+            npx --no-install prisma db execute --stdin --schema prisma/schema.prisma
           npx --no-install prisma db push --skip-generate
           node --import tsx --test tests/unit/venture-lift-round8.test.ts
           npx --no-install tsc --noEmit --incremental false
