@@ -125,7 +125,7 @@ export function PublicLift() {
                   onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void attach(file); }} />
                 <button type="button" disabled={busy} onClick={() => picker.current?.click()}
                   aria-describedby="deck-format"
-                  className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-brand-700 hover:bg-brand-800 px-5 py-3 font-bold text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600 disabled:opacity-70">
+                  className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-[#53e2dd] hover:bg-[#93f1ef] px-5 py-3 font-bold text-[#052d39] ring-1 ring-inset ring-[#0e6870] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-fg disabled:opacity-70">
                   {busy ? <Loader2 size={19} className="motion-safe:animate-spin" /> : <FileUp size={19} />}
                   {busy ? "Updating pitch deck..." : app.fileName ? "Replace pitch deck" : "Upload pitch deck"}
                 </button>

@@ -216,7 +216,7 @@ WHERE migration_name = '20260620000000_equip_application_pipeline';`}
               <option value="">All rounds</option>
               {choices.map(n => <option key={n} value={n}>Round {n}</option>)}
             </select>
-            <button className="rounded-lg px-4 py-2 bg-brand-700 text-white">Filter</button>
+            <button className="rounded-lg px-4 py-2 bg-fg text-[color:var(--bg)]">Filter</button>
           </form>
           <Link className="underline" href="/apply/venture-lift">VentureLift pre-screening form</Link>
         </>}

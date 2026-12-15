@@ -26,7 +26,7 @@ export function FundingStreams({ selected, overview = false }: { selected: View;
           <Link key={id} href={path + "?stream=" + id} aria-current={selected === id ? "page" : undefined}
             className={"flex min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-lg px-2 py-3 text-center text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 " +
               (id === "all" ? "col-span-2 @4xl:col-span-1 " : "") +
-              (selected === id ? "bg-brand-700 text-white" : "bg-elevated text-fg hover:bg-brand-500/15")}>
+              (selected === id ? "bg-fg text-[color:var(--bg)]" : "bg-elevated text-fg hover:bg-brand-500/15")}>
             <Icon size={16} aria-hidden="true" />
             <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
             {(id === ACCELERATE || id === "innovation_fellowship") &&
