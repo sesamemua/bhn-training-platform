@@ -1,0 +1,97 @@
+name: Portal release build
+
+# Only a maintainer requests a package. No server credentials on GitHub.
+on:
+  workflow_dispatch:
+    inputs:
+      certificate:
+        description: One-time RSA recipient certificate (base64 DER, public only)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.repository == 'sesamemua/bhn-training-platform'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: vl8_synthetic
+          POSTGRES_USER: runner
+          PGPORT: 55378
+        volumes:
+          - /tmp/bhn-lift-test:/var/run/postgresql
+        options: >-
+          --health-cmd "pg_isready -U runner -d vl8_synthetic -p 55378"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://runner@localhost:55378/vl8_synthetic?host=%2Ftmp%2Fbhn-lift-test
+      DIRECT_URL: postgresql://runner@localhost:55378/vl8_synthetic?host=%2Ftmp%2Fbhn-lift-test
+      NEXT_TELEMETRY_DISABLED: '1'
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: Validate public recipient
+        env:
+          RECIPIENT: ${{ inputs.certificate }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$RECIPIENT" | base64 -d | openssl x509 -inform DER -out "$RUNNER_TEMP/recipient.pem"
+          openssl x509 -in "$RUNNER_TEMP/recipient.pem" -checkend 3600 -noout
+      - name: Verify schema, review contract and synthetic pre-screening
+        env:
+          LIFT_TEST_SOCKET: /tmp/bhn-lift-test
+        run: |
+          set -euo pipefail
+          test "$(id -un)" = runner
+          test -S "$LIFT_TEST_SOCKET/.s.PGSQL.55378"
+          npm ci --no-audit --no-fund
+          npm run check:review-feedback
+          npm run test:review-feedback
+          npx --no-install prisma db push --skip-generate
+          node --import tsx --test tests/unit/venture-lift-round8.test.ts
+          npx --no-install tsc --noEmit --incremental false
+      # Never run prisma migrate deploy here. Schema verification and release
+      # activation belong on the portal host, not on the public runner.
+      - name: Compile the production routes with Next type checking
+        env:
+          NEXTAUTH_URL: https://portal.biohubnet.ca
+          VERCEL_ENV: production
+        run: |
+          set -euo pipefail
+          export VERCEL_GIT_COMMIT_SHA="${GITHUB_SHA:0:8}" BHN_PAUSE_LOCAL_COPY="$PWD"
+          export NEXTAUTH_SECRET="$(openssl rand -hex 32)"
+          node scripts/prune-paused-routes.mjs
+          npx --no-install next build
+          test -s .next/BUILD_ID
+          test -s .next/server/app/apply/venture-lift/page.js
+          test -s .next/server/app/api/public/venture-lift/route.js
+      # The server build includes a private Server Actions key. Never upload
+      # plaintext .next, caches, source credentials or the test database.
+      - name: Seal the build for this release operator
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$GITHUB_SHA" > .next/RELEASE_SHA
+          tar --exclude=.next/cache --exclude=.next/trace --exclude=.next/trace-build -czf - .next |
+            openssl cms -encrypt -binary -stream -aes-256-gcm -outform DER -out "$RUNNER_TEMP/portal.cms" "$RUNNER_TEMP/recipient.pem"
+          sha256sum "$RUNNER_TEMP/portal.cms"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: portal-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/portal.cms
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
