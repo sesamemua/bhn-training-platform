@@ -23,7 +23,13 @@ test("the prebuilt BHN Promo sheet is valid and matches the latest migration tha
   const sql = fs.readFileSync(latest!, "utf8");
   const json = sql.match(/'(\{"production"[\s\S]*\})'::jsonb/)?.[1]?.replace(/''/g, "'");
   assert.ok(json, "seed JSON present");
-  assert.deepEqual(JSON.parse(json!), s.data, "migration seeds exactly the sheet in code");
+  // The immutable seed has a private crew contact. Never bundle it with the editor.
+  const seeded: typeof s.data = JSON.parse(json!);
+  const producer = seeded.people.find(p => p.role.startsWith("Producer & DP"));
+  assert.ok(producer);
+  producer.email = "";
+  assert.ok(s.data.people.every(p => !p.email), "the client template contains no contact emails");
+  assert.deepEqual(seeded, s.data, "all other fields match the historical seed");
 });
 
 test("a blank sheet validates; a title is required", () => {
