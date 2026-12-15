@@ -14,6 +14,8 @@ import { issueLiftLink, readLiftLink, sealDeck, readDeck } from "../../src/lib/e
 import { LIFT_WINDOW, liftFields, validatePublicLift } from "../../src/lib/equip/lift-prescreen";
 import { reviewScope, liftReviewEmail } from "../../src/lib/equip/lift-review";
 import { liftReviewLabel, LIFT_REVIEW_NOTICE } from "../../src/lib/equip/lift-roles";
+import { liftReceiptSections } from "../../src/lib/equip/lift-receipt";
+import { ACCELERATE, fundingView } from "../../src/components/admin/equip/FundingStreams";
 
 const email = "student@example.test";
 const name = "Example Applicant";
@@ -30,6 +32,18 @@ const form = {
 const until = new Date("2027-01-22T17:00:00Z");
 const window = { id: "round8", until };
 const applicant = { email, name, window: window.id, id: randomUUID(), create: true };
+
+test("the receipt contains the application, not staff notes, credentials or a storage key", () => {
+  const data = { ...form, reviewerNote: "not for applicant", publicToken: "hidden credential",
+    ip: { fullPatentChecked: true, fullPatentDate: "2025-12-01" } };
+  const receipt = liftReceiptSections(data, until).flatMap(s => s.rows).map(r => r.value).join("\n");
+  for (const value of [email, form.companyName, form.piInstitutionalEmail, form.companyOverview,
+    form.projectSummary, form.signatureDate, "2025-12-01", "electronic signature"]) assert.ok(receipt.includes(value));
+  assert.doesNotMatch(receipt, /not for applicant|hidden credential/);
+  assert.equal(fundingView(ACCELERATE, "all"), ACCELERATE);
+  assert.equal(fundingView("venture_lift", "all"), "venture_lift");
+  assert.equal(fundingView("innovation_fellowship", "all"), "innovation_fellowship");
+});
 
 test("no extension into another window, even at noon Eastern", () => {
   assert.equal(acceptingLift(window, new Date(+until - 1)), true);
@@ -140,13 +154,17 @@ test("mailbox to staff queue and back, with real PostgreSQL isolation", { skip: 
   });
   process.env.NEXTAUTH_URL = "https://portal.example.test";
   process.env.NEXTAUTH_SECRET = randomBytes(32).toString("hex");
-  const mail: { to: string; text: string; subject: string }[] = [];
+  const mail: { to: string; text: string; subject: string; attachments?: { content: Buffer; contentType: string }[] }[] = [];
   const files = new Map<string, Uint8Array>();
+  let simulateMailFailure = false;
   let role = "";
   const mocks: Record<string, unknown> = {
     "@/lib/prisma": { prisma: db },
     "@/lib/auth": { getSession: async () => role ? { user: { id: "staff", role } } : null },
-    "@/lib/mail": { mailConfigured: () => true, sendMail: async (m: typeof mail[number]) => mail.push(m) },
+    "@/lib/mail": { mailConfigured: () => true, sendMail: async (m: typeof mail[number]) => {
+      if (simulateMailFailure) throw new Error("Simulated SMTP outage");
+      mail.push(m);
+    } },
     "@/lib/r2": {
       r2: { send: async ({ input }: { input: { Key: string } }) => ({ Body: {
         transformToByteArray: async () => files.get(input.Key),
@@ -207,7 +225,7 @@ test("mailbox to staff queue and back, with real PostgreSQL isolation", { skip: 
   const resume = mail[1].text.split("#access=")[1].split("\n")[0];
   assert.deepEqual((await call(open, resume)).data.fields, form);
   const pdf = await PDFDocument.create();
-  pdf.addPage();
+  pdf.addPage([374, 248]);
   const bytes = new Uint8Array(await pdf.save());
   const upload = new FormData();
   upload.set("file", new Blob(["invalid"], { type: "application/pdf" }), "bad.pdf");
@@ -220,10 +238,22 @@ test("mailbox to staff queue and back, with real PostgreSQL isolation", { skip: 
   assert.deepEqual(readDeck(id, key, ciphertext), Buffer.from(bytes));
   const submit = { ...save, action: "submit", consent: true, revision: deck.data.revision };
   assert.equal((await call({ ...submit, consent: false }, token)).status, 400);
-  assert.equal((await call(submit, token)).data.status, "submitted");
+  const submitted = (await call(submit, token)).data;
+  assert.equal(submitted.status, "submitted");
+  assert.equal(submitted.receiptStatus, "sent");
+  assert.ok(!JSON.stringify(submitted).includes(key));
   assert.equal((await call(submit, token)).status, 409);
   assert.equal(mail.length, 3);
   assert.ok(mail.every(m => m.to === email && m.subject.includes(name)));
+  const receipt = mail[2];
+  assert.equal(receipt.attachments?.length, 1);
+  assert.equal(receipt.attachments[0].contentType, "application/pdf");
+  assert.ok(!("bcc" in receipt) && !("cc" in receipt));
+  assert.ok(receipt.text.includes(form.piInstitutionalEmail) && receipt.text.includes("deck.pdf"));
+  assert.doesNotMatch(receipt.text, /\.vl8|#access=|reviewerNote/);
+  const packet = await PDFDocument.load(receipt.attachments[0].content);
+  assert.match(packet.getTitle()!, /VentureLift Round 8/);
+  assert.deepEqual(packet.getPages().at(-1)!.getSize(), { width: 374, height: 248 });
   assert.equal((await call(open, token)).data.fields, undefined);
   const other = await db.equipApplication.create({ data: { id: randomUUID(), stream: "venture_connect", status: "submitted", applicantEmail: email } });
   const wrong = await issueLiftLink({ ...applicant, id: other.id, create: false }, new Date());
@@ -269,6 +299,21 @@ test("mailbox to staff queue and back, with real PostgreSQL isolation", { skip: 
   const queue = renderToStaticMarkup(await screen());
   assert.ok(queue.includes(name) && queue.includes("/admin/equip/" + id));
   assert.ok(!queue.includes(other.id));
+  assert.ok(queue.includes("VentureLift Accelerate") && queue.includes("Innovation Fellowship"));
+  const overview = load("src/app/(dashboard)/admin/equip/overview/page.tsx", {
+    ...ui, "@/components/ui/DesignSystemProvider": { DesignSystemProvider: panel },
+  });
+  for (const page of [dashboard, overview]) {
+    const render = async (stream: string) => renderToStaticMarkup(await page.default({ searchParams: Promise.resolve({ stream }) }));
+    assert.ok((await render("venture_lift")).includes(name));
+    for (const stream of ["venture_connect", "innovation_fellowship", ACCELERATE]) {
+      const html = await render(stream);
+      assert.ok(!html.includes(name) && !html.includes("/admin/equip/" + id));
+      assert.ok(!html.includes("VentureLift pre-screening form"));
+      if (stream === ACCELERATE) assert.match(html, /Applications are not open/);
+    }
+    assert.ok((await render("all")).includes(name));
+  }
   role = "trainee";
   await assert.rejects(screen(), /NEXT_REDIRECT/);
   role = "equip_grant_reviewer";
@@ -291,6 +336,8 @@ test("mailbox to staff queue and back, with real PostgreSQL isolation", { skip: 
   assert.match(result.html, /by invitation only/);
   assert.ok(result.subject.includes(name));
   assert.equal(mail.length, 4);
+  assert.equal(mail[3].attachments?.length, 1);
+  assert.doesNotMatch(mail[3].text, /Question for applicant/);
   for (const [currentRole, label, special] of additionalRoles) {
     const address = currentRole + "@example.test";
     const fields = { ...form, currentRole, institutionalEmail: address,
@@ -304,8 +351,21 @@ test("mailbox to staff queue and back, with real PostgreSQL isolation", { skip: 
     const resumed = await call(open, key);
     assert.equal(resumed.data.fields.currentRole, currentRole);
     assert.equal(resumed.data.fields.ip.inventionDisclosureDate, "2024-02-29");
+    simulateMailFailure = special;
+    const sentBefore = mail.length;
     const submitted = await call({ ...submit, fields, revision: resumed.data.revision }, key);
+    simulateMailFailure = false;
     assert.equal(submitted.data.status, "submitted");
+    if (special) {
+      assert.equal(submitted.data.receiptStatus, "failed");
+      assert.equal(mail.length, sentBefore);
+    } else {
+      assert.equal(submitted.data.receiptStatus, "sent");
+      assert.equal(mail.at(-1)!.to, address);
+      assert.match(mail.at(-1)!.text, /2024-02-29/);
+      assert.match(mail.at(-1)!.text, /Pitch deck: None/);
+      assert.equal(mail.at(-1)!.attachments?.length, 1);
+    }
     const roleId = (await readLiftLink(key, new Date()))!.id;
     const context = { params: Promise.resolve({ id: roleId }) };
     const record = (await (await admin.GET(null, context)).json()).application;

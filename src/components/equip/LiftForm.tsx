@@ -406,7 +406,7 @@ export function LiftForm({ applicationId, initial, initialDocuments, profile, pu
 
       {/* Document tray — pitch deck explicitly encouraged on the PDF */}
       {publicScreen ? (
-        <div onChangeCapture={() => setSigned(false)} onClickCapture={() => setSigned(false)}>
+        <div onChangeCapture={() => setSigned(false)} onClickCapture={() => setSigned(false)} onDropCapture={() => setSigned(false)}>
           {publicScreen.attachment}
         </div>
       ) : <LiftDocumentTray applicationId={applicationId} documents={documents} onChange={setDocuments} />}

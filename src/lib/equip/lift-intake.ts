@@ -1,17 +1,20 @@
 import { randomUUID } from "node:crypto";
+import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { z } from "zod";
 import { PDFDocument, PDFName, PDFDict, PDFArray, PDFStream } from "pdf-lib";
 import { prisma } from "@/lib/prisma";
-import { putR2Object, deleteR2ObjectByUrl } from "@/lib/r2";
+import { putR2Object, deleteR2ObjectByUrl, r2, R2_BUCKET } from "@/lib/r2";
 import { mailConfigured, sendMail } from "@/lib/mail";
 import { absolute } from "@/lib/notify/email";
 import { draftExpiresAt, isExpiredDraft } from "./draft-expiry";
 import { formatDeadlineEastern } from "./deadlines";
-import { issueLiftLink, liftConfigured, sealDeck, type LiftIdentity } from "./lift-private";
+import { issueLiftLink, liftConfigured, sealDeck, readDeck, type LiftIdentity } from "./lift-private";
+import { liftReceiptSections } from "./lift-receipt";
+import { buildEquipApplicationPacket } from "./venture-connect-packet";
 import { acceptingLift, liftWindow } from "./lift-window";
 import { LIFT_PATH, LIFT_INTENT, liftFields, validatePublicLift } from "./lift-prescreen";
 import { equipDateError } from "./calendar-dates";
-import type { EquipDocument } from "./types";
+import type { EquipDocument, VentureLiftFormData } from "./types";
 
 export class LiftError extends Error {
   constructor(message: string, readonly status = 400, readonly details: string[] = []) { super(message); }
@@ -86,6 +89,35 @@ const whereFor = (who: LiftIdentity) => ({
   id: who.id, userId: null, publicToken: null, stream: "venture_lift", applicantEmail: who.email, applicationStage: "pre_screen",
 });
 
+async function sendLiftReceipt(who: LiftIdentity, fields: VentureLiftFormData, signedAt: Date, deck?: EquipDocument) {
+  const sections = liftReceiptSections(fields, signedAt);
+  const summary = sections.map(section => [section.heading, ...section.rows.map(r => r.label + ": " + r.value)].join("\n")).join("\n\n");
+  const packet = await buildEquipApplicationPacket({
+    applicationId: who.id, submittedAt: signedAt, applicantName: fields.fullName,
+    title: "VentureLift Round 8", subject: "VentureLift pre-screening application",
+    filenamePrefix: "VentureLift-Pre-screening", sections, documents: deck ? [deck] : [],
+  }, async doc => {
+    if (!r2 || doc.kind !== "pitch_deck" || !doc.key.startsWith(`equip/${who.id}/pitch_deck/`) ||
+        !doc.key.endsWith(".vl8") || doc.size > MAX_DECK) throw new Error("Unavailable deck");
+    const { Body } = await r2.send(new GetObjectCommand({ Bucket: R2_BUCKET, Key: doc.key }));
+    if (!Body) throw new Error("Unavailable deck");
+    return readDeck(who.id, doc.key, await Body.transformToByteArray());
+  }).catch(() => {
+    console.error("[venture-lift] Unable to generate submission PDF; using text copy");
+    return null;
+  });
+  const intro = "BioHubNet has received your VentureLift pre-screening form. Our team will review it and contact you about next steps. Full applications are by invitation only. This is not a funding decision.";
+  const copy = packet
+    ? (deck ? "Your submitted application and pitch deck are attached in one PDF." : "Your submitted application is attached as a PDF.")
+    : "Your answers are below. We could not attach the PDF. Contact EQUIP for a complete copy.";
+  await sendMail({
+    to: who.email, subject: `VentureLift Round 8 | Pre-screening received | ${fields.fullName}`,
+    text: [intro, copy, "Application reference: " + who.id, summary, "Pitch deck: " + (deck?.name ?? "None")].join("\n\n"),
+    attachments: packet ? [{ filename: packet.filename, content: packet.content, contentType: packet.contentType }] : [],
+  });
+  return packet ? "sent" : "text";
+}
+
 export async function useLift(who: LiftIdentity, op: Action) {
   let attached: EquipDocument | undefined;
   let old: string | undefined;
@@ -100,7 +132,7 @@ export async function useLift(who: LiftIdentity, op: Action) {
     attached = deck;
   }
 
-  const result = await prisma.$transaction(async tx => {
+  const { receipt, ...result } = await prisma.$transaction(async tx => {
     const window = await liftWindow(tx);
     if (window?.id !== who.window || !acceptingLift(window, new Date())) throw closed();
     const where = whereFor(who);
@@ -160,7 +192,9 @@ export async function useLift(who: LiftIdentity, op: Action) {
       },
     });
     if (updated.count !== 1) throw stale();
+    // Capture this exact submission, not a later edit. Never return its private key to the browser.
     return { revision: updatedAt.toISOString(), status: submit ? "submitted" : app.status,
+      receipt: submit ? { signedAt: now, deck: docs[0] } : undefined,
       fileName: replacing ? attached?.name ?? null : docs[0]?.name ?? null };
   }, { isolationLevel: "Serializable" }).catch(async e => {
     if (attached) await deleteR2ObjectByUrl(attached.key).catch(() => {});
@@ -168,10 +202,12 @@ export async function useLift(who: LiftIdentity, op: Action) {
     throw e;
   });
   if (old) await deleteR2ObjectByUrl(old).catch(() => {});
-  if (op.action === "submit") {
-    await sendMail({ to: who.email, subject: `VentureLift Round 8 | Pre-screening received | ${op.fields.fullName}`,
-      text: "BioHubNet has received your VentureLift pre-screening form. Our team will review it and contact you about next steps. Full applications are by invitation only. This is not a funding decision.",
-    }).catch(() => {});
+  if (op.action === "submit" && receipt) {
+    const receiptStatus = await sendLiftReceipt(who, op.fields, receipt.signedAt, receipt.deck).catch(() => {
+      console.error("[venture-lift] Submission saved but receipt delivery failed");
+      return "failed";
+    });
+    return { ...result, receiptStatus };
   }
   return result;
 }

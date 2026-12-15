@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mail, Paperclip, Trash2 } from "lucide-react";
+import { CheckCircle2, FileUp, Loader2, Mail, Trash2 } from "lucide-react";
 import type { VentureLiftFormData } from "@/lib/equip/types";
 import { LiftForm } from "./LiftForm";
 import { LIFT_STANDARD_ROLES, LIFT_FELLOW_NOTICE } from "@/lib/equip/lift-roles";
@@ -14,6 +14,7 @@ type State = {
   expiresAt?: string;
   feedback?: string;
   fileName?: string | null;
+  receiptStatus?: "sent" | "text" | "failed";
 };
 
 async function request(input: object, token?: string): Promise<State> {
@@ -38,6 +39,8 @@ export function PublicLift() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   const [deckError, setDeckError] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const token = useRef("");
   const revision = useRef("");
@@ -77,6 +80,11 @@ export function PublicLift() {
   }
 
   async function attach(file?: File) {
+    if (busy) return;
+    if (file && (!file.size || file.size > 10 * 1024 * 1024 || !/\.pdf$/i.test(file.name))) {
+      setDeckError("Choose a PDF up to 10 MB.");
+      return;
+    }
     setBusy(true);
     setDeckError("");
     try { await change({ action: file ? "upload" : "remove" }, file); }
@@ -95,19 +103,39 @@ export function PublicLift() {
           save: fields => change({ action: "save", fields }),
           submit: (fields, consent) => change({ action: "submit", fields, consent }),
           attachment: (
-            <section className="space-y-3 bg-card p-4 text-sm">
-              <h2 className="font-bold">Pitch deck (optional)</h2>
-              <p>We encourage you to include your latest pitch deck. One PDF, up to 10 MB.</p>
-              {app.fileName && <div className="flex items-center gap-2">
-                <Paperclip size={16}/><span className="break-all">{app.fileName}</span>
-                <button className="ml-auto p-2" type="button" title="Remove pitch deck" aria-label="Remove pitch deck" disabled={busy} onClick={() => attach()}><Trash2 size={18}/></button>
-              </div>}
-              <label className="block">{app.fileName ? "Replace pitch deck" : "Upload pitch deck"}
-                <input className="mt-1 block w-full" type="file" accept="application/pdf,.pdf" disabled={busy}
+            <section aria-labelledby="deck-title" aria-busy={busy}
+              className={"rounded-lg border-2 border-dashed p-5 text-sm space-y-4 " +
+                (dragging ? "border-brand-600 bg-brand-500/15" : "border-brand-500/60 bg-brand-500/5")}
+              onDragOver={e => { e.preventDefault(); if (!busy) setDragging(true); }}
+              onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
+              onDrop={e => {
+                e.preventDefault();
+                setDragging(false);
+                if (busy) return;
+                if (e.dataTransfer.files.length !== 1) return setDeckError("Choose one PDF.");
+                void attach(e.dataTransfer.files[0]);
+              }}>
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 id="deck-title" className="font-bold text-base text-fg">Pitch deck <span className="font-normal text-sm text-muted">(optional)</span></h2>
+                  <p id="deck-format" className="mt-1 text-muted">Drop one PDF here, up to 10 MB.</p>
+                </div>
+                <input ref={picker} hidden type="file" accept="application/pdf,.pdf" disabled={busy}
+                  aria-label="Pitch deck PDF"
                   onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void attach(file); }} />
-              </label>
-              {busy && <p role="status">Updating pitch deck...</p>}
-              {deckError && <p role="alert">{deckError}</p>}
+                <button type="button" disabled={busy} onClick={() => picker.current?.click()}
+                  aria-describedby="deck-format"
+                  className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-brand-700 hover:bg-brand-800 px-5 py-3 font-bold text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600 disabled:opacity-70">
+                  {busy ? <Loader2 size={19} className="motion-safe:animate-spin" /> : <FileUp size={19} />}
+                  {busy ? "Updating pitch deck..." : app.fileName ? "Replace pitch deck" : "Upload pitch deck"}
+                </button>
+              </div>
+              {app.fileName && <div className="flex items-center gap-2 border-t border-line pt-3">
+                <CheckCircle2 size={18} className="shrink-0 text-emerald-600" />
+                <span role="status" className="min-w-0 break-all">Uploaded: {app.fileName}</span>
+                <button className="ml-auto p-3 rounded-lg hover:bg-elevated" type="button" title="Remove pitch deck" aria-label="Remove pitch deck" disabled={busy} onClick={() => attach()}><Trash2 size={18}/></button>
+              </div>}
+              {deckError && <p role="alert" className="font-semibold text-fg">{deckError}</p>}
             </section>
           ),
         }} />
@@ -116,6 +144,9 @@ export function PublicLift() {
   if (app) return (
     <section role="status" className="space-y-3">
       <h2 className="text-xl font-bold">Pre-screening received</h2>
+      {app.receiptStatus === "sent" && <p>We emailed a PDF copy of your application to your institutional address.</p>}
+      {app.receiptStatus === "text" && <p>We emailed your answers, but could not attach the PDF. Contact EQUIP for a complete copy.</p>}
+      {app.receiptStatus === "failed" && <p>Your submission is saved. We could not send your copy. Contact EQUIP instead of submitting again.</p>}
       <p>The EQUIP team will contact you about next steps. Full applications are by invitation only. This is not a funding decision.</p>
     </section>
   );

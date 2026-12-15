@@ -42,6 +42,7 @@ import { DSSection } from "@/components/design-system/DSSection";
 import { DSStatGrid, DSStat } from "@/components/design-system/DSStatGrid";
 import { STATUS_META, STREAM_META, type EquipStatus, type EquipStream } from "@/lib/equip/types";
 import { applicantOf } from "@/lib/equip/applicant";
+import { ACCELERATE, AccelerateView, FundingStreams, fundingView } from "@/components/admin/equip/FundingStreams";
 
 export const dynamic = "force-dynamic";
 
@@ -49,9 +50,13 @@ const SEVEN_DAYS_MS = 7  * 24 * 60 * 60 * 1000;
 const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
 
-export default async function EquipOverviewPage() {
+export default async function EquipOverviewPage({ searchParams }: { searchParams: Promise<{ stream?: string }> }) {
   const session = await requireCommitteeOrAdmin(["equip_review"], ["equip_grant_reviewer"]).catch(() => null);
   if (!session) redirect("/dashboard");
+  const view = fundingView((await searchParams).stream, "all");
+  if (view === ACCELERATE) return <AccelerateView overview />;
+  const scope = view === "all" ? {} : { stream: view };
+  const queue = "/admin/equip?stream=" + view;
 
   const now = new Date();
   const sevenDaysAgo    = new Date(now.getTime() - SEVEN_DAYS_MS);
@@ -80,51 +85,53 @@ export default async function EquipOverviewPage() {
     rejectedThisQuarterCount,
   ] = await Promise.all([
     prisma.equipApplication.count({
-      where: { status: { in: ["submitted", "under_review", "pre_screen_approved"] } },
+      where: { ...scope, status: { in: ["submitted", "under_review", "pre_screen_approved"] } },
     }),
     prisma.equipApplication.count({
-      where: { status: { in: ["approved", "funded"] }, decidedAt: { gte: startOfQuarter } },
+      where: { ...scope, status: { in: ["approved", "funded"] }, decidedAt: { gte: startOfQuarter } },
     }),
     prisma.equipApplication.aggregate({
-      where: { status: { in: ["approved", "funded"] }, decidedAt: { gte: startOfYear } },
+      where: { ...scope, status: { in: ["approved", "funded"] }, decidedAt: { gte: startOfYear } },
       _sum: { approvedAmount: true },
     }),
     prisma.equipDeadline.count({
-      where: { status: { in: ["open", "extended"] }, deadlineAt: { gte: now } },
+      where: { ...scope, status: { in: ["open", "extended"] }, deadlineAt: { gte: now } },
     }),
     prisma.equipApplication.count({
-      where: { status: "submitted", submittedAt: { lt: sevenDaysAgo } },
+      where: { ...scope, status: "submitted", submittedAt: { lt: sevenDaysAgo } },
     }),
     prisma.equipApplication.count({
-      where: { status: "under_review", reviewedAt: { lt: fourteenDaysAgo } },
+      where: { ...scope, status: "under_review", reviewedAt: { lt: fourteenDaysAgo } },
     }),
     prisma.equipDeadline.findMany({
-      where: { status: { in: ["open", "extended"] }, deadlineAt: { gte: now, lte: twoDaysFromNow } },
+      where: { ...scope, status: { in: ["open", "extended"] }, deadlineAt: { gte: now, lte: twoDaysFromNow } },
       orderBy: { deadlineAt: "asc" },
       take: 5,
     }),
     prisma.equipApplication.groupBy({
       by: ["stream", "status"],
+      where: scope,
       _count: { _all: true },
     }),
     prisma.equipDeadline.findMany({
-      where: { status: { in: ["open", "extended"] }, deadlineAt: { gte: now } },
+      where: { ...scope, status: { in: ["open", "extended"] }, deadlineAt: { gte: now } },
       orderBy: { deadlineAt: "asc" },
       take: 6,
     }),
     prisma.equipApplication.findMany({
-      where: { status: { not: "draft" } },
+      where: { ...scope, status: { not: "draft" } },
       orderBy: { updatedAt: "desc" },
       take: 10,
       select: {
         id: true, stream: true, status: true, requestedAmount: true, approvedAmount: true,
         submittedAt: true, decidedAt: true, fundedAt: true, updatedAt: true,
+        applicantName: true,
         user: { select: { id: true, name: true, email: true } },
       },
     }),
     prisma.committeeMembership.count({ where: { committee: "equip_review", active: true } }),
     prisma.equipApplication.count({
-      where: { status: { in: ["rejected", "pre_screen_rejected"] }, decidedAt: { gte: startOfQuarter } },
+      where: { ...scope, status: { in: ["rejected", "pre_screen_rejected"] }, decidedAt: { gte: startOfQuarter } },
     }),
   ]);
 
@@ -155,6 +162,7 @@ export default async function EquipOverviewPage() {
   // we already pulled.
   const decidedThisQuarter = await prisma.equipApplication.findMany({
     where: {
+      ...scope,
       decidedAt: { gte: startOfQuarter },
       submittedAt: { not: null },
       status: { in: ["approved", "rejected", "funded", "pre_screen_rejected"] },
@@ -182,25 +190,22 @@ export default async function EquipOverviewPage() {
             of the page; the sidebar's EQUIP entry handles navigation
             back to the review queue. */}
         <DSPageHeader
-          eyebrow="Equip · program overview"
-          title="How the funding pillar is doing"
-          description={
-            <>
-              Aggregate health of both Equip streams. Stat tiles cover open work, recent decisions, and YTD funding.
-              Alerts and the per-stream funnel below let you spot bottlenecks before they age out.
-            </>
-          }
+          eyebrow="EQUIP / Program overview"
+          title={view === "all" ? "All funding streams" : STREAM_META[view].name}
           aside={
             <DSStatGrid>
               <DSStat onDark icon={<Activity size={12} />}     label="Apps in flight"    value={inFlightCount} help="submitted + under review" />
               <DSStat onDark icon={<Sparkles size={12} />}     label="Approved this Q"   value={approvedThisQuarterCount} help={rejectedThisQuarterCount > 0 ? `${rejectedThisQuarterCount} not selected` : undefined} />
-              <DSStat onDark icon={<DollarSign size={12} />}   label="$ approved YTD"    value={`$${fundedYtd.toLocaleString()}`} help="across both streams" />
+              <DSStat onDark icon={<DollarSign size={12} />}   label="$ approved YTD"    value={`$${fundedYtd.toLocaleString()}`} />
               <DSStat onDark icon={<CalendarClock size={12} />} label="Open windows"     value={openWindowsCount} help="future-dated cycles" />
             </DSStatGrid>
           }
         />
 
-        {/* ── Alerts row ─────────────────────────────────────── */}
+        <FundingStreams selected={view} overview />
+        <Link href={queue} className="inline-flex gap-2 items-center font-bold text-sm">
+          <ArrowLeft size={15} /> Review applications
+        </Link>
         <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <AlertCard
             tone={stalledSubmittedCount > 0 ? "rose" : "neutral"}
@@ -210,7 +215,7 @@ export default async function EquipOverviewPage() {
             blurb={stalledSubmittedCount > 0
               ? "Submitted but not claimed in >7 days. Reviewers should pick these up."
               : "Nothing stalled. Reviewers are on it."}
-            href="/admin/equip?status=submitted"
+            href={queue + "&status=submitted"}
           />
           <AlertCard
             tone={stalledReviewCount > 0 ? "amber" : "neutral"}
@@ -220,7 +225,7 @@ export default async function EquipOverviewPage() {
             blurb={stalledReviewCount > 0
               ? "Claimed but no decision in 2 weeks. Nudge the reviewer."
               : "All in-review apps are within the 14-day window."}
-            href="/admin/equip?status=under_review"
+            href={queue + "&status=under_review"}
           />
           <AlertCard
             tone={closingDeadlines.length > 0 ? "violet" : "neutral"}
@@ -228,7 +233,7 @@ export default async function EquipOverviewPage() {
             title="Deadlines closing in <48 h"
             value={closingDeadlines.length}
             blurb={closingDeadlines.length > 0
-              ? closingDeadlines.map((d) => d.stream === "venture_connect" ? "VC" : "VL").join(" · ")
+              ? closingDeadlines.map((d) => STREAM_META[d.stream as EquipStream]?.name ?? d.stream).join(" · ")
               : "Nothing closing in the next 48 hours."}
             href="/admin/equip/deadlines"
           />
@@ -253,15 +258,16 @@ export default async function EquipOverviewPage() {
             icon={<ListChecks size={16} />}
             title="Window competition"
             value={openDeadlines.length > 0 ? openDeadlines.reduce<number>((s, d) => s + (deadlineAppCounts[d.id] ?? 0), 0) : 0}
-            blurb="In-flight apps competing across all open windows"
+            blurb="In-flight applications in open windows"
             href="/admin/equip/deadlines"
           />
         </section>
 
         {/* ── Per-stream funnel ───────────────────────────────── */}
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <StreamFunnel stream="venture_connect" counts={byStream.venture_connect ?? {}} />
-          <StreamFunnel stream="venture_lift"    counts={byStream.venture_lift    ?? {}} />
+        <section className={view === "all" ? "grid gap-3 lg:grid-cols-3" : ""}>
+          {(view === "all" ? Object.keys(STREAM_META) as EquipStream[] : [view]).map(stream => (
+            <StreamFunnel key={stream} stream={stream} counts={byStream[stream] ?? {}} />
+          ))}
         </section>
 
         {/* ── Open deadlines panel ────────────────────────────── */}
@@ -409,7 +415,7 @@ function StreamFunnel({ stream, counts }: { stream: EquipStream; counts: Record<
         { key: "draft",                label: "Drafts" },
         { key: "submitted",            label: "Stage 1 submitted" },
         { key: "under_review",         label: "Under review" },
-        { key: "pre_screen_approved",  label: "Stage 2 unlocked" },
+        { key: "pre_screen_approved",  label: "Pre-screen passed" },
         { key: "approved",             label: "Approved" },
         { key: "funded",               label: "Funded" },
       ]
@@ -423,10 +429,11 @@ function StreamFunnel({ stream, counts }: { stream: EquipStream; counts: Record<
   const max = Math.max(1, ...stages.map((s) => counts[s.key] ?? 0));
   return (
     <div className="rounded-2xl border border-line bg-card overflow-hidden">
-      <header className="px-5 py-3 border-b border-line flex items-center gap-2">
-        {stream === "venture_lift" ? <Rocket size={14} className="text-brand-600" /> : <Beaker size={14} className="text-brand-600" />}
-        <p className="font-bold text-fg text-sm">{meta.name}</p>
-        <span className="text-[10px] text-subtle ml-auto">{meta.cadence}</span>
+      <header className="px-5 py-3 border-b border-line flex flex-wrap items-center gap-2">
+        <Link href={"/admin/equip?stream=" + stream} className="font-bold text-fg text-sm inline-flex gap-2 items-center hover:underline">
+          {meta.name} <ArrowRight size={14} />
+        </Link>
+        <span className="text-xs text-muted ml-auto">{meta.cadence}</span>
       </header>
       <ul className="divide-y divide-line">
         {stages.map((s) => {

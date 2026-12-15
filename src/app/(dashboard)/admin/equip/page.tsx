@@ -28,6 +28,7 @@ import { liftReviewLabel, LIFT_SPECIAL_REVIEW } from "@/lib/equip/lift-roles";
 import { roundFor } from "@/lib/equip/rounds";
 import { draftExpiresAt } from "@/lib/equip/draft-expiry";
 import { NotifyDraftsButton } from "@/components/admin/equip/NotifyDraftsButton";
+import { ACCELERATE, AccelerateView, FundingStreams, fundingView } from "@/components/admin/equip/FundingStreams";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +54,10 @@ export default async function AdminEquipPage({
   if (!session) redirect("/dashboard");
 
   const params = await searchParams;
-  const activeTab = TABS.find(t => t.id === params.status)?.id ?? "open";
+  const view = fundingView(params.stream, params.round ? "venture_lift" : params.status ? "all" : "venture_connect");
+  if (view === ACCELERATE) return <AccelerateView />;
+  const tabs = TABS.filter(t => view === "all" || view === "venture_lift" || !t.id.startsWith("pre_screen"));
+  const activeTab = tabs.find(t => t.id === params.status)?.id ?? "open";
 
   // Build the where clause manually since we want "open" =
   // submitted + under_review (a synthetic filter not stored as
@@ -101,8 +105,10 @@ export default async function AdminEquipPage({
   const windows = await prisma.equipDeadline
     .findMany({ select: { stream: true, deadlineAt: true, cycleLabel: true }, orderBy: { deadlineAt: "asc" } })
     .catch(() => [] as { stream: string; deadlineAt: Date; cycleLabel: string | null }[]);
-  const { scope, stream: selected, round, choices } = reviewScope(windows, params);
-  const suffix = (selected ? "&stream=" + selected : "") + (round ? "&round=" + round : "");
+  const { scope, round, choices } = reviewScope(windows, {
+    stream: view === "all" ? undefined : view, round: view === "venture_lift" ? params.round : undefined,
+  });
+  const suffix = "&stream=" + view + (round ? "&round=" + round : "");
   try {
     const columns = {
       id: true, stream: true, applicationStage: true, status: true,
@@ -177,31 +183,10 @@ export default async function AdminEquipPage({
       {/* Back-link removed — the editorial hero owns the top of the
           page; the sidebar handles cross-page navigation. */}
       <DSPageHeader
-        eyebrow="Admin · Equip pillar"
-        title="Equip review queue"
-        description={
-          <>
-            VentureConnect, VentureLift, and Innovation Fellowship submissions. Click a row to review, leave a note, and decide.
-            {" "}For the program-management dashboard (apps in flight, stalled-app alerts, per-stream funnel),{" "}
-            <Link href="/admin/equip/overview" className="text-amber-200 font-bold underline decoration-amber-200/60 underline-offset-2 hover:text-amber-100 transition-colors">open the Equip overview →</Link>
-          </>
-        }
+        eyebrow="EQUIP / Application review"
+        title={view === "all" ? "All applications" : STREAM_META[view].name}
       />
-
-      {/* Quick action: the applicant-email gallery (VC + VL templates). */}
-      <div className="flex flex-wrap items-center gap-3">
-        <Link
-          href="/admin/equip/email-templates"
-          className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-brand-700"
-        >
-          <Mail size={15} />
-          <span className="font-extrabold tracking-tight">Email templates</span>
-          <ArrowRight size={15} />
-        </Link>
-        <span className="text-[12px] text-muted">
-          View, edit, and AI-rewrite every email applicants get — VentureConnect &amp; VentureLift, all lifecycle steps.
-        </span>
-      </div>
+      <FundingStreams selected={view} />
 
       {tableMissing && (
         <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 flex items-start gap-3">
@@ -222,24 +207,23 @@ WHERE migration_name = '20260620000000_equip_application_pipeline';`}
         </section>
       )}
 
-      <form action="/admin/equip" className="flex flex-wrap items-end gap-3 text-sm">
-        <input type="hidden" name="status" value={activeTab} />
-        <label className="font-semibold">Stream
-          <select name="stream" defaultValue={selected} className="mt-1 block bg-card-solid rounded-lg border border-line p-2">
-            <option value="">All streams</option>
-            {Object.entries(STREAM_META).map(([id, meta]) => <option key={id} value={id}>{meta.name}</option>)}
-          </select>
-        </label>
-        <label className="font-semibold">VentureLift round
-          <select name="round" defaultValue={round ?? ""} className="mt-1 block bg-card-solid rounded-lg border border-line p-2">
-            <option value="">All rounds</option>
-            {choices.map(n => <option key={n} value={n}>Round {n}</option>)}
-          </select>
-        </label>
-        <button className="rounded-lg px-4 py-2 bg-brand-600 text-white font-bold">Filter</button>
-        <Link className="py-2 underline" href="/admin/equip">Reset</Link>
-        <Link className="py-2 underline sm:ml-auto" href="/apply/venture-lift">VentureLift pre-screening form</Link>
-      </form>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
+        {view === "venture_lift" && <>
+          <form action="/admin/equip" className="flex flex-wrap items-center gap-2">
+            <input type="hidden" name="status" value={activeTab} />
+            <input type="hidden" name="stream" value={view} />
+            <select name="round" aria-label="VentureLift round" defaultValue={round ?? ""} className="bg-card-solid rounded-lg border border-line p-2">
+              <option value="">All rounds</option>
+              {choices.map(n => <option key={n} value={n}>Round {n}</option>)}
+            </select>
+            <button className="rounded-lg px-4 py-2 bg-brand-700 text-white">Filter</button>
+          </form>
+          <Link className="underline" href="/apply/venture-lift">VentureLift pre-screening form</Link>
+        </>}
+        {view === "venture_connect" && <Link className="underline" href="/apply/venture-connect">VentureConnect application</Link>}
+        <Link href={"/admin/equip/overview?stream=" + view} className="inline-flex gap-2 items-center sm:ml-auto">Overview <ArrowRight size={15} /></Link>
+        <Link href="/admin/equip/email-templates" className="inline-flex gap-2 items-center"><Mail size={15} /> Email templates</Link>
+      </div>
 
       <DSStatGrid>
         <DSStat label="Open" value={totalOpen} help="submitted + under review" tone="amber" />
@@ -250,7 +234,7 @@ WHERE migration_name = '20260620000000_equip_application_pipeline';`}
 
       {/* Tab filter */}
       <div className="flex flex-wrap items-center gap-1.5">
-        {TABS.filter(tab => !selected || selected === "venture_lift" || !tab.id.startsWith("pre_screen")).map((tab) => {
+        {tabs.map((tab) => {
           const isActive = tab.id === activeTab;
           const count = tab.id === "open"
             ? totalOpen
@@ -448,7 +432,7 @@ WHERE migration_name = '20260620000000_equip_application_pipeline';`}
               Each is emailed its link when it is started, and <strong className="text-fg">removed two weeks after that email</strong> if
               still unsubmitted. A draft that was never told is never removed.
             </p>
-            <NotifyDraftsButton untold={drafts.filter((d) => !d.user && !d.draftNoticeSentAt).length} />
+            {view === "all" && <NotifyDraftsButton untold={drafts.filter((d) => !d.user && !d.draftNoticeSentAt).length} />}
           </div>
           <div className="@container rounded-xl border border-line overflow-x-auto">
             <table className="w-full text-xs">
@@ -510,7 +494,7 @@ WHERE migration_name = '20260620000000_equip_application_pipeline';`}
         </DSSection>
       )}
 
-      <EquipDemoTools />
+      {view === "all" && <EquipDemoTools />}
     </div>
   );
 }
