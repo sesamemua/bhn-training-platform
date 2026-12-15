@@ -44,54 +44,9 @@ import {
 } from "@/lib/campaign/attribution";
 import { CAMPAIGN_EVENT_NAMES } from "@/lib/campaign/events";
 
+import { validateVentureLift } from "@/lib/equip/lift-prescreen";
+
 export const runtime = "nodejs";
-
-
-function validateVentureLift(f: VentureLiftFormData): string[] {
-  const errors: string[] = [];
-
-  if (!f.companyName?.trim())   errors.push("Company: Company Name is required");
-
-  // Applicant
-  if (!f.fullName?.trim())                errors.push("Applicant: Full Name is required");
-  if (!f.institutionAffiliation?.trim())  errors.push("Applicant: Institution / Affiliation is required");
-  if (!f.departmentProgram?.trim())       errors.push("Applicant: Department / Program is required");
-  if (!f.currentRole)                     errors.push("Applicant: Current Role is required");
-  if (!f.institutionalEmail?.trim())      errors.push("Applicant: Institutional Email is required");
-  if (!f.applicantTitleInCompany?.trim()) errors.push("Applicant: Title / Position in the Company is required");
-  if (!f.applicantTimeCommitment?.trim()) errors.push("Applicant: Estimated time commitment is required");
-
-  // PI
-  if (!f.piFullName?.trim())                errors.push("PI: Full Name is required");
-  if (!f.piInstitutionAffiliation?.trim())  errors.push("PI: Institution / Affiliation is required");
-  if (!f.piDepartmentProgram?.trim())       errors.push("PI: Department / Program is required");
-  if (!f.piInstitutionalEmail?.trim())      errors.push("PI: Institutional Email is required");
-
-  // Word-limited fields
-  if (!f.companyOverview?.trim()) errors.push("Company Overview is required");
-  if (wordCount(f.companyOverview) > 100) errors.push("Company Overview exceeds the 100-word limit");
-
-  if (!f.projectSummary?.trim()) errors.push("Project Summary is required");
-  if (wordCount(f.projectSummary) > 100) errors.push("Project Summary exceeds the 100-word limit");
-
-  // Eligibility checklist — all seven must be checked
-  if (!f.eligibilityStemProfessional)             errors.push("Eligibility: STEM professional + leadership role attestation required");
-  if (!f.eligibilityCanadianIp)                   errors.push("Eligibility: Canadian IP attestation required");
-  if (!f.eligibilityHealthOutcomesBiomanufacturing) errors.push("Eligibility: Human health + biomanufacturing attestation required");
-  if (!f.eligibilityAcceleratorParticipated)      errors.push("Eligibility: Accelerator participation attestation required");
-  if (f.eligibilityAcceleratorParticipated && !f.acceleratorPrograms?.trim()) {
-    errors.push("Eligibility: List the accelerator / incubator programs");
-  }
-  if (!f.eligibilityPreseedStageReady)            errors.push("Eligibility: Pre-seed / seed stage readiness attestation required");
-  if (!f.eligibilityNoDuplicateFunding)           errors.push("Eligibility: No-duplicate-funding attestation required");
-  if (!f.eligibilityPiHoldsFunds)                 errors.push("Eligibility: PI agrees to hold funds attestation required");
-
-  // Signature
-  if (!f.signaturePrintedName?.trim()) errors.push("Signature: Printed Name is required");
-  if (!f.signatureDate?.trim())        errors.push("Signature: Date is required");
-
-  return errors;
-}
 
 /** Required fields for VentureLift FULL (Stage 2) application.
  *  Mirrors the EQUIP VentureLift Grant Application Form

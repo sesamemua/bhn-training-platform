@@ -23,6 +23,7 @@ import {
 } from "@/lib/equip/types";
 import { institutionLabel } from "@/lib/equip/institutions";
 import { applicantOf } from "@/lib/equip/applicant";
+import { reviewScope } from "@/lib/equip/lift-review";
 import { roundFor } from "@/lib/equip/rounds";
 import { draftExpiresAt } from "@/lib/equip/draft-expiry";
 import { NotifyDraftsButton } from "@/components/admin/equip/NotifyDraftsButton";
@@ -33,6 +34,9 @@ const TABS: { id: string; label: string }[] = [
   { id: "open",        label: "Open" },
   { id: "submitted",   label: "Submitted" },
   { id: "under_review",label: "Under review" },
+  { id: "info_requested", label: "More info requested" },
+  { id: "pre_screen_approved", label: "Pre-screen passed" },
+  { id: "pre_screen_rejected", label: "Pre-screen not selected" },
   { id: "approved",    label: "Approved" },
   { id: "rejected",    label: "Not selected" },
   { id: "funded",      label: "Funded" },
@@ -42,13 +46,13 @@ const TABS: { id: string; label: string }[] = [
 export default async function AdminEquipPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; stream?: string; round?: string }>;
 }) {
   const session = await requireCommitteeOrAdmin(["equip_review"], ["equip_grant_reviewer"]).catch(() => null);
   if (!session) redirect("/dashboard");
 
   const params = await searchParams;
-  const activeTab = params.status ?? "open";
+  const activeTab = TABS.find(t => t.id === params.status)?.id ?? "open";
 
   // Build the where clause manually since we want "open" =
   // submitted + under_review (a synthetic filter not stored as
@@ -95,6 +99,8 @@ export default async function AdminEquipPage({
   const windows = await prisma.equipDeadline
     .findMany({ select: { stream: true, deadlineAt: true, cycleLabel: true }, orderBy: { deadlineAt: "asc" } })
     .catch(() => [] as { stream: string; deadlineAt: Date; cycleLabel: string | null }[]);
+  const { scope, stream: selected, round, choices } = reviewScope(windows, params);
+  const suffix = (selected ? "&stream=" + selected : "") + (round ? "&round=" + round : "");
   try {
     const columns = {
       id: true, stream: true, status: true,
@@ -110,7 +116,7 @@ export default async function AdminEquipPage({
     } as const;
     [apps, drafts, counts] = await Promise.all([
       prisma.equipApplication.findMany({
-        where,
+        where: { ...scope, ...where },
         // Newest submission first. Ordering by status put every
         // "approved" above a submission that came in this morning,
         // which is the row a reviewer opening this page is looking for.
@@ -129,19 +135,19 @@ export default async function AdminEquipPage({
        */
       activeTab === "open"
         ? prisma.equipApplication.findMany({
-            where: { status: "draft" },
+            where: { ...scope, status: "draft" },
             orderBy: { updatedAt: "desc" },
             take: 100,
             select: columns,
           })
         : Promise.resolve([]),
       prisma.equipApplication.groupBy({
-        by: ["status"],
+        by: ["status"], where: scope,
         _count: { _all: true },
       }),
     ]);
     totalFunded = await prisma.equipApplication.aggregate({
-      where: { OR: [{ status: "approved" }, { status: "funded" }] },
+      where: { AND: [scope, { status: { in: ["approved", "funded"] } }] },
       _sum: { approvedAmount: true },
     });
   } catch (err) {
@@ -214,6 +220,25 @@ WHERE migration_name = '20260620000000_equip_application_pipeline';`}
         </section>
       )}
 
+      <form action="/admin/equip" className="flex flex-wrap items-end gap-3 text-sm">
+        <input type="hidden" name="status" value={activeTab} />
+        <label className="font-semibold">Stream
+          <select name="stream" defaultValue={selected} className="mt-1 block bg-card-solid rounded-lg border border-line p-2">
+            <option value="">All streams</option>
+            {Object.entries(STREAM_META).map(([id, meta]) => <option key={id} value={id}>{meta.name}</option>)}
+          </select>
+        </label>
+        <label className="font-semibold">VentureLift round
+          <select name="round" defaultValue={round ?? ""} className="mt-1 block bg-card-solid rounded-lg border border-line p-2">
+            <option value="">All rounds</option>
+            {choices.map(n => <option key={n} value={n}>Round {n}</option>)}
+          </select>
+        </label>
+        <button className="rounded-lg px-4 py-2 bg-brand-600 text-white font-bold">Filter</button>
+        <Link className="py-2 underline" href="/admin/equip">Reset</Link>
+        <Link className="py-2 underline sm:ml-auto" href="/apply/venture-lift">VentureLift pre-screening form</Link>
+      </form>
+
       <DSStatGrid>
         <DSStat label="Open" value={totalOpen} help="submitted + under review" tone="amber" />
         <DSStat label="Approved" value={totalApproved} help="approved + funded" tone="emerald" />
@@ -223,7 +248,7 @@ WHERE migration_name = '20260620000000_equip_application_pipeline';`}
 
       {/* Tab filter */}
       <div className="flex flex-wrap items-center gap-1.5">
-        {TABS.map((tab) => {
+        {TABS.filter(tab => !selected || selected === "venture_lift" || !tab.id.startsWith("pre_screen")).map((tab) => {
           const isActive = tab.id === activeTab;
           const count = tab.id === "open"
             ? totalOpen
@@ -233,7 +258,7 @@ WHERE migration_name = '20260620000000_equip_application_pipeline';`}
           return (
             <Link
               key={tab.id}
-              href={`/admin/equip?status=${tab.id}`}
+              href={`/admin/equip?status=${tab.id}${suffix}`}
               className={
                 "inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full ring-1 transition-colors " +
                 (isActive
@@ -381,10 +406,9 @@ WHERE migration_name = '20260620000000_equip_application_pipeline';`}
                             working down the list doesn't mean losing your
                             place on every back-press. The overlay carries
                             a "Full page" link for the rest. */}
-                        <QuickReviewOverlay
-                          applicationId={a.id}
-                          applicantName={applicantOf(a).name ?? "This applicant"}
-                        />
+                        {a.stream === "venture_lift" && !a.user
+                          ? <Link href={`/admin/equip/${a.id}`} className="font-bold underline">Review</Link>
+                          : <QuickReviewOverlay applicationId={a.id} applicantName={applicantOf(a).name ?? "This applicant"} />}
                       </td>
                       <td className="px-2.5 py-2 pl-6 text-right">
                         <DeleteApplicationButton

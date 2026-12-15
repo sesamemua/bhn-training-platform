@@ -11,6 +11,7 @@ import { requireCommitteeOrAdmin } from "@/lib/committees/membership";
 import { prisma } from "@/lib/prisma";
 import { DSPageHeader } from "@/components/design-system/DSPageHeader";
 import { DSSection } from "@/components/design-system/DSSection";
+import { isPublicLift } from "@/lib/equip/lift-review";
 import { ReviewActions } from "@/components/admin/equip/ReviewActions";
 import { TriageSummary } from "@/components/admin/equip/TriageSummary";
 import { DocumentAnnotator } from "@/components/admin/equip/DocumentAnnotator";
@@ -130,6 +131,7 @@ export default async function AdminEquipReviewPage({
       .filter((t) => t.appliesTo === "both" || t.appliesTo === app.stream)
       .map((t) => ({ id: t.id, label: `${t.label} (custom)`, when: "Sent manually, any time" })),
   ];
+  const publicScreen = isPublicLift(app);
   const defaultEmailTemplateId = STATUS_TO_TEMPLATE[app.status as EquipStatus] ?? null;
 
   return (
@@ -149,6 +151,8 @@ export default async function AdminEquipReviewPage({
       />
 
       <ReviewActions
+        key={publicScreen ? app.status : app.id}
+        publicScreen={publicScreen}
         applicationId={app.id}
         stream={app.stream as EquipStream}
         stage={app.applicationStage as ApplicationStage}
@@ -161,7 +165,8 @@ export default async function AdminEquipReviewPage({
         actualNote={app.actualNote}
         hasIpAppendix={documents.some((d) => d.kind === "ip_doc")}
         existingScores={app.reviewerScores as VentureLiftReviewerScores | null}
-        emailTemplateOptions={emailTemplateOptions}
+        emailTemplateOptions={publicScreen ? emailTemplateOptions.filter(t => t.id === defaultEmailTemplateId)
+          .map(t => ({ ...t, when: "Send manually after reviewing the message", label: app.status === "pre_screen_approved" ? "Pre-screen passed" : t.label })) : emailTemplateOptions}
         defaultEmailTemplateId={defaultEmailTemplateId}
         lastEmailSentAt={app.lastEmailSentAt}
         lastEmailTemplateId={app.lastEmailTemplateId}
@@ -321,7 +326,7 @@ export default async function AdminEquipReviewPage({
         />
       )}
 
-      {app.status !== "draft" && (
+      {!publicScreen && app.status !== "draft" && (
         <MessageThread applicationId={app.id} currentUserId={reviewerUserId} />
       )}
     </div>
@@ -440,12 +445,29 @@ function InnovationFellowshipPanel({
 
 // ─── VL Stage 1 read-only panel (pre-screening) ────────────────
 
-function VlStage1Panel({ data, preScreenNote, preScreenDecidedAt }: { data: VentureLiftFormData; preScreenNote: string | null; preScreenDecidedAt: Date | null }) {
+function VlStage1Panel({ data, preScreenNote, preScreenDecidedAt }: { data: VentureLiftFormData & { _lift?: { signedAt?: string; declaration?: string; round: number } }; preScreenNote: string | null; preScreenDecidedAt: Date | null }) {
   return (
     <DSSection eyebrow="VL · Stage 1" title="Pre-screening" icon={<FileText size={14} className="text-emerald-700" />}>
       <Field label="Company">{data.companyName ?? "—"}</Field>
       <Field label="Applicant">{data.fullName ?? "—"}</Field>
+      <Field label="Website">{data.companyWebsite || "Not supplied"}</Field>
+      <Field label="Department / program">{data.departmentProgram}</Field>
+      <Field label="Position in company">{data.applicantTitleInCompany}</Field>
+      <Field label="Time commitment">{data.applicantTimeCommitment}</Field>
       <Field label="PI">{data.piFullName ?? "—"}</Field>
+      <Field label="PI email">{data.piInstitutionalEmail}</Field>
+      <Field label="PI institution">{data.piInstitutionAffiliation}</Field>
+      <Field label="PI department">{data.piDepartmentProgram}</Field>
+      <Field label="PI position in company">{data.piTitleInCompany || "Not supplied"}</Field>
+      <Field label="Accelerators / incubators">{data.acceleratorPrograms}</Field>
+      <Field label="IP milestones">{[
+        data.ip?.inventionDisclosureChecked && "Invention disclosure: " + data.ip.inventionDisclosureDate,
+        data.ip?.provisionalPatentChecked && "Provisional patent: " + data.ip.provisionalPatentDate,
+        data.ip?.fullPatentChecked && "Full patent: " + data.ip.fullPatentDate,
+        data.ip?.licensedTechnologyChecked && "Licensed technology: " + data.ip.licensedTechnologyDate,
+      ].filter(Boolean).join("; ") || "None selected"}</Field>
+      <Field label="Printed name / date">{data.signaturePrintedName} {data.signatureDate}</Field>
+      {data._lift?.signedAt && <FieldBlock label={`Round ${data._lift.round} / Signed ${data._lift.signedAt}`}>{data._lift.declaration}</FieldBlock>}
       <FieldBlock label="Company overview (≤100w)">{data.companyOverview ?? "—"}</FieldBlock>
       <FieldBlock label="Project summary (≤100w)">{data.projectSummary ?? "—"}</FieldBlock>
       <div className="rounded-xl bg-elevated/40 border border-line p-3 mt-3">

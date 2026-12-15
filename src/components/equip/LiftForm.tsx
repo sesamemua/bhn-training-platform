@@ -21,7 +21,7 @@
  * No AI writing assistance is offered — the official PDF
  * disclaimer disqualifies AI-generated content.
  */
-import { useEffect, useRef, useState, useTransition } from "react";
+import { cloneElement, isValidElement, useId, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Check, AlertCircle, Rocket, Send, AlertTriangle, FlaskConical, Eraser } from "lucide-react";
 import {
@@ -46,6 +46,12 @@ interface Props {
   };
   /** Admin-only fill-sample / clear-form testing strip. */
   isAdmin?: boolean;
+  publicScreen?: {
+    save: (form: VentureLiftFormData) => Promise<void>;
+    submit: (form: VentureLiftFormData, consent: boolean) => Promise<void>;
+    attachment: React.ReactNode;
+    busy: boolean;
+  };
 }
 
 /** Admin sample-fill body — passes the full pre-screening
@@ -93,7 +99,7 @@ const ROLE_OPTIONS: { id: "grad_student" | "postdoc" | "research_associate"; lab
   { id: "research_associate", label: "Research Associate" },
 ];
 
-export function LiftForm({ applicationId, initial, initialDocuments, profile, isAdmin = false }: Props) {
+export function LiftForm({ applicationId, initial, initialDocuments, profile, publicScreen, isAdmin = false }: Props) {
   const router = useRouter();
   const [form, setForm] = useState<VentureLiftFormData>(() => ({
     fullName: initial.fullName ?? profile.name ?? "",
@@ -101,6 +107,8 @@ export function LiftForm({ applicationId, initial, initialDocuments, profile, is
     institutionalEmail: initial.institutionalEmail ?? profile.email ?? "",
     ...initial,
   }));
+  const first = useRef(form);
+  const [signed, setSigned] = useState(false);
   const [documents, setDocuments] = useState<EquipDocument[]>(initialDocuments);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
@@ -111,18 +119,22 @@ export function LiftForm({ applicationId, initial, initialDocuments, profile, is
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    if (publicScreen && form === first.current) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
       startSaving(async () => {
         try {
-          await fetch(`/api/equip/applications/${applicationId}`, {
+          if (publicScreen) await publicScreen.save(form);
+          else await fetch(`/api/equip/applications/${applicationId}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ formData: form }),
           });
           setSavedAt(new Date().toISOString());
           setError(null);
-        } catch { /* retry next edit */ }
+        } catch (e) {
+          if (publicScreen) setError("Draft not saved. " + (e as Error).message);
+        }
       });
     }, 800);
     return () => {
@@ -132,10 +144,12 @@ export function LiftForm({ applicationId, initial, initialDocuments, profile, is
   }, [form]);
 
   function set<K extends keyof VentureLiftFormData>(key: K, value: VentureLiftFormData[K]) {
+    setSigned(false);
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
   function setIp<K extends keyof IpStatusBlock>(key: K, value: IpStatusBlock[K]) {
+    setSigned(false);
     setForm((prev) => ({ ...prev, ip: { ...(prev.ip ?? {}), [key]: value } }));
   }
 
@@ -144,6 +158,11 @@ export function LiftForm({ applicationId, initial, initialDocuments, profile, is
     setError(null);
     setValidation([]);
     try {
+      if (publicScreen) {
+        if (saveTimer.current) clearTimeout(saveTimer.current);
+        await publicScreen.submit(form, signed);
+        return;
+      }
       const res = await fetch(`/api/equip/applications/${applicationId}/submit`, { method: "POST" });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
@@ -153,6 +172,7 @@ export function LiftForm({ applicationId, initial, initialDocuments, profile, is
       }
       router.push("/equip/my-applications");
     } catch (err) {
+      if (publicScreen) setValidation((err as { details?: string[] }).details ?? []);
       setError((err as Error).message);
     } finally {
       setSubmitting(false);
@@ -163,7 +183,7 @@ export function LiftForm({ applicationId, initial, initialDocuments, profile, is
   const projectSummaryWords = wordCount(form.projectSummary);
 
   return (
-    <div className="space-y-5">
+    <fieldset className="min-w-0 space-y-5" disabled={!!publicScreen && submitting}>
       {confirmNode}
       {/* Header */}
       <header className="flex items-start justify-between gap-3 flex-wrap">
@@ -172,7 +192,7 @@ export function LiftForm({ applicationId, initial, initialDocuments, profile, is
             <Rocket size={11} className="text-brand-600" />
             EQUIP VentureLift · Pre-Screening
           </p>
-          <h1 className="text-2xl font-bold text-fg tracking-tight mt-1">Your pre-screening</h1>
+          {!publicScreen && <h1 className="text-2xl font-bold text-fg tracking-tight mt-1">Your pre-screening</h1>}
           <p className="text-[11px] text-muted mt-1 leading-snug max-w-2xl">
             This form must be completed and submitted prior to the full
             EQUIP VentureLift application. The information provided will
@@ -235,7 +255,7 @@ export function LiftForm({ applicationId, initial, initialDocuments, profile, is
             <input value={form.fullName ?? ""} onChange={(e) => set("fullName", e.target.value)} className={inputCls} />
           </Field>
           <Field label="Institutional Email" required>
-            <input type="email" value={form.institutionalEmail ?? ""} onChange={(e) => set("institutionalEmail", e.target.value)} className={inputCls} />
+            <input type="email" readOnly={!!publicScreen} value={form.institutionalEmail ?? ""} onChange={(e) => set("institutionalEmail", e.target.value)} className={inputCls} />
           </Field>
           <Field label="Institution / Affiliation" required>
             <input value={form.institutionAffiliation ?? ""} onChange={(e) => set("institutionAffiliation", e.target.value)} className={inputCls} />
@@ -305,7 +325,7 @@ export function LiftForm({ applicationId, initial, initialDocuments, profile, is
         </p>
         <textarea
           rows={6}
-          value={form.companyOverview ?? ""}
+          aria-label="Company Overview" value={form.companyOverview ?? ""}
           onChange={(e) => set("companyOverview", e.target.value)}
           className={textareaCls}
         />
@@ -324,7 +344,7 @@ export function LiftForm({ applicationId, initial, initialDocuments, profile, is
         </p>
         <textarea
           rows={6}
-          value={form.projectSummary ?? ""}
+          aria-label="Project Summary" value={form.projectSummary ?? ""}
           onChange={(e) => set("projectSummary", e.target.value)}
           className={textareaCls}
         />
@@ -388,11 +408,11 @@ export function LiftForm({ applicationId, initial, initialDocuments, profile, is
       </Section>
 
       {/* Document tray — pitch deck explicitly encouraged on the PDF */}
-      <LiftDocumentTray
-        applicationId={applicationId}
-        documents={documents}
-        onChange={setDocuments}
-      />
+      {publicScreen ? (
+        <div onChangeCapture={() => setSigned(false)} onClickCapture={() => setSigned(false)}>
+          {publicScreen.attachment}
+        </div>
+      ) : <LiftDocumentTray applicationId={applicationId} documents={documents} onChange={setDocuments} />}
 
       {/* ── 8. Signature ───────────────────────────────────── */}
       <Section title="Signature">
@@ -409,10 +429,20 @@ export function LiftForm({ applicationId, initial, initialDocuments, profile, is
             <input type="date" value={form.signatureDate ?? ""} onChange={(e) => set("signatureDate", e.target.value)} className={inputCls} />
           </Field>
         </div>
+        {publicScreen && <label className="flex gap-2 items-start text-sm">
+          <input type="checkbox" className="mt-1" checked={signed} disabled={publicScreen.busy}
+            onChange={e => setSigned(e.target.checked)} />
+          I confirm this declaration and intend my printed name to be my electronic signature.
+        </label>}
       </Section>
 
+      {publicScreen && <p className="text-sm text-muted">
+        BioHubNet will review your responses and contact you to schedule a pre-screening consultation.
+        Eligible projects deemed ready will be invited to submit a full application.
+      </p>}
+
       {/* Submit row */}
-      <div className="border-t border-line pt-4 flex flex-wrap items-center justify-end gap-3">
+      <div aria-live="polite" className="border-t border-line pt-4 flex flex-wrap items-center justify-end gap-3">
         {validation.length > 0 && (
           <ul className="text-[11px] text-rose-700 list-disc pl-5 mr-auto max-w-md">
             {validation.map((v, i) => <li key={i}>{v}</li>)}
@@ -426,14 +456,14 @@ export function LiftForm({ applicationId, initial, initialDocuments, profile, is
         <button
           type="button"
           onClick={submit}
-          disabled={submitting}
+          disabled={submitting || publicScreen?.busy}
           className="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-bold px-5 py-2 rounded-xl shadow-sm shadow-brand-600/25 transition-colors"
         >
           {submitting ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
           Submit pre-screening
         </button>
       </div>
-    </div>
+    </fieldset>
   );
 }
 
@@ -456,13 +486,15 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 }
 
 function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: React.ReactNode }) {
+  const id = useId();
+  const group = isValidElement(children) && children.type === "div";
   return (
-    <div className="space-y-1.5">
-      <label className="block text-xs font-bold text-fg">
+    <div className="space-y-1.5" role={group ? "group" : undefined} aria-label={group ? label : undefined}>
+      <label htmlFor={group ? undefined : id} className="block text-xs font-bold text-fg">
         {label}{required && <span className="text-rose-600 ml-0.5">*</span>}
       </label>
       {hint && <p className="text-[10px] text-subtle leading-snug">{hint}</p>}
-      {children}
+      {isValidElement<{id?: string}>(children) ? cloneElement(children, { id }) : children}
     </div>
   );
 }
@@ -474,6 +506,7 @@ function RoleCheckbox({
     <button
       type="button"
       onClick={onChange}
+      aria-pressed={checked}
       className={
         "text-left rounded-xl border px-3 py-2 transition-colors flex items-start gap-2 " +
         (checked
@@ -521,11 +554,11 @@ function IpRow({
 }) {
   return (
     <div className="flex items-center gap-3 flex-wrap">
-      <label className="inline-flex items-center gap-2 cursor-pointer flex-1 min-w-[260px]">
+      <label className="inline-flex items-center gap-2 cursor-pointer flex-1 min-w-[min(100%,260px)]">
         <input type="checkbox" checked={checked} onChange={(e) => onToggle(e.target.checked)} className="shrink-0" />
         <span className="text-xs font-bold text-fg">{label}</span>
       </label>
-      <input type="date" value={date ?? ""} onChange={(e) => onDate(e.target.value)} disabled={!checked}
+      <input type="date" aria-label={label + " date"} value={date ?? ""} onChange={(e) => onDate(e.target.value)} disabled={!checked}
         className={inputCls + " w-44 disabled:opacity-40"} />
     </div>
   );

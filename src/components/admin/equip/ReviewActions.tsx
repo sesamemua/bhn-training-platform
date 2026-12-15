@@ -47,6 +47,7 @@ export interface EmailTemplateOption {
 }
 
 interface Props {
+  publicScreen?: boolean;
   applicationId: string;
   stream: EquipStream;
   stage: ApplicationStage;
@@ -99,7 +100,7 @@ const CRITERIA: Array<{ key: keyof VentureLiftReviewerScores; label: string; hin
 ];
 
 export function ReviewActions({
-  applicationId, stream, stage, currentStatus,
+  publicScreen, applicationId, stream, stage, currentStatus,
   requestedAmount, approvedAmount, remainingCap, slotsLeft,
   actualAmount, actualNote,
   hasIpAppendix, existingScores,
@@ -266,6 +267,13 @@ export function ReviewActions({
         {isInnovationFellowship && <span className="text-brand-700">· Innovation Fellowship</span>}
       </p>
 
+      {publicScreen && <p className="text-sm">
+        {currentStatus === "pre_screen_approved"
+          ? "Ready for a separate invitation. No full application has been opened."
+          : currentStatus === "info_requested" ? "Waiting for an updated pre-screening."
+          : "Round 8 pre-screening only. Decisions do not send emails."}
+      </p>}
+
       {/* Idle button row */}
       {mode === "idle" && (
         <div className="flex flex-wrap items-center gap-2">
@@ -285,14 +293,14 @@ export function ReviewActions({
             <>
               <button
                 type="button"
-                onClick={() => setMode("approve_stage1")}
+                onClick={() => { if (publicScreen) setNote(""); setMode("approve_stage1"); }}
                 className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-4 py-2 rounded-xl"
               >
-                <FastForward size={13} /> Advance to Stage 2
+                <FastForward size={13} /> {publicScreen ? "Mark ready for invitation" : "Advance to Stage 2"}
               </button>
               <button
                 type="button"
-                onClick={() => setMode("reject_stage1")}
+                onClick={() => { if (publicScreen) setNote(""); setMode("reject_stage1"); }}
                 className="inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold px-4 py-2 rounded-xl"
               >
                 <X size={13} /> Not selected
@@ -372,10 +380,21 @@ export function ReviewActions({
       )}
 
       {/* VL Stage 1 — advance to Stage 2 */}
+      {publicScreen && canDecide && mode === "idle" && (
+        <div className="space-y-2">
+          <label className="block text-xs font-semibold">Request a correction before the deadline (visible to the applicant)
+            <textarea className="mt-1 block w-full bg-card-solid border border-line rounded-lg p-2 text-sm" rows={2} maxLength={4000}
+              value={note} onChange={e => setNote(e.target.value)} />
+          </label>
+          <button type="button" disabled={busy || !note.trim()} className="font-bold text-sm underline disabled:opacity-50"
+            onClick={() => act("info_requested", { reviewerNote: note.trim() })}>Return for more information</button>
+        </div>
+      )}
       {mode === "approve_stage1" && (
         <div className="space-y-3">
           <div className="rounded-xl bg-emerald-50/60 border border-emerald-200 p-3 text-[11px] text-emerald-900">
-            Advancing this applicant to Stage 2 unlocks the full application form for them at <code className="font-mono">/equip/apply/{applicationId.slice(0, 8)}…</code>. They keep the same application id; no data is lost.
+            {publicScreen ? "Record a successful pre-screening. Arrange the consultation and invitation separately. This does not approve funding." :
+              <>Advancing this applicant to Stage 2 unlocks the full application form for them at <code className="font-mono">/equip/apply/{applicationId.slice(0, 8)}…</code>. They keep the same application id; no data is lost.</>}
           </div>
           <label className="block">
             <span className="text-[10px] uppercase tracking-wider font-bold text-subtle">Pre-screen reviewer note (optional)</span>
@@ -388,7 +407,7 @@ export function ReviewActions({
             />
           </label>
           <ActionRow
-            primaryLabel="Confirm — advance to Stage 2"
+            primaryLabel={publicScreen ? "Confirm pre-screening passed" : "Confirm — advance to Stage 2"}
             primaryTone="emerald"
             onPrimary={() => act("pre_screen_approved", { reviewerNote: note || undefined })}
             onCancel={() => setMode("idle")}

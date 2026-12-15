@@ -150,6 +150,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   try {
     const res = await r2.send(new GetObjectCommand({ Bucket: R2_BUCKET, Key: key }));
     if (!res.Body) return new NextResponse("Empty", { status: 404 });
+    if (key.endsWith(".vl8")) {
+      const { readDeck } = await import("@/lib/equip/lift-private");
+      const pdf = readDeck(id, key, await res.Body.transformToByteArray());
+      return new NextResponse(new Uint8Array(pdf), { headers: {
+        "Content-Type": "application/pdf", "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": 'attachment; filename="pitch-deck.pdf"', "Cache-Control": "private, no-store",
+      } });
+    }
     const body = res.Body as Readable;
     const webStream = Readable.toWeb(body) as unknown as ReadableStream;
     return new NextResponse(webStream, {

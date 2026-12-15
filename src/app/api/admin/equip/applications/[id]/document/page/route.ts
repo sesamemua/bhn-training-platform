@@ -66,8 +66,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!isPdf) return new NextResponse("Not a PDF", { status: 400 });
 
   try {
-    const bytes = await loadBytes(key);
+    let bytes = await loadBytes(key);
     if (!bytes) return new NextResponse("Empty", { status: 404 });
+    if (key.endsWith(".vl8")) {
+      const { readDeck } = await import("@/lib/equip/lift-private");
+      bytes = new Uint8Array(readDeck(id, key, bytes));
+    }
 
     if (url.searchParams.get("meta") === "1") {
       const { getDocumentProxy } = await import("unpdf");

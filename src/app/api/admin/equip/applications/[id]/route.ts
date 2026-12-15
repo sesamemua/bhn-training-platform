@@ -32,6 +32,8 @@ import { templateMilestones } from "@/lib/equip/milestones";
 import {
   priorApprovalsWhere, capStateFrom, checkApproval, varianceOf, totalVariance,
 } from "@/lib/equip/cap";
+import { isPublicLift } from "@/lib/equip/lift-review";
+import { liftWindow, acceptingLift } from "@/lib/equip/lift-window";
 import { canDelete } from "@/lib/equip/delete";
 import { purgeApplication } from "@/lib/equip/purge";
 
@@ -46,7 +48,8 @@ const TARGET_STATUSES = new Set<EquipStatus>([
 ]);
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  await requireCommitteeOrAdmin(["equip_review"], ["equip_grant_reviewer"]);
+  const access = await requireCommitteeOrAdmin(["equip_review"], ["equip_grant_reviewer"]).catch(() => null);
+  if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
   const app = await prisma.equipApplication.findUnique({
     where: { id },
@@ -97,7 +100,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 }
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = await requireCommitteeOrAdmin(["equip_review"], ["equip_grant_reviewer"]);
+  const session = await requireCommitteeOrAdmin(["equip_review"], ["equip_grant_reviewer"]).catch(() => null);
+  if (!session) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const reviewerId = (session?.user as { id?: string })?.id;
   if (!reviewerId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -155,6 +159,21 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     },
   });
   if (!app) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  const publicScreen = isPublicLift(app);
+  if (publicScreen) {
+    const allowed = app.status === "submitted" ? target === "under_review"
+      : app.status === "under_review" && (target === "pre_screen_approved" || target === "pre_screen_rejected" || target === "info_requested");
+    if (!allowed || Object.keys(body).some(key => !["status", "reviewerNote"].includes(key))) {
+      return NextResponse.json({ error: "Only pre-screening decisions are available." }, { status: 409 });
+    }
+    if ((target === "pre_screen_rejected" || target === "info_requested") && !reviewerNote?.trim()) {
+      return NextResponse.json({ error: "Include a note for the applicant." }, { status: 400 });
+    }
+    if (target === "info_requested" && !acceptingLift(await liftWindow(), new Date())) {
+      return NextResponse.json({ error: "The pre-screening deadline has passed. Contact the applicant separately." }, { status: 409 });
+    }
+  }
 
   // Reconciliation-only: write the figure and stop. No status change, no
   // state machine, no cap re-check — the money was already committed
@@ -356,13 +375,17 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
 
   const updated = await prisma.equipApplication.update({
-    where: { id },
+    where: { id, ...(publicScreen && { status: app.status, stream: app.stream, applicationStage: "pre_screen", userId: null }) },
     data,
     include: {
       user:     { select: { id: true, name: true, email: true } },
       reviewer: { select: { id: true, name: true } },
     },
+  }).catch(e => {
+    if (publicScreen && e.code === "P2025") return null;
+    throw e;
   });
+  if (!updated) return NextResponse.json({ error: "The application changed. Refresh before deciding." }, { status: 409 });
 
   // No email fires here. A decision only ever updates the record —
   // the applicant is told about it when a human explicitly reviews and

@@ -1,0 +1,157 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Mail, Paperclip, Trash2 } from "lucide-react";
+import type { VentureLiftFormData } from "@/lib/equip/types";
+import { LiftForm } from "./LiftForm";
+
+type State = {
+  status: string;
+  revision: string;
+  fields?: VentureLiftFormData;
+  email?: string;
+  expiresAt?: string;
+  feedback?: string;
+  fileName?: string | null;
+};
+
+async function request(input: object, token?: string): Promise<State> {
+  const upload = input instanceof FormData;
+  const response = await fetch("/api/public/venture-lift", {
+    method: "POST", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer",
+    headers: {
+      ...(!upload && { "Content-Type": "application/json" }),
+      ...(token && { Authorization: "Bearer " + token }),
+    },
+    body: upload ? input : JSON.stringify(input),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw Object.assign(new Error(data?.error || "Please try again."), { details: data?.details });
+  return data;
+}
+
+const field = "mt-1 block w-full rounded-lg border border-line bg-card-solid px-3 py-2 text-base text-fg";
+
+export function PublicLift() {
+  const [app, setApp] = useState<State>();
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
+  const [deckError, setDeckError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const token = useRef("");
+  const revision = useRef("");
+  const queue = useRef(Promise.resolve());
+
+  useEffect(() => {
+    const access = new URLSearchParams(location.hash.slice(1)).get("access");
+    if (!access) return;
+    history.replaceState(history.state, "", location.pathname);
+    token.current = access;
+    setBusy(true);
+    request({ action: "open" }, access).then(result => {
+      revision.current = result.revision;
+      setApp(result);
+    }).catch(e => setError(e.message)).finally(() => setBusy(false));
+  }, []);
+
+  // Serialize document and form writes; only use the revision returned by
+  // the previous successful operation. A stale tab cannot overwrite a draft.
+  function change(body: object, file?: File) {
+    const next = queue.current.then(async () => {
+      const upload = new FormData();
+      if (file) {
+        upload.set("file", file);
+        upload.set("revision", revision.current);
+      }
+      const result = await request(file ? upload : { ...body, revision: revision.current }, token.current);
+      revision.current = result.revision;
+      if (result.status === "submitted") {
+        token.current = "";
+        setApp(result);
+        window.scrollTo(0, 0);
+      } else setApp(prev => prev && { ...prev, ...result });
+    });
+    queue.current = next.catch(() => {});
+    return next;
+  }
+
+  async function attach(file?: File) {
+    setBusy(true);
+    setDeckError("");
+    try { await change({ action: file ? "upload" : "remove" }, file); }
+    catch (e) { setDeckError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  if (app?.fields && app.email) return (
+    <div className="space-y-5">
+      {app.feedback && <section className="bg-elevated p-4 whitespace-pre-line break-words"><h2 className="font-bold">Information requested</h2>{app.feedback}</section>}
+      {app.expiresAt && <p className="text-sm text-muted">Draft expires {new Date(app.expiresAt).toLocaleString("en-CA", { timeZone: "America/Toronto" })} ET or at the deadline, whichever comes first. Request another link with the same email to resume.</p>}
+      <LiftForm applicationId="" initial={app.fields} initialDocuments={[]}
+        profile={{ email: app.email, name: "", organization: null, jobTitle: null }}
+        publicScreen={{
+          busy,
+          save: fields => change({ action: "save", fields }),
+          submit: (fields, consent) => change({ action: "submit", fields, consent }),
+          attachment: (
+            <section className="space-y-3 bg-card p-4 text-sm">
+              <h2 className="font-bold">Pitch deck (optional)</h2>
+              <p>We encourage you to include your latest pitch deck. One PDF, up to 10 MB.</p>
+              {app.fileName && <div className="flex items-center gap-2">
+                <Paperclip size={16}/><span className="break-all">{app.fileName}</span>
+                <button className="ml-auto p-2" type="button" title="Remove pitch deck" aria-label="Remove pitch deck" disabled={busy} onClick={() => attach()}><Trash2 size={18}/></button>
+              </div>}
+              <label className="block">{app.fileName ? "Replace pitch deck" : "Upload pitch deck"}
+                <input className="mt-1 block w-full" type="file" accept="application/pdf,.pdf" disabled={busy}
+                  onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void attach(file); }} />
+              </label>
+              {busy && <p role="status">Updating pitch deck...</p>}
+              {deckError && <p role="alert">{deckError}</p>}
+            </section>
+          ),
+        }} />
+    </div>
+  );
+  if (app) return (
+    <section role="status" className="space-y-3">
+      <h2 className="text-xl font-bold">Pre-screening received</h2>
+      <p>The EQUIP team will contact you about next steps. Full applications are by invitation only. This is not a funding decision.</p>
+    </section>
+  );
+  if (sent) return <div role="status"><h2 className="text-xl font-bold">Check your institutional email</h2>
+    <p className="mt-2">Your private link expires in 24 hours. Do not forward it. Use the same address to request another link.</p>
+    <button type="button" className="mt-4 underline" onClick={() => setSent(false)}>Use a different email</button></div>;
+
+  return (
+    <div className="space-y-6 text-sm leading-relaxed">
+      <p>VentureLift offers up to <strong>$25,000 CAD</strong> for commercialization activities. This is the first step. After pre-screening, BioHubNet may arrange a consultation. Full applications are by invitation only.</p>
+      <section className="space-y-2">
+        <h2 className="text-lg font-bold">Who can apply</h2>
+        <p>STEM graduate students and postdoctoral fellows at eligible institutions who lead an early-stage company. Research associates are considered case by case.</p>
+        <p>Your innovation must have a direct impact on human health and a biomanufacturing component. The form includes seven eligibility confirmations and an optional pitch deck.</p>
+      </section>
+      <form className="space-y-4 bg-card rounded-lg p-5 surface-shadow" onSubmit={async e => {
+        e.preventDefault();
+        if (busy) return;
+        const form = new FormData(e.currentTarget);
+        setBusy(true); setError("");
+        try {
+          await request({ action: "access", name: form.get("name"), email: form.get("email") });
+          setSent(true);
+        } catch (e) { setError((e as Error).message); }
+        finally { setBusy(false); }
+      }}>
+        <h2 className="text-lg font-bold">Start or resume pre-screening</h2>
+        <p>No account required. A private email link opens your form. Drafts are kept for 14 days from first opening, subject to the deadline.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="font-semibold">Full name<input name="name" autoComplete="name" required minLength={2} maxLength={160} className={field} /></label>
+          <label className="font-semibold">Institutional email<input name="email" autoComplete="email" type="email" required maxLength={200} className={field} /></label>
+        </div>
+        {error && <p role="alert" className="font-semibold">{error}</p>}
+        <button disabled={busy} className="inline-flex gap-2 items-center bg-brand-600 hover:bg-brand-700 rounded-lg text-white px-4 py-2 font-bold disabled:opacity-70">
+          <Mail size={16} />{busy ? "Please wait..." : "Email my private link"}
+        </button>
+      </form>
+    </div>
+  );
+}

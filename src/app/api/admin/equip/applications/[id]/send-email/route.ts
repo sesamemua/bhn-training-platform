@@ -34,6 +34,8 @@ import {
 } from "@/lib/equip/emails";
 import type { EquipStatus, EquipStream, ApplicationStage } from "@/lib/equip/types";
 
+import { isPublicLift, liftReviewEmail } from "@/lib/equip/lift-review";
+
 export const runtime = "nodejs";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -76,7 +78,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   };
 
   let built: Built;
-  if (isEquipTemplateId(templateId)) {
+  if (isPublicLift(app)) {
+    const notification = liftReviewEmail(app);
+    if (!notification || templateId !== STATUS_TO_TEMPLATE[app.status as EquipStatus] || (requested && requested !== templateId)) {
+      return NextResponse.json({ error: "Use the current pre-screening status." }, { status: 409 });
+    }
+    built = notification;
+  } else if (isEquipTemplateId(templateId)) {
     const info = EQUIP_EMAIL_TEMPLATES.find((t) => t.id === templateId);
     if (!info || (info.appliesTo !== "both" && info.appliesTo !== stream)) {
       return NextResponse.json({ error: "That template doesn't apply to this application." }, { status: 400 });
