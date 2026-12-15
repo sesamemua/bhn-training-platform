@@ -1,5 +1,6 @@
 "use client";
 
+import { dateBounds } from "@/lib/calendar-input";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -130,7 +131,7 @@ export function CrmRecord({ person, tasks, deals, enrollments, timeline, owners,
             </ul>
             <div className="flex flex-wrap gap-1.5">
               <input id="crm-task-title" aria-label="New task" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} placeholder="Follow up about…" className={cn(inputCls, "min-w-0 flex-1")} />
-              <input id="crm-task-due" aria-label="Due date" type="date" value={taskDue} onChange={(e) => setTaskDue(e.target.value)} className={inputCls} />
+              <input id="crm-task-due" aria-label="Due date" type="date" {...dateBounds} value={taskDue} onChange={(e) => setTaskDue(e.target.value)} className={inputCls} />
               <button type="button" disabled={busy || !taskTitle.trim()} onClick={async () => { if (await run("task.create", { title: taskTitle, dueAt: taskDue ? `${taskDue}T12:00:00` : null, personId: person.id })) { setTaskTitle(""); setTaskDue(""); } }} className={primaryCls}><Plus size={12} /> Add</button>
             </div>
           </Card>

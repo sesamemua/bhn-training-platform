@@ -10,6 +10,7 @@ import { formatDeadlineEastern } from "./deadlines";
 import { issueLiftLink, liftConfigured, sealDeck, type LiftIdentity } from "./lift-private";
 import { acceptingLift, liftWindow } from "./lift-window";
 import { LIFT_PATH, LIFT_INTENT, liftFields, validatePublicLift } from "./lift-prescreen";
+import { equipDateError } from "./calendar-dates";
 import type { EquipDocument } from "./types";
 
 export class LiftError extends Error {
@@ -135,6 +136,10 @@ export async function useLift(who: LiftIdentity, op: Action) {
     const submit = op.action === "submit";
     const fields = "fields" in op ? op.fields : saved;
     if (fields.institutionalEmail !== who.email) throw new LiftError("Use the verified institutional email.");
+    if (op.action === "save") {
+      const dateError = equipDateError(fields);
+      if (dateError) throw new LiftError(dateError);
+    }
     if (submit) {
       const errors = validatePublicLift(fields, op.consent, now);
       if (errors.length) throw new LiftError("Check the required fields.", 400, errors);

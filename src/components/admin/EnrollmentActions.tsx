@@ -1,4 +1,5 @@
 "use client";
+import { dateBounds } from "@/lib/calendar-input";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -97,7 +98,7 @@ export function EnrollmentActions({ users, courses }: { users: User[]; courses: 
               <div>
                 <label className="text-xs text-muted block mb-1">Due Date (optional)</label>
                 <input
-                  type="date"
+                  type="date" {...dateBounds}
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
                   className="w-full border border-line rounded-lg px-3 py-2 text-sm"

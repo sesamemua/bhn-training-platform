@@ -6,6 +6,7 @@
  * aggregate. Right side: create-form with editable topic list
  * (defaults pre-filled from the BHN template).
  */
+import { dateTimeBounds } from "@/lib/calendar-input";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -112,11 +113,11 @@ function NewRoundForm() {
         </label>
         <label className="block">
           <span className="text-[10px] uppercase tracking-wider font-bold text-subtle">Opens *</span>
-          <input type="datetime-local" value={opensAt} onChange={(e) => setOpensAt(e.target.value)} className="mt-1 w-full bg-card-solid border border-line rounded-lg px-2 py-2 text-sm font-mono" />
+          <input type="datetime-local" {...dateTimeBounds} value={opensAt} onChange={(e) => setOpensAt(e.target.value)} className="mt-1 w-full bg-card-solid border border-line rounded-lg px-2 py-2 text-sm font-mono" />
         </label>
         <label className="block">
           <span className="text-[10px] uppercase tracking-wider font-bold text-subtle">Closes *</span>
-          <input type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} className="mt-1 w-full bg-card-solid border border-line rounded-lg px-2 py-2 text-sm font-mono" />
+          <input type="datetime-local" {...dateTimeBounds} value={closesAt} onChange={(e) => setClosesAt(e.target.value)} className="mt-1 w-full bg-card-solid border border-line rounded-lg px-2 py-2 text-sm font-mono" />
         </label>
       </div>
       <label className="block mt-2">

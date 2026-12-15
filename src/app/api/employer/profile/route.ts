@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isFourDigitYear } from "@/lib/calendar-input";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
@@ -71,6 +72,9 @@ export async function PATCH(req: NextRequest) {
   for (const f of fields) {
     if (body[f] !== undefined) {
       const raw = body[f]?.toString().trim() || null;
+      if (f === "companyFounded" && raw !== null && !isFourDigitYear(raw)) {
+        return NextResponse.json({ error: "Enter a four-digit founding year." }, { status: 400 });
+      }
       // Validate the logo shape so a malformed value can't sneak
       // through and break the CSS mask lookup in the renderer.
       if (f === "companyLogoShape" && raw !== null && !ALLOWED_LOGO_SHAPES.has(raw)) {

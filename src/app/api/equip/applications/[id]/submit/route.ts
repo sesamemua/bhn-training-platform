@@ -17,6 +17,7 @@
  * with `{ ok: true, alreadySubmitted: true }`.
  */
 import { NextResponse } from "next/server";
+import { equipDateError } from "@/lib/equip/calendar-dates";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import {
@@ -183,6 +184,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
 
   const formData = (app.formData ?? {}) as Record<string, unknown>;
+  const dateError = equipDateError(formData);
+  if (dateError) return NextResponse.json({ error: dateError, details: [dateError] }, { status: 400 });
   const docs = (app.documents as unknown as EquipDocument[]) ?? [];
   let errors: string[] = [];
   let total = 0;

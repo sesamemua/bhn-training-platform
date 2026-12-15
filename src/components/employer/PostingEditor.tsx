@@ -1,4 +1,5 @@
 "use client";
+import { dateBounds } from "@/lib/calendar-input";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -156,7 +157,7 @@ export function PostingEditor({ posting }: { posting: PostingForm }) {
           </Field>
           <Field label="Application deadline (optional)">
             <input
-              type="date"
+              type="date" {...dateBounds}
               value={dateForInput}
               onChange={(e) => patchForm("deadline", e.target.value ? new Date(e.target.value).toISOString() : null)}
               disabled={saving}

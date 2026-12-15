@@ -193,6 +193,12 @@ test("mailbox to staff queue and back, with real PostgreSQL isolation", { skip: 
   assert.equal(start.status, 200);
   const revision = start.data.revision;
   const save = { action: "save", fields: form, revision };
+  for (const inventionDisclosureDate of ["202456-02-29", "20245-02-28", "2026-02-29"]) {
+    const fields = { ...form, ip: { inventionDisclosureChecked: true, inventionDisclosureDate } };
+    assert.equal((await call({ ...save, fields }, token)).status, 400);
+    assert.equal((await call({ ...save, fields, action: "submit", consent: true }, token)).status, 400);
+  }
+  assert.equal((await call(open, token)).data.revision, revision, "invalid dates must not mutate a draft");
   assert.equal((await call({ ...save, fields: { ...form, institutionalEmail: "wrong@example.test" } }, token)).status, 400);
   const saved = await call(save, token);
   assert.equal(saved.status, 200);
@@ -287,7 +293,8 @@ test("mailbox to staff queue and back, with real PostgreSQL isolation", { skip: 
   assert.equal(mail.length, 4);
   for (const [currentRole, label, special] of additionalRoles) {
     const address = currentRole + "@example.test";
-    const fields = { ...form, currentRole, institutionalEmail: address };
+    const fields = { ...form, currentRole, institutionalEmail: address,
+      ip: { inventionDisclosureChecked: true, inventionDisclosureDate: "2024-02-29" } };
     assert.equal((await call({ ...access, email: address })).status, 200);
     const key = mail.at(-1)!.text.split("#access=")[1].split("\n")[0];
     const draft = await call(open, key);
@@ -296,6 +303,7 @@ test("mailbox to staff queue and back, with real PostgreSQL isolation", { skip: 
     assert.equal(saveRole.status, 200);
     const resumed = await call(open, key);
     assert.equal(resumed.data.fields.currentRole, currentRole);
+    assert.equal(resumed.data.fields.ip.inventionDisclosureDate, "2024-02-29");
     const submitted = await call({ ...submit, fields, revision: resumed.data.revision }, key);
     assert.equal(submitted.data.status, "submitted");
     const roleId = (await readLiftLink(key, new Date()))!.id;

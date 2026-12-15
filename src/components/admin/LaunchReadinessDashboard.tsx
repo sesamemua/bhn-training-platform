@@ -1,4 +1,5 @@
 "use client";
+import { dateBounds } from "@/lib/calendar-input";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -662,7 +663,7 @@ function ItemEditDialog({ item, onClose }: { item: ResolvedItem; onClose: () => 
           <div>
             <label className="block text-xs font-semibold text-fg mb-1">Target date (optional)</label>
             <input
-              type="date"
+              type="date" {...dateBounds}
               value={targetDate}
               onChange={(e) => setTargetDate(e.target.value)}
               className="w-full px-3 py-2 rounded-lg bg-card border border-line text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/60"

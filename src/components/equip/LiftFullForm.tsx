@@ -17,6 +17,7 @@
  * No AI writing assistance is offered — the official PDF
  * disclaimer disqualifies AI-generated content.
  */
+import { calendarBounds } from "@/lib/calendar-input";
 import { useEffect, useRef, useState, useTransition, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -529,7 +530,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function Input({ value, onChange, placeholder, type }: { value: string; onChange: (v: string) => void; placeholder?: string; type?: string }) {
   return (
     <input
-      type={type ?? "text"}
+      type={type ?? "text"} {...calendarBounds(type)}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}

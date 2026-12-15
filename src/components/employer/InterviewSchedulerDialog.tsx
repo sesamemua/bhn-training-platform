@@ -6,6 +6,7 @@
  * external calendar OAuth in v1 — just a single row in the Interview
  * table.
  */
+import { dateTimeBounds } from "@/lib/calendar-input";
 import { useState } from "react";
 import { X, Calendar, Plus, Trash2, AlertCircle } from "lucide-react";
 
@@ -91,7 +92,7 @@ export function InterviewSchedulerDialog({ postingId, applicantId, applicantName
           {slots.map((s, i) => (
             <div key={i} className="flex items-center gap-2">
               <input
-                type="datetime-local"
+                type="datetime-local" {...dateTimeBounds}
                 value={s}
                 onChange={(e) => setSlot(i, e.target.value)}
                 className="flex-1 bg-card-solid border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30"

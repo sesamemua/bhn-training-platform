@@ -6,6 +6,7 @@
  * /api/employer/reports/* routes (manager+ for targets/costs, owner for
  * DEI). On success we router.refresh() to re-read server state.
  */
+import { dateBounds } from "@/lib/calendar-input";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, ShieldAlert } from "lucide-react";
@@ -173,7 +174,7 @@ export function ReportSettingsClient({
             ))}
           </select>
           <input type="number" value={cAmount} onChange={(e) => setCAmount(e.target.value)} placeholder="Amount" className={`${INPUT} w-28`} />
-          <input type="date" value={cDate} onChange={(e) => setCDate(e.target.value)} className={INPUT} />
+          <input type="date" {...dateBounds} value={cDate} onChange={(e) => setCDate(e.target.value)} className={INPUT} />
           <button
             onClick={async () => {
               if (await call("/api/employer/reports/costs", "POST", { costType: cType, amount: Number(cAmount), incurredAt: cDate || undefined })) {

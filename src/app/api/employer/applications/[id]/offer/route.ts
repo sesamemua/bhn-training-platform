@@ -14,6 +14,7 @@
  * to status="offer" happens on the first send.
  */
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { requireSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { transitionApplication } from "@/lib/hiring/transitions";
@@ -65,6 +66,13 @@ export async function POST(
   }
   if (body.body.length > MAX_BODY) {
     return NextResponse.json({ error: `Offer body must be ≤ ${MAX_BODY} characters.` }, { status: 400 });
+  }
+
+  const calendar = z.iso.date().or(z.iso.datetime({ offset: true, local: true }));
+  for (const value of [body.startDate, body.endDate, body.acceptDeadline]) {
+    if (value && !calendar.safeParse(value).success) {
+      return NextResponse.json({ error: "Use valid offer dates with four-digit years." }, { status: 400 });
+    }
   }
 
   function toDate(s: string | undefined): Date | null {

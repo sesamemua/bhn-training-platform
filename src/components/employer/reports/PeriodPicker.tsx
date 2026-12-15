@@ -5,6 +5,7 @@
  * for custom) to the current route; the server re-renders with the new
  * range. Hidden in print via .no-print.
  */
+import { dateBounds } from "@/lib/calendar-input";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { PERIOD_PRESETS } from "@/lib/employer/reporting/period";
@@ -60,14 +61,14 @@ export function PeriodPicker({ current }: { current: string }) {
       {showCustom && (
         <span className="inline-flex items-center gap-1">
           <input
-            type="date"
+            type="date" {...dateBounds}
             value={start}
             onChange={(e) => setStart(e.target.value)}
             className="text-xs px-2 py-1 rounded-lg bg-card ring-1 ring-inset ring-line text-fg"
           />
           <span className="text-xs text-muted">→</span>
           <input
-            type="date"
+            type="date" {...dateBounds}
             value={end}
             onChange={(e) => setEnd(e.target.value)}
             className="text-xs px-2 py-1 rounded-lg bg-card ring-1 ring-inset ring-line text-fg"

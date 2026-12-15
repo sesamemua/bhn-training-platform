@@ -1,5 +1,6 @@
 "use client";
 
+import { dateBounds } from "@/lib/calendar-input";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -87,7 +88,7 @@ export function TasksClient({ tasks, steps, owners, meId }: { tasks: TaskRow[]; 
 
       <div className="flex flex-wrap items-center gap-2">
         <input id="task-title" aria-label="New task" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="New task…" className={cn(inputCls, "min-w-[14rem] flex-1")} />
-        <input id="task-due" aria-label="Due date" type="date" value={form.due} onChange={(e) => setForm({ ...form, due: e.target.value })} className={inputCls} />
+        <input id="task-due" aria-label="Due date" type="date" {...dateBounds} value={form.due} onChange={(e) => setForm({ ...form, due: e.target.value })} className={inputCls} />
         <select id="task-assignee" aria-label="Assign to" value={form.assigneeId} onChange={(e) => setForm({ ...form, assigneeId: e.target.value })} className={inputCls}>
           {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select>

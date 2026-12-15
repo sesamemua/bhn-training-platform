@@ -23,6 +23,7 @@
  * submit function. Both the test and live forms submit, but telling a
  * real registrant that their entry is only a test is a serious lie.
  */
+import { calendarBounds } from "@/lib/calendar-input";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, Eye, RotateCcw } from "lucide-react";
 import { chosenConflicts, sessionParts } from "@/lib/formbuilder/calendar";
@@ -887,7 +888,7 @@ export function Question({
         <input
             className={FIELD}
             disabled={none}
-            type={f.type === "number" ? "number" : f.type === "date" ? "date" : f.type === "email" ? "email" : f.type === "phone" ? "tel" : "text"}
+            type={f.type === "number" ? "number" : f.type === "date" ? "date" : f.type === "email" ? "email" : f.type === "phone" ? "tel" : "text"} {...calendarBounds(f.type)}
             maxLength={f.key === "postcode" ? 3 : undefined}
             autoCapitalize={f.key === "postcode" ? "characters" : undefined}
             aria-describedby={gateMissing ? GATE_REFUSAL_ID : undefined}

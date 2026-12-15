@@ -17,6 +17,7 @@
  * before it overwrites the field.
  */
 
+import { dateBounds } from "@/lib/calendar-input";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -709,7 +710,7 @@ function TrackerStrip({
       <div className="px-4 pb-4 pt-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-[12.5px]">
         <FieldGroup label="Applied on" icon={Calendar}>
           <input
-            type="date"
+            type="date" {...dateBounds}
             value={appliedAt}
             onChange={(e) => onChange.appliedAt(e.target.value)}
             className="trackerInput"
@@ -717,7 +718,7 @@ function TrackerStrip({
         </FieldGroup>
         <FieldGroup label="Deadline" icon={Calendar}>
           <input
-            type="date"
+            type="date" {...dateBounds}
             value={deadline}
             onChange={(e) => onChange.deadline(e.target.value)}
             className="trackerInput"

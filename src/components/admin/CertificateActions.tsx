@@ -1,4 +1,5 @@
 "use client";
+import { dateBounds } from "@/lib/calendar-input";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -72,7 +73,7 @@ export function CertificateActions({
               <div>
                 <label className="text-xs text-muted block mb-1">Expiry Date (optional)</label>
                 <input
-                  type="date"
+                  type="date" {...dateBounds}
                   value={expiryDate}
                   onChange={(e) => setExpiryDate(e.target.value)}
                   className="w-full border border-line rounded-lg px-3 py-2 text-sm"

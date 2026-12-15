@@ -1,5 +1,6 @@
 "use client";
 
+import { dateBounds } from "@/lib/calendar-input";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -287,7 +288,7 @@ export function NewEventForm() {
         <Field label="Start date and time" required>
           <div className="grid grid-cols-[1fr_auto] gap-3">
             <input
-              type="date"
+              type="date" {...dateBounds}
               value={startDateOnly}
               onChange={(e) => setStartDateOnly(e.target.value)}
               className="w-full bg-background border border-line rounded-lg px-3 py-2 text-sm"
@@ -321,7 +322,7 @@ export function NewEventForm() {
           </div>
           <div className="grid grid-cols-[1fr_auto] gap-3">
             <input
-              type="date"
+              type="date" {...dateBounds}
               value={oneDayEvent ? startDateOnly : endDateOnly}
               onChange={(e) => setEndDateOnly(e.target.value)}
               disabled={oneDayEvent}

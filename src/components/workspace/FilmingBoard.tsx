@@ -11,6 +11,7 @@
  * at once, somebody in two places, anything outside building hours, a
  * task with nobody on it.
  */
+import { dateBounds } from "@/lib/calendar-input";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Check, DoorOpen, Lock, MapPin, Move, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
@@ -689,7 +690,7 @@ function DayForm({ day, pending, onSave }: { day: FilmingDayProps; pending: bool
   return (
     <form className="mt-3 grid gap-2 border-t border-line pt-3 sm:grid-cols-6" onSubmit={(e) => { e.preventDefault(); onSave(f); }}>
       <label className="text-[11px] text-muted sm:col-span-3">Title<input id="fd-title" className={INPUT} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} required /></label>
-      <label className="text-[11px] text-muted">Date<input id="fd-date" type="date" className={INPUT} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} required /></label>
+      <label className="text-[11px] text-muted">Date<input id="fd-date" type="date" {...dateBounds} className={INPUT} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} required /></label>
       <label className="text-[11px] text-muted">Building opens<input id="fd-opens" type="time" className={INPUT} value={f.opensAt} onChange={(e) => setF({ ...f, opensAt: e.target.value })} required /></label>
       <label className="text-[11px] text-muted">Closes<input id="fd-closes" type="time" className={INPUT} value={f.closesAt} onChange={(e) => setF({ ...f, closesAt: e.target.value })} required /></label>
       <label className="text-[11px] text-muted sm:col-span-6">Location<input id="fd-location" className={INPUT} value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} /></label>

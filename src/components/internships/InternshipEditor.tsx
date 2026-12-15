@@ -1,4 +1,5 @@
 "use client";
+import { dateBounds } from "@/lib/calendar-input";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -393,7 +394,7 @@ export function InternshipEditor({
             <input className={ipt} value={values.compensation} onChange={(e) => set("compensation", e.target.value)} placeholder="$25/hr, Paid, Unpaid…" />
           </Field>
           <Field label="Deadline">
-            <input type="date" className={ipt} value={values.deadline} onChange={(e) => set("deadline", e.target.value)} />
+            <input type="date" {...dateBounds} className={ipt} value={values.deadline} onChange={(e) => set("deadline", e.target.value)} />
           </Field>
         </Group>
 

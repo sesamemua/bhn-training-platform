@@ -6,6 +6,7 @@
  * gear" — the checklist open underneath. New tasks and new checklist lines can be added anywhere.
  * Saves on its own a moment after each change.
  */
+import { dateBounds } from "@/lib/calendar-input";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, ListChecks, Loader2, Plus, StickyNote, X } from "lucide-react";
 import type { PrepList, PrepTask } from "@/lib/video/prep";
@@ -113,7 +114,7 @@ export function PrepDay({ projectId, when, people, initial, list = "prep", headi
                   <span className="sr-only">Due</span>
                   <input
                     id={`prep-due-${t.id}`}
-                    type="date"
+                    type="date" {...dateBounds}
                     value={t.due}
                     onChange={(e) => set(t.id, { due: e.target.value })}
                     className="rounded border border-line bg-transparent px-1 py-0 text-[11px] text-fg"

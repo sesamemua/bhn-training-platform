@@ -10,6 +10,7 @@
  *
  * Both views call the same /api/admin/equip/deadlines endpoints.
  */
+import { dateBounds } from "@/lib/calendar-input";
 import { useTabParam } from "@/lib/hooks/use-tab-param";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -267,7 +268,7 @@ function VcRoundSuggester({ deadlines }: { deadlines: Deadline[] }) {
                       </td>
                       <td className="py-2 pr-3 whitespace-nowrap text-muted tabular-nums">{meta?.launchText}</td>
                       <td className="py-2 pr-3">
-                        <input id={`vc-suggest-date-${i}`} type="date" value={r.deadline} onChange={(e) => set({ deadline: e.target.value })}
+                        <input id={`vc-suggest-date-${i}`} type="date" {...dateBounds} value={r.deadline} onChange={(e) => set({ deadline: e.target.value })}
                           className="bg-card-solid border border-line rounded-lg px-2 py-1 text-sm tabular-nums" />
                       </td>
                       <td className={"py-2 text-xs " + (warning ? "text-amber-700" : "text-subtle")}>{warning ?? "OK"}</td>
@@ -376,7 +377,7 @@ function NewDeadlineForm() {
         <label className="block">
           <span className="text-[10px] uppercase tracking-wider font-bold text-subtle">Date</span>
           <input
-            type="date"
+            type="date" {...dateBounds}
             value={date}
             onChange={(e) => setDate(e.target.value)}
             className="mt-1 w-full bg-card-solid border border-line rounded-lg px-2 py-2 text-sm"
@@ -1166,7 +1167,7 @@ function CombinedMonthRow({ group, today }: { group: MonthGroup; today: string }
             <p className="text-[10px] font-bold text-brand-700 uppercase tracking-wider">VentureConnect · Extend deadline</p>
             <p className="text-[11px] text-subtle">New deadline (ET). Must be after the current deadline.</p>
             <div className="grid grid-cols-[1fr_1fr_auto_auto] gap-2 items-end">
-              <input type="date" value={vcNewDate} onChange={(e) => setVcNewDate(e.target.value)}
+              <input type="date" {...dateBounds} value={vcNewDate} onChange={(e) => setVcNewDate(e.target.value)}
                 className="bg-card-solid border border-line rounded-lg px-2 py-1.5 text-sm" />
               <input type="time" value={vcNewTime} onChange={(e) => setVcNewTime(e.target.value)}
                 className="bg-card-solid border border-line rounded-lg px-2 py-1.5 text-sm font-mono" />
@@ -1217,7 +1218,7 @@ function CombinedMonthRow({ group, today }: { group: MonthGroup; today: string }
             <div className="grid grid-cols-[1fr_1fr] gap-2">
               <label className="block">
                 <span className="text-[10px] uppercase tracking-wider font-bold text-subtle">Deadline date (ET)</span>
-                <input type="date" value={vcEditDate} onChange={(e) => setVcEditDate(e.target.value)}
+                <input type="date" {...dateBounds} value={vcEditDate} onChange={(e) => setVcEditDate(e.target.value)}
                   className="mt-1 w-full bg-card-solid border border-line rounded-lg px-3 py-1.5 text-sm" />
               </label>
               <label className="block">
@@ -1281,7 +1282,7 @@ function CombinedMonthRow({ group, today }: { group: MonthGroup; today: string }
             <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">VentureLift · Extend deadline</p>
             <p className="text-[11px] text-subtle">New deadline (ET). Must be after the current deadline.</p>
             <div className="grid grid-cols-[1fr_1fr_auto_auto] gap-2 items-end">
-              <input type="date" value={vlNewDate} onChange={(e) => setVlNewDate(e.target.value)}
+              <input type="date" {...dateBounds} value={vlNewDate} onChange={(e) => setVlNewDate(e.target.value)}
                 className="bg-card-solid border border-line rounded-lg px-2 py-1.5 text-sm" />
               <input type="time" value={vlNewTime} onChange={(e) => setVlNewTime(e.target.value)}
                 className="bg-card-solid border border-line rounded-lg px-2 py-1.5 text-sm font-mono" />
@@ -1332,7 +1333,7 @@ function CombinedMonthRow({ group, today }: { group: MonthGroup; today: string }
             <div className="grid grid-cols-[1fr_1fr] gap-2">
               <label className="block">
                 <span className="text-[10px] uppercase tracking-wider font-bold text-subtle">Deadline date (ET)</span>
-                <input type="date" value={vlEditDate} onChange={(e) => setVlEditDate(e.target.value)}
+                <input type="date" {...dateBounds} value={vlEditDate} onChange={(e) => setVlEditDate(e.target.value)}
                   className="mt-1 w-full bg-card-solid border border-line rounded-lg px-3 py-1.5 text-sm" />
               </label>
               <label className="block">

@@ -1,5 +1,6 @@
 "use client";
 
+import { dateBounds } from "@/lib/calendar-input";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -327,7 +328,7 @@ function SingleUserMode({
 
         <div>
           <input
-            type="date"
+            type="date" {...dateBounds}
             value={dueDate}
             onChange={(e) => setDueDate(e.target.value)}
             className="w-full sm:max-w-xs bg-background border border-line rounded-lg px-3 py-2 text-sm"

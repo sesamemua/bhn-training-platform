@@ -8,6 +8,7 @@
  * matching disappears, because the field is no longer reachable. Nothing
  * here is a second definition of the form — it is the chart, executed.
  */
+import { calendarBounds } from "@/lib/calendar-input";
 import { useMemo } from "react";
 import { ChevronDown, ChevronUp, CircleAlert, TriangleAlert } from "lucide-react";
 import { limitState, missingRequired, orderedFields, visibleFields, type AnswerValue, type Answers } from "@/lib/flowchart/form";
@@ -338,7 +339,7 @@ function Field({
   const inputType = type === "email" ? "email" : type === "number" ? "number" : type === "date" ? "date" : "text";
   return (
     <input
-      type={inputType}
+      type={inputType} {...calendarBounds(inputType)}
       value={s}
       placeholder={FIELD_TYPE_LABEL[type]}
       onChange={(e) => onChange(e.target.value)}

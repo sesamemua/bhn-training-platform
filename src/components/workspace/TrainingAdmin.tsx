@@ -8,6 +8,7 @@
  * capacity, then write to the people it just let in — and a navigation
  * between each of those is four chances to lose your place.
  */
+import { dateBounds, dateTimeBounds } from "@/lib/calendar-input";
 import { useTabParam } from "@/lib/hooks/use-tab-param";
 import { NumberField } from "@/components/training-week/TrainingWeekCapacity";
 import { projectWeekSeats } from "@/lib/allocation/seat-projection";
@@ -740,7 +741,7 @@ function WorkshopDetails({ w, disabled, onSave }: { w: AdminWorkshop; disabled: 
           <input id={`wd-loc-${w.id}`} value={d.location} maxLength={200} onChange={(e) => setD({ ...d, location: e.target.value })} className={input} />
         </label>
         <label className="text-[11.5px] text-muted" htmlFor={`wd-day-${w.id}`}>Date
-          <input id={`wd-day-${w.id}`} type="date" value={d.day} onChange={(e) => setD({ ...d, day: e.target.value })} className={input} />
+          <input id={`wd-day-${w.id}`} type="date" {...dateBounds} value={d.day} onChange={(e) => setD({ ...d, day: e.target.value })} className={input} />
         </label>
         <label className="text-[11.5px] text-muted" htmlFor={`wd-start-${w.id}`}>Starts
           <input id={`wd-start-${w.id}`} type="time" value={d.start} onChange={(e) => setD({ ...d, start: e.target.value })} className={input} />
@@ -914,9 +915,9 @@ function NewWorkshop({ eventId, onDone }: { eventId: string; onDone: () => void 
         <label><span className={LABEL}>Where</span>
           <input className={LINE} value={f.locationName} onChange={(e) => setF({ ...f, locationName: e.target.value })} /></label>
         <label><span className={LABEL}>Starts</span>
-          <input type="datetime-local" className={LINE} value={f.startDateTime} onChange={(e) => setF({ ...f, startDateTime: e.target.value })} /></label>
+          <input type="datetime-local" {...dateTimeBounds} className={LINE} value={f.startDateTime} onChange={(e) => setF({ ...f, startDateTime: e.target.value })} /></label>
         <label><span className={LABEL}>Ends</span>
-          <input type="datetime-local" className={LINE} value={f.endDateTime} onChange={(e) => setF({ ...f, endDateTime: e.target.value })} /></label>
+          <input type="datetime-local" {...dateTimeBounds} className={LINE} value={f.endDateTime} onChange={(e) => setF({ ...f, endDateTime: e.target.value })} /></label>
         <label><span className={LABEL}>Seats</span>
           <input type="number" min={0} className={LINE} value={f.capacity} onChange={(e) => setF({ ...f, capacity: Number(e.target.value) })} /></label>
         <label><span className={LABEL}>Waitlist</span>

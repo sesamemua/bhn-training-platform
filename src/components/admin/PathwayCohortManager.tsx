@@ -1,5 +1,6 @@
 "use client";
 
+import { dateBounds, dateTimeBounds } from "@/lib/calendar-input";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -333,10 +334,10 @@ function CohortDialog({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Start date" required>
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required className="w-full bg-background border border-line rounded-lg px-3 py-2 text-sm" />
+              <input type="date" {...dateBounds} value={startDate} onChange={(e) => setStartDate(e.target.value)} required className="w-full bg-background border border-line rounded-lg px-3 py-2 text-sm" />
             </Field>
             <Field label="End date">
-              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full bg-background border border-line rounded-lg px-3 py-2 text-sm" />
+              <input type="date" {...dateBounds} value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full bg-background border border-line rounded-lg px-3 py-2 text-sm" />
             </Field>
           </div>
 
@@ -357,10 +358,10 @@ function CohortDialog({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Enrollment opens" hint="Blank = open immediately.">
-              <input type="datetime-local" value={opensAt} onChange={(e) => setOpensAt(e.target.value)} className="w-full bg-background border border-line rounded-lg px-3 py-2 text-sm" />
+              <input type="datetime-local" {...dateTimeBounds} value={opensAt} onChange={(e) => setOpensAt(e.target.value)} className="w-full bg-background border border-line rounded-lg px-3 py-2 text-sm" />
             </Field>
             <Field label="Enrollment closes" hint="Blank = no auto-close.">
-              <input type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} className="w-full bg-background border border-line rounded-lg px-3 py-2 text-sm" />
+              <input type="datetime-local" {...dateTimeBounds} value={closesAt} onChange={(e) => setClosesAt(e.target.value)} className="w-full bg-background border border-line rounded-lg px-3 py-2 text-sm" />
             </Field>
           </div>
 

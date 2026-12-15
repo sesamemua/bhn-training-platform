@@ -15,6 +15,7 @@
  * a process for people to read; this is a specification something
  * executes. Tying them meant neither could change alone.
  */
+import { calendarBounds } from "@/lib/calendar-input";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   AlertTriangle, ArrowDown, ArrowUp, Check, ExternalLink, Eye, Link2, Loader2, Plus, RefreshCw,
@@ -925,7 +926,7 @@ function Preview({
               ) : (
                 <input
                   className={LINE}
-                  type={f.type === "number" ? "number" : f.type === "date" ? "date" : f.type === "email" ? "email" : "text"}
+                  type={f.type === "number" ? "number" : f.type === "date" ? "date" : f.type === "email" ? "email" : "text"} {...calendarBounds(f.type)}
                   value={String(answers[f.key] ?? "")}
                   onChange={(e) => set(f.key, e.target.value)}
                 />

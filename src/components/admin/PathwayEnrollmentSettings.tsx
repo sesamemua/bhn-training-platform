@@ -1,4 +1,5 @@
 "use client";
+import { dateTimeBounds } from "@/lib/calendar-input";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Save, Calendar, Lock, Unlock, AlertCircle, Users } from "lucide-react";
@@ -74,7 +75,7 @@ export function PathwayEnrollmentSettings({
           <div className="relative">
             <Calendar size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-subtle pointer-events-none" />
             <Input
-              type="datetime-local"
+              type="datetime-local" {...dateTimeBounds}
               value={closes}
               onChange={(e) => setCloses(e.target.value)}
               className="pl-9"

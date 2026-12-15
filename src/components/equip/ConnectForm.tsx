@@ -20,6 +20,7 @@
  * found to contain AI-generated content will be disqualified —
  * see NO_AI_DISCLAIMER in lib/equip/types.ts.
  */
+import { dateBounds, normalizeFourDigitDate } from "@/lib/calendar-input";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Check, AlertCircle, Beaker, Send, AlertTriangle, FlaskConical, Eraser } from "lucide-react";
@@ -637,12 +638,7 @@ const inputCls =
   "w-full bg-card-solid border border-line rounded-lg px-3 py-2 text-sm text-fg placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500";
 const textareaCls = inputCls + " font-sans";
 
-/** Native date controls accept extended years in some browsers. Keep
- * persisted EQUIP dates in the four-digit form reviewers expect. */
-export function normalizeFourDigitDate(value: string): string {
-  const extended = value.match(/^(\d{4})\d+(-\d{2}-\d{2})$/);
-  return extended ? `${extended[1]}${extended[2]}` : value;
-}
+export { normalizeFourDigitDate };
 
 export function capWords(value: string, maxWords: number): string {
   const words = value.trim().split(/\s+/).filter(Boolean);
@@ -662,18 +658,10 @@ export function FourDigitDateInput({
 }) {
   return (
     <input
-      type="date"
+      type="date" {...dateBounds}
       min="1000-01-01"
-      max="9999-12-31"
       value={value}
-      onInput={(event) => {
-        const normalized = normalizeFourDigitDate(event.currentTarget.value);
-        if (normalized !== event.currentTarget.value) {
-          event.currentTarget.value = normalized;
-          onChange(normalized);
-        }
-      }}
-      onChange={(event) => onChange(normalizeFourDigitDate(event.target.value))}
+      onChange={(event) => onChange(event.target.value)}
       disabled={disabled}
       className={className}
     />

@@ -19,6 +19,7 @@
  *   snappy with 50+ applicants. Results are cached per applicant; a
  *   second expand renders from memory.
  */
+import { calendarBounds, dateTimeBounds } from "@/lib/calendar-input";
 import { useEffect, useState } from "react";
 import {
   Loader2, Sparkles, Star, MessageSquare, Calendar, FileText, Video, Mail,
@@ -688,7 +689,7 @@ function InterviewForm({
         {slots.map((s, i) => (
           <div key={i} className="flex items-center gap-2">
             <input
-              type="datetime-local"
+              type="datetime-local" {...dateTimeBounds}
               value={s}
               onChange={(e) => setSlots((cur) => cur.map((v, j) => (j === i ? e.target.value : v)))}
               className="text-sm bg-card border border-line rounded-md px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
@@ -888,8 +889,8 @@ function OfferForm({
       <div className="grid sm:grid-cols-2 gap-2 mb-3 text-xs">
         <Input label="Compensation" value={compensation} onChange={setCompensation} placeholder="$24/hr" />
         <Input label="Duration" value={duration} onChange={setDuration} placeholder="16 weeks" />
-        <Input label="Start date" value={startDate} onChange={setStartDate} placeholder="2025-01-13" />
-        <Input label="Accept by" value={acceptBy} onChange={setAcceptBy} placeholder="2024-12-20" />
+        <Input type="date" label="Start date" value={startDate} onChange={setStartDate} />
+        <Input type="date" label="Accept by" value={acceptBy} onChange={setAcceptBy} />
       </div>
 
       <label className="block text-xs">
@@ -934,8 +935,9 @@ function OfferForm({
 }
 
 function Input({
-  label, value, onChange, placeholder,
+  label, value, onChange, placeholder, type = "text",
 }: {
+  type?: "text" | "date";
   label: string;
   value: string;
   onChange: (v: string) => void;
@@ -945,7 +947,8 @@ function Input({
     <label className="block">
       <span className="block font-semibold text-violet-900 mb-1">{label}</span>
       <input
-        type="text"
+        type={type}
+        {...calendarBounds(type)}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}

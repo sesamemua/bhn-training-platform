@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { yearBounds, yearDigits } from "@/lib/calendar-input";
 import {
   Pencil, Sparkles, Loader2, AlertCircle, X, Save, ChevronDown, Globe, CheckCircle2,
   Upload, Image as ImageIcon,
@@ -622,8 +623,9 @@ function EditProfileModal({
                   </Field>
                   <Field label="Founded">
                     <input
+                      {...yearBounds}
                       value={values.companyFounded ?? ""}
-                      onChange={(e) => set("companyFounded", e.target.value)}
+                      onChange={(e) => set("companyFounded", yearDigits(e.target.value))}
                       placeholder="2018"
                       className={inputCls}
                     />

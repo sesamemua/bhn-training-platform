@@ -12,6 +12,7 @@
  * authoritatively.
  */
 import { NextResponse } from "next/server";
+import { equipDateError } from "@/lib/equip/calendar-dates";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
@@ -71,6 +72,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   // field without re-sending the whole blob.
   const data: Record<string, unknown> = {};
   if (formData !== undefined) {
+    const dateError = equipDateError(formData);
+    if (dateError) return NextResponse.json({ error: dateError }, { status: 400 });
     // Shallow-merge over the existing formData so the client can
     // POST one field at a time without clobbering the rest.
     data.formData = {

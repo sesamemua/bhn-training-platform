@@ -21,6 +21,7 @@
  * No AI writing assistance is offered — the official PDF
  * disclaimer disqualifies AI-generated content.
  */
+import { dateBounds } from "@/lib/calendar-input";
 import { cloneElement, isValidElement, useId, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Check, AlertCircle, Rocket, Send, AlertTriangle, FlaskConical, Eraser } from "lucide-react";
@@ -422,7 +423,7 @@ export function LiftForm({ applicationId, initial, initialDocuments, profile, pu
             <input value={form.signaturePrintedName ?? ""} onChange={(e) => set("signaturePrintedName", e.target.value)} className={inputCls} />
           </Field>
           <Field label="Date" required>
-            <input type="date" value={form.signatureDate ?? ""} onChange={(e) => set("signatureDate", e.target.value)} className={inputCls} />
+            <input type="date" {...dateBounds} value={form.signatureDate ?? ""} onChange={(e) => set("signatureDate", e.target.value)} className={inputCls} />
           </Field>
         </div>
         {publicScreen && <label className="flex gap-2 items-start text-sm">
@@ -554,7 +555,7 @@ function IpRow({
         <input type="checkbox" checked={checked} onChange={(e) => onToggle(e.target.checked)} className="shrink-0" />
         <span className="text-xs font-bold text-fg">{label}</span>
       </label>
-      <input type="date" aria-label={label + " date"} value={date ?? ""} onChange={(e) => onDate(e.target.value)} disabled={!checked}
+      <input type="date" {...dateBounds} aria-label={label + " date"} value={date ?? ""} onChange={(e) => onDate(e.target.value)} disabled={!checked}
         className={inputCls + " w-44 disabled:opacity-40"} />
     </div>
   );

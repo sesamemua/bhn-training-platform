@@ -1,5 +1,6 @@
 "use client";
 
+import { dateTimeBounds } from "@/lib/calendar-input";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Save, AlertTriangle } from "lucide-react";
@@ -156,7 +157,7 @@ export function EventBasicsEditor({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="Start date &amp; time" required>
             <input
-              type="datetime-local"
+              type="datetime-local" {...dateTimeBounds}
               value={form.startDate}
               onChange={(e) => update("startDate", e.target.value)}
               required
@@ -165,7 +166,7 @@ export function EventBasicsEditor({
           </Field>
           <Field label="End date &amp; time" required>
             <input
-              type="datetime-local"
+              type="datetime-local" {...dateTimeBounds}
               value={form.endDate}
               onChange={(e) => update("endDate", e.target.value)}
               required
@@ -241,7 +242,7 @@ export function EventBasicsEditor({
             hint="Optional. Blank = open whenever status=published."
           >
             <input
-              type="datetime-local"
+              type="datetime-local" {...dateTimeBounds}
               value={form.registrationOpensAt}
               onChange={(e) => update("registrationOpensAt", e.target.value)}
               className="w-full bg-background border border-line rounded-lg px-3 py-2 text-sm"
@@ -252,7 +253,7 @@ export function EventBasicsEditor({
             hint="Optional. Blank = no auto-close."
           >
             <input
-              type="datetime-local"
+              type="datetime-local" {...dateTimeBounds}
               value={form.registrationClosesAt}
               onChange={(e) => update("registrationClosesAt", e.target.value)}
               className="w-full bg-background border border-line rounded-lg px-3 py-2 text-sm"

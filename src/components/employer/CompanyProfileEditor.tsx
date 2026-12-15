@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { yearBounds, yearDigits } from "@/lib/calendar-input";
 import {
   Sparkles, Loader2, AlertCircle, Save, Image as ImageIcon, Building2,
 } from "lucide-react";
@@ -252,7 +253,7 @@ export function CompanyProfileEditor({
               <input value={values.companyLocation ?? ""} onChange={(e) => set("companyLocation", e.target.value)} placeholder="Toronto, ON" className={cls} />
             </Field>
             <Field label="Founded">
-              <input value={values.companyFounded ?? ""} onChange={(e) => set("companyFounded", e.target.value)} placeholder="2018" className={cls} />
+              <input {...yearBounds} value={values.companyFounded ?? ""} onChange={(e) => set("companyFounded", yearDigits(e.target.value))} placeholder="2018" className={cls} />
             </Field>
           </div>
           <Field label="Short description">

@@ -17,6 +17,7 @@
  * calls. The parent page revalidates with router.refresh() after
  * each action.
  */
+import { calendarBounds, dateTimeBounds } from "@/lib/calendar-input";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -378,7 +379,7 @@ function ProposeSlotsForm({
         {slots.map((slot, i) => (
           <div key={i} className="flex items-center gap-2">
             <input
-              type="datetime-local"
+              type="datetime-local" {...dateTimeBounds}
               value={slot}
               onChange={(e) => updateSlot(i, e.target.value)}
               className="flex-1 bg-card border border-line rounded-lg px-3 py-1.5 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
@@ -979,7 +980,7 @@ function Field({
         {label}
       </label>
       <input
-        type={type}
+        type={type} {...calendarBounds(type)}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}

@@ -5,6 +5,7 @@
  * Renders a creation form + table of meetings with quick links
  * into per-meeting detail (agenda / attendance / notes / actions).
  */
+import { dateTimeBounds } from "@/lib/calendar-input";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -85,7 +86,7 @@ function NewMeetingForm() {
         </label>
         <label className="block">
           <span className="text-[10px] uppercase tracking-wider font-bold text-subtle">Date / time *</span>
-          <input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className="mt-1 w-full bg-card-solid border border-line rounded-lg px-2 py-2 text-sm font-mono" />
+          <input type="datetime-local" {...dateTimeBounds} value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className="mt-1 w-full bg-card-solid border border-line rounded-lg px-2 py-2 text-sm font-mono" />
         </label>
         <label className="block">
           <span className="text-[10px] uppercase tracking-wider font-bold text-subtle">Duration (min)</span>

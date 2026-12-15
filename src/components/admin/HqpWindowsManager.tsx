@@ -3,6 +3,7 @@
  * Admin manager for HQP application-window scheduling.
  * Mirrors the EquipDeadline manager pattern.
  */
+import { dateTimeBounds, isFourDigitYear, yearBounds, yearDigits } from "@/lib/calendar-input";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Plus, Lock, Unlock, Pencil, X, AlertCircle } from "lucide-react";
@@ -44,7 +45,7 @@ export function HqpWindowsManager({ initial }: Props) {
 function NewWindowForm() {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [year, setYear] = useState<number>(new Date().getFullYear() + 1);
+  const [year, setYear] = useState(String(new Date().getFullYear() + 1));
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [opensAt, setOpensAt] = useState("");
@@ -52,6 +53,7 @@ function NewWindowForm() {
   const [error, setError] = useState<string | null>(null);
 
   function submit() {
+    if (!isFourDigitYear(year)) return setError("Enter a four-digit year.");
     setError(null);
     startTransition(async () => {
       try {
@@ -59,7 +61,7 @@ function NewWindowForm() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            year, title, description: description || undefined,
+            year: Number(year), title, description: description || undefined,
             opensAt: opensAt ? new Date(opensAt).toISOString() : null,
             closesAt: closesAt ? new Date(closesAt).toISOString() : null,
           }),
@@ -78,7 +80,7 @@ function NewWindowForm() {
       <div className="grid grid-cols-1 md:grid-cols-[120px_1fr_1fr_1fr] gap-2">
         <label className="block">
           <span className="text-[10px] uppercase tracking-wider font-bold text-subtle">Year</span>
-          <input type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} className="mt-1 w-full bg-card-solid border border-line rounded-lg px-2 py-2 text-sm" />
+          <input {...yearBounds} value={year} onChange={(e) => setYear(yearDigits(e.target.value))} className="mt-1 w-full bg-card-solid border border-line rounded-lg px-2 py-2 text-sm" />
         </label>
         <label className="block">
           <span className="text-[10px] uppercase tracking-wider font-bold text-subtle">Title *</span>
@@ -86,11 +88,11 @@ function NewWindowForm() {
         </label>
         <label className="block">
           <span className="text-[10px] uppercase tracking-wider font-bold text-subtle">Opens (local) *</span>
-          <input type="datetime-local" value={opensAt} onChange={(e) => setOpensAt(e.target.value)} className="mt-1 w-full bg-card-solid border border-line rounded-lg px-2 py-2 text-sm font-mono" />
+          <input type="datetime-local" {...dateTimeBounds} value={opensAt} onChange={(e) => setOpensAt(e.target.value)} className="mt-1 w-full bg-card-solid border border-line rounded-lg px-2 py-2 text-sm font-mono" />
         </label>
         <label className="block">
           <span className="text-[10px] uppercase tracking-wider font-bold text-subtle">Closes (local) *</span>
-          <input type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} className="mt-1 w-full bg-card-solid border border-line rounded-lg px-2 py-2 text-sm font-mono" />
+          <input type="datetime-local" {...dateTimeBounds} value={closesAt} onChange={(e) => setClosesAt(e.target.value)} className="mt-1 w-full bg-card-solid border border-line rounded-lg px-2 py-2 text-sm font-mono" />
         </label>
       </div>
       <div className="mt-2">
@@ -211,11 +213,11 @@ function WindowRow({ w }: { w: Window }) {
               </label>
               <label className="block">
                 <span className="text-[10px] uppercase tracking-wider font-bold text-subtle">Opens</span>
-                <input type="datetime-local" value={opensAt} onChange={(e) => setOpensAt(e.target.value)} className="mt-1 w-full bg-card-solid border border-line rounded-lg px-2 py-1.5 text-xs font-mono" />
+                <input type="datetime-local" {...dateTimeBounds} value={opensAt} onChange={(e) => setOpensAt(e.target.value)} className="mt-1 w-full bg-card-solid border border-line rounded-lg px-2 py-1.5 text-xs font-mono" />
               </label>
               <label className="block">
                 <span className="text-[10px] uppercase tracking-wider font-bold text-subtle">Closes</span>
-                <input type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} className="mt-1 w-full bg-card-solid border border-line rounded-lg px-2 py-1.5 text-xs font-mono" />
+                <input type="datetime-local" {...dateTimeBounds} value={closesAt} onChange={(e) => setClosesAt(e.target.value)} className="mt-1 w-full bg-card-solid border border-line rounded-lg px-2 py-1.5 text-xs font-mono" />
               </label>
             </div>
             <label className="block">

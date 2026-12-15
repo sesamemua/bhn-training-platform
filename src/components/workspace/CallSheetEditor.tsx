@@ -11,6 +11,7 @@
  *
  * Everything is local until Save; leaving with unsaved changes asks first.
  */
+import { dateBounds } from "@/lib/calendar-input";
 import { sheetFromFilming } from "@/lib/video/call-sheet-from-filming";
 import type { Block as FilmingBlock, Person as FilmingPerson } from "@/lib/video/filming";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
@@ -184,7 +185,7 @@ function SheetView({ sheet, ops }: { sheet: CallSheetInput; ops: Ops | null }) {
         <div className="cs-box">
           <div className="cs-lbl">Date</div>
           {ops
-            ? <input type="date" aria-label="Shoot date" className="cs-in cs-strong" value={sheet.shootDate} onChange={(e) => ops.setSheet({ shootDate: e.target.value })} />
+            ? <input type="date" {...dateBounds} aria-label="Shoot date" className="cs-in cs-strong" value={sheet.shootDate} onChange={(e) => ops.setSheet({ shootDate: e.target.value })} />
             : <div className="cs-strong">{fmtShootDate(sheet.shootDate)}</div>}
           <T v={d.dayLabel} on={edit("dayLabel")} label="Day" ph="Day 1 of 1" className="cs-day" />
           <div className="cs-lbl cs-gap">Weather</div>

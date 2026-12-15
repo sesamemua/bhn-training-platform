@@ -1,4 +1,5 @@
 "use client";
+import { calendarBounds } from "@/lib/calendar-input";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DemoFiller } from "@/components/demo/DemoFiller";
@@ -710,7 +711,7 @@ function FieldInput({
     const inputType = field.type === "url" ? "text" : field.type;
     return (
       <input
-        type={inputType}
+        type={inputType} {...calendarBounds(inputType)}
         required={field.required}
         value={value}
         onChange={(e) => onChange(e.target.value)}

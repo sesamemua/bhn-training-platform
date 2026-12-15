@@ -1,5 +1,6 @@
 "use client";
 
+import { dateTimeBounds } from "@/lib/calendar-input";
 import { useTabParam } from "@/lib/hooks/use-tab-param";
 import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, Clock, Download, RefreshCw, X, Plus, Trash2, Link as LinkIcon, ArrowLeft, ArrowUp, ArrowDown, Image as ImageIcon } from "lucide-react";
@@ -472,7 +473,7 @@ export function SocialQueue({ initial, initialOrder = { order: DEFAULT_SOCIAL_OR
               {newPost.picture && <button type="button" onClick={() => { if (newPost.preview) URL.revokeObjectURL(newPost.preview); setNewPost({ ...newPost, picture: undefined, preview: undefined }); }} className="text-[12px] font-semibold text-rose-700">Remove picture</button>}
             </div>
           </div>
-          <label className="block text-sm font-semibold">Planned for<input type="datetime-local" required disabled={!!busy} value={newPost.when} onChange={e => setNewPost({ ...newPost, when: e.target.value })} className="mt-1 block rounded-md border border-line bg-card-solid px-3 py-2 text-fg" /></label>
+          <label className="block text-sm font-semibold">Planned for<input type="datetime-local" {...dateTimeBounds} required disabled={!!busy} value={newPost.when} onChange={e => setNewPost({ ...newPost, when: e.target.value })} className="mt-1 block rounded-md border border-line bg-card-solid px-3 py-2 text-fg" /></label>
           <div className="flex gap-2"><button type="submit" disabled={!!busy} className="rounded-md bg-brand px-3 py-2 text-sm font-semibold text-white disabled:opacity-40">Save draft</button><button type="button" disabled={!!busy} onClick={() => setNewPost(null)} className="rounded-md px-3 py-2 text-sm text-muted">Cancel</button></div>
         </form>}
       </div>}

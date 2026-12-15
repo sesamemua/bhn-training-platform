@@ -24,7 +24,10 @@ export async function POST(req: Request) {
   const actorId = (session.user as { id?: string }).id ?? "";
   const body = await req.json().catch(() => ({} as Record<string, unknown>));
 
-  const year = typeof body.year === "number" ? body.year : new Date().getFullYear();
+  const year = body.year === undefined ? new Date().getFullYear() : body.year;
+  if (typeof year !== "number" || !Number.isInteger(year) || year < 1000 || year > 9999) {
+    return NextResponse.json({ error: "Enter a four-digit year." }, { status: 400 });
+  }
   const title = typeof body.title === "string" ? body.title.slice(0, 200) : "";
   const description = typeof body.description === "string" ? body.description.slice(0, 1000) : null;
   const opensAt = body.opensAt ? new Date(body.opensAt as string) : null;

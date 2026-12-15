@@ -1,4 +1,5 @@
 "use client";
+import { dateBounds } from "@/lib/calendar-input";
 import { useEffect, useState, useMemo, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -463,7 +464,7 @@ function CatalogCardFields({
       </div>
       <Field label="Enroll by (deadline)">
         <input
-          type="date"
+          type="date" {...dateBounds}
           className={cls}
           value={enrollByDate}
           onChange={(e) => setEnrollByDate(e.target.value)}
@@ -472,7 +473,7 @@ function CatalogCardFields({
       <div className="grid grid-cols-2 gap-3">
         <Field label="Cohort start">
           <input
-            type="date"
+            type="date" {...dateBounds}
             className={cls}
             value={cohortStartDate}
             onChange={(e) => setCohortStartDate(e.target.value)}
@@ -480,7 +481,7 @@ function CatalogCardFields({
         </Field>
         <Field label="Cohort end">
           <input
-            type="date"
+            type="date" {...dateBounds}
             className={cls}
             value={cohortEndDate}
             onChange={(e) => setCohortEndDate(e.target.value)}

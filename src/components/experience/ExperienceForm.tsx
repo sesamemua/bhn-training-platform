@@ -1,5 +1,6 @@
 "use client";
 
+import { calendarBounds } from "@/lib/calendar-input";
 import { useState } from "react";
 import { Check, Download, Save, Trash2 } from "lucide-react";
 import { Field, Input, Select, Textarea } from "@/components/ui/Field";
@@ -228,7 +229,7 @@ export function ExperienceForm({
                     ) : (
                       <Input
                         {...common}
-                        type={f.type === "money" ? "number" : f.type}
+                        type={f.type === "money" ? "number" : f.type} {...calendarBounds(f.type)}
                         step={f.type === "money" ? "0.01" : undefined}
                         value={value}
                         onChange={(e) => change(f.id, e.target.value)}

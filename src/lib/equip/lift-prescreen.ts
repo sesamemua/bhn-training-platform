@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { equipDateError } from "./calendar-dates";
 import { LIFT_ROLES } from "./lift-roles";
 import { wordCount, type VentureLiftFormData } from "./types";
 
@@ -36,6 +37,8 @@ export const liftAccess = z.object({
 
 export function validateVentureLift(f: VentureLiftFormData): string[] {
   const errors: string[] = [];
+  const dateError = equipDateError(f);
+  if (dateError) errors.push(dateError);
 
   if (!f.companyName?.trim())   errors.push("Company: Company Name is required");
 

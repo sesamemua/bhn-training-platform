@@ -1,5 +1,6 @@
 "use client";
 
+import { dateBounds } from "@/lib/calendar-input";
 import { useEffect, useState } from "react";
 import { CalendarClock, ExternalLink, RefreshCw, Send, X } from "lucide-react";
 import { useConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -91,7 +92,7 @@ export function SocialPublishControls({ post, connection, pending, onResult }: {
         <button type="button" aria-label="Cancel scheduling" title="Cancel scheduling" disabled={busy} onClick={() => setScheduling(false)} className="rounded-md border border-line p-2.5"><X size={16} /></button>
       </div>
       <label className="block text-xs font-semibold">Date
-        <input type="date" required aria-label="Posting date" min={socialDate(new Date(clock))} value={day} onChange={event => setDay(event.target.value)} disabled={busy || pending}
+        <input type="date" {...dateBounds} required aria-label="Posting date" min={socialDate(new Date(clock))} value={day} onChange={event => setDay(event.target.value)} disabled={busy || pending}
           className="mt-1 block min-h-11 w-full min-w-0 rounded-md border border-line bg-card-solid px-3 py-2 text-sm text-fg" />
       </label>
       <fieldset disabled={busy || pending || !day} className="min-w-0 space-y-2">

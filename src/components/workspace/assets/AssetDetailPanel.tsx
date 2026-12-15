@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- R2 thumbnails are already sized; next/image would re-optimise them */
 
+import { dateBounds } from "@/lib/calendar-input";
 import { useEffect, useState } from "react";
 import { BarChart3, BadgeCheck, Copy, Crop, ExternalLink, Film, History, Lock, LockOpen, Maximize, RotateCcw, ScanSearch, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import type { AssetCard } from "@/lib/assets/store";
@@ -210,7 +211,7 @@ export function AssetDetailPanel({ card, collections, onClose, onNote, onChanged
           <label className={label}>Licence<input key={`l-${view.license}`} defaultValue={view.license ?? ""} placeholder="Owned, CC BY, stock…" disabled={locked || !!busy} onBlur={(e) => saveText("license", e.target.value)} className={field} /></label>
         </div>
         <label className={label}>Source<input key={`s-${view.source}`} defaultValue={view.source ?? ""} placeholder="Where it came from" disabled={locked || !!busy} onBlur={(e) => saveText("source", e.target.value)} className={field} /></label>
-        <label className={label}>Licence expires<input type="date" key={`e-${view.expiresAt}`} defaultValue={view.expiresAt?.slice(0, 10) ?? ""} disabled={locked || !!busy}
+        <label className={label}>Licence expires<input type="date" {...dateBounds} key={`e-${view.expiresAt}`} defaultValue={view.expiresAt?.slice(0, 10) ?? ""} disabled={locked || !!busy}
           onChange={(e) => void save({ expiresAt: e.target.value ? new Date(`${e.target.value}T23:59:00`).toISOString() : null })} className={field} /></label>
       </section>
 

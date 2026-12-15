@@ -10,6 +10,7 @@
  * against, which is the point of the whole route.
  */
 import { NextRequest, NextResponse } from "next/server";
+import { equipDateError } from "@/lib/equip/calendar-dates";
 import { prisma } from "@/lib/prisma";
 import { validateVentureConnect } from "@/lib/equip/submit-validation";
 import { validateInnovationFellowship } from "@/lib/equip/innovation-fellowship-validation";
@@ -83,6 +84,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ token: st
   }
 
   const incomingFormData = body.formData as Record<string, unknown>;
+  const dateError = equipDateError(incomingFormData);
+  if (dateError) return NextResponse.json({ error: dateError }, { status: 400 });
   const incomingAttribution = campaignAttributionFromFormData(incomingFormData);
   const storedAttribution = campaignAttributionFromFormData(app.formData);
   const formData = withCampaignAttribution(
@@ -139,6 +142,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
   const closed = await intakeClosedMessage(app.stream as "venture_connect" | "innovation_fellowship");
   if (closed) return NextResponse.json({ error: closed }, { status: 409 });
 
+  const dateError = equipDateError(app.formData);
+  if (dateError) return NextResponse.json({ error: dateError, details: [dateError] }, { status: 400 });
   const errors = isVentureConnect
     ? validateVentureConnect(app.formData as VentureConnectFormData, documents)
     : validateInnovationFellowship(app.formData as InnovationFellowshipFormData);

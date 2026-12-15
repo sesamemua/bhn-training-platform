@@ -8,6 +8,7 @@
  *   • admin   — edit agenda + notes inline, override attendance,
  *               create new action items, reassign.
  */
+import { dateBounds } from "@/lib/calendar-input";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -364,7 +365,7 @@ function ActionItemsPanel({
               <option value="">— Unassigned —</option>
               {members.map((m) => <option key={m.id} value={m.id}>{m.name ?? m.id}</option>)}
             </select>
-            <input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} className="w-full bg-card-solid border border-line rounded-lg px-2 py-1.5 text-xs font-mono" />
+            <input type="date" {...dateBounds} value={dueOn} onChange={(e) => setDueOn(e.target.value)} className="w-full bg-card-solid border border-line rounded-lg px-2 py-1.5 text-xs font-mono" />
           </div>
           <div className="flex items-center justify-end gap-2">
             {error && <p className="text-[11px] text-rose-700">{error}</p>}

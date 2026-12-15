@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isFourDigitYear } from "@/lib/calendar-input";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { AI_CONFIGURED } from "@/lib/ai";
@@ -141,6 +142,7 @@ export async function POST(req: NextRequest) {
     ? pickBestLogoWithFallback(rawHtml, url)
     : pickBestLogoWithFallback("", url);
 
+  const founded = String(parsed.companyFounded ?? "").trim();
   return NextResponse.json({
     ok: true,
     profile: {
@@ -149,7 +151,7 @@ export async function POST(req: NextRequest) {
       companySize: String(parsed.companySize ?? "").trim(),
       companyLocation: String(parsed.companyLocation ?? "").trim(),
       companyDescription: String(parsed.companyDescription ?? "").trim(),
-      companyFounded: String(parsed.companyFounded ?? "").trim(),
+      companyFounded: isFourDigitYear(founded) ? founded : "",
       companyMainBusiness: String(parsed.companyMainBusiness ?? "").trim(),
       companyTicker: String(parsed.companyTicker ?? "").trim(),
       companyLogo: logo,

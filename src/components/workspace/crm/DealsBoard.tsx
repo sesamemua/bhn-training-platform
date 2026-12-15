@@ -1,5 +1,6 @@
 "use client";
 
+import { dateBounds } from "@/lib/calendar-input";
 import Link from "next/link";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
@@ -54,7 +55,7 @@ export function DealsBoard({ initial, people }: { initial: DealCard[]; people: {
         <input id="deal-name" aria-label="Deal name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Deal, e.g. MaRS · Symposium gold sponsor" className={cn(inputCls, "min-w-[14rem] flex-1")} />
         <input id="deal-org" aria-label="Organisation" value={form.org} onChange={(e) => setForm({ ...form, org: e.target.value })} placeholder="Organisation" className={cn(inputCls, "w-40")} />
         <input id="deal-amount" aria-label="Amount in CAD" inputMode="numeric" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/[^\d]/g, "") })} placeholder="Amount $" className={cn(inputCls, "w-28")} />
-        <input id="deal-close" aria-label="Expected close date" type="date" value={form.closeDate} onChange={(e) => setForm({ ...form, closeDate: e.target.value })} className={inputCls} />
+        <input id="deal-close" aria-label="Expected close date" type="date" {...dateBounds} value={form.closeDate} onChange={(e) => setForm({ ...form, closeDate: e.target.value })} className={inputCls} />
         <select id="deal-person" aria-label="Contact" value={form.personId} onChange={(e) => setForm({ ...form, personId: e.target.value })} className={cn(inputCls, "w-48")}>
           <option value="">No contact</option>
           {people.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
