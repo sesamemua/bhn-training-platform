@@ -32,6 +32,7 @@ import {
   type EquipDocument,
 } from "@/lib/equip/types";
 import { LiftDocumentTray } from "./LiftDocumentTray";
+import { LIFT_ROLES, LIFT_LABELS, LIFT_SPECIAL_REVIEW, LIFT_REVIEW_NOTICE, LIFT_STANDARD_ROLES, LIFT_FELLOW_NOTICE } from "@/lib/equip/lift-roles";
 import { useConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 interface Props {
@@ -93,11 +94,6 @@ const SAMPLE_VL: VentureLiftFormData = {
 
 const WORD_LIMIT = 100;
 
-const ROLE_OPTIONS: { id: "grad_student" | "postdoc" | "research_associate"; label: string }[] = [
-  { id: "grad_student",       label: "Graduate Student (Master's or PhD)" },
-  { id: "postdoc",            label: "Postdoctoral Fellow" },
-  { id: "research_associate", label: "Research Associate" },
-];
 
 export function LiftForm({ applicationId, initial, initialDocuments, profile, publicScreen, isAdmin = false }: Props) {
   const router = useRouter();
@@ -265,13 +261,13 @@ export function LiftForm({ applicationId, initial, initialDocuments, profile, pu
           </Field>
         </div>
         <Field label="Current Role" required>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            {ROLE_OPTIONS.map((opt) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {LIFT_ROLES.map((role) => (
               <RoleCheckbox
-                key={opt.id}
-                checked={form.currentRole === opt.id}
-                label={opt.label}
-                onChange={() => set("currentRole", opt.id)}
+                key={role}
+                checked={form.currentRole === role}
+                label={role === LIFT_SPECIAL_REVIEW ? LIFT_LABELS[role] + " (" + LIFT_REVIEW_NOTICE + ")" : LIFT_LABELS[role]}
+                onChange={() => set("currentRole", role)}
               />
             ))}
           </div>
@@ -360,7 +356,7 @@ export function LiftForm({ applicationId, initial, initialDocuments, profile, pu
           <EligibilityCheckbox
             checked={form.eligibilityStemProfessional === true}
             onChange={(v) => set("eligibilityStemProfessional", v)}
-            label="The applicant must be a STEM professional affiliated with an eligible institution, have a leadership role in the company, and be either a graduate student (Master's or PhD) or a postdoctoral fellow. Research associates considered case-by-case."
+            label={`I am a STEM professional affiliated with an eligible institution and hold a leadership role in the company. ${LIFT_STANDARD_ROLES} may apply. ${LIFT_FELLOW_NOTICE}`}
           />
           <EligibilityCheckbox
             checked={form.eligibilityCanadianIp === true}

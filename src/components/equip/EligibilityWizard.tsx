@@ -25,6 +25,7 @@ import {
   type EquipStream,
 } from "@/lib/equip/types";
 import { INSTITUTIONS, isEligibleForStream, findInstitution } from "@/lib/equip/institutions";
+import { LIFT_LABELS, LIFT_REVIEW_NOTICE, LIFT_SPECIAL_REVIEW, liftOnlyRole } from "@/lib/equip/lift-roles";
 
 // Roles match the EQUIP VentureConnect application form PDF
 // (Master's Student / PhD Student / Postdoctoral Fellow / Research
@@ -73,7 +74,14 @@ export function EligibilityWizard({
 }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
-  const [applicantType, setApplicantType] = useState<ApplicantRole | null>(null);
+  const [applicantType, setApplicantType] = useState<ApplicantRole | "scientific_associate" | typeof LIFT_SPECIAL_REVIEW | null>(null);
+  const liftOnly = liftOnlyRole(applicantType);
+  const roles = presetStream === "venture_connect" ? APPLICANT_OPTIONS : [
+    ...APPLICANT_OPTIONS.map(opt => opt.id === "research_associate"
+      ? { ...opt, hint: "Standard VentureLift role" } : opt),
+    { id: "scientific_associate" as const, label: LIFT_LABELS.scientific_associate, hint: "VentureLift" },
+    { id: LIFT_SPECIAL_REVIEW, label: LIFT_LABELS[LIFT_SPECIAL_REVIEW], hint: "VentureLift: " + LIFT_REVIEW_NOTICE },
+  ] as const;
   const [institution, setInstitution] = useState<string | null>(presetInstitution ?? null);
   const [institutionOther, setInstitutionOther] = useState(presetInstitutionOther ?? "");
   const [stage, setStage] = useState<CommercializationStage | null>(null);
@@ -86,7 +94,7 @@ export function EligibilityWizard({
   // user already told us their stream.
   const stageStream = stage ? STAGE_OPTIONS.find((s) => s.id === stage)?.stream ?? null : null;
   const recommended = stage ? recommendStream(stage) : null;
-  const effectiveStream = presetStream ?? pickedStream ?? recommended;
+  const effectiveStream = liftOnly ? "venture_lift" : presetStream ?? pickedStream ?? recommended;
 
   /*
    * VentureConnect is open to all 41 partner institutions; VentureLift
@@ -116,7 +124,7 @@ export function EligibilityWizard({
    * questions: the application needs both, and the institution is what
    * the VentureLift eligibility notice is judged on.
    */
-  const lastStep = presetStream ? 1 : 2;
+  const lastStep = presetStream || liftOnly ? 1 : 2;
   const canContinue =
     step === 0 ? applicantType !== null :
     step === 1 ? institution !== null && (institution !== "other" || institutionOther.trim().length > 0) :
@@ -166,10 +174,12 @@ export function EligibilityWizard({
       {step === 0 && (
         <Step
           title="Who are you?"
-          subtitle="We use this to confirm eligibility — research associates are case-by-case."
+          subtitle={presetStream === "venture_connect"
+            ? "We use this to confirm eligibility — research associates are case-by-case."
+            : "Select your current role. All other eligibility requirements still apply."}
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {APPLICANT_OPTIONS.map((opt) => (
+            {roles.map((opt) => (
               <OptionTile
                 key={opt.id}
                 selected={applicantType === opt.id}
@@ -294,13 +304,13 @@ export function EligibilityWizard({
             VentureConnect &mdash; up to $5,000 &mdash; is open to all 41 BioHubNet
             partners, including yours, until January 2027.
           </p>
-          <button
+          {!liftOnly && <button
             type="button"
             onClick={() => setPickedStream("venture_connect")}
             className="mt-2 text-[11px] font-bold px-3 py-1.5 rounded-lg bg-brand-600 text-white hover:bg-brand-700 transition-colors"
           >
             Switch to VentureConnect
-          </button>
+          </button>}
         </div>
       )}
 

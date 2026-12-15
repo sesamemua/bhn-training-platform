@@ -250,6 +250,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     data.fullAppSubmittedAt = now;
   } else {
     data.submittedAt = now;
+    if (app.stream === "venture_lift") {
+      // The applicant can change their role after completing the wizard.
+      data.applicantType = formData.currentRole === "grad_student"
+        ? (["master_student", "phd_student"].includes(app.applicantType) ? app.applicantType : "grad")
+        : formData.currentRole;
+    }
   }
 
   const updated = await prisma.equipApplication.update({

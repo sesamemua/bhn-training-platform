@@ -376,7 +376,7 @@ export interface VentureLiftFormData {
   fullName?: string;
   institutionAffiliation?: string;
   departmentProgram?: string;
-  currentRole?: "grad_student" | "postdoc" | "research_associate";
+  currentRole?: import("./lift-roles").LiftRole;
   institutionalEmail?: string;
   /** Title / position the applicant holds in the company. */
   applicantTitleInCompany?: string;

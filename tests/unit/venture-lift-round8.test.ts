@@ -13,6 +13,7 @@ import { acceptingLift, liftWindow } from "../../src/lib/equip/lift-window";
 import { issueLiftLink, readLiftLink, sealDeck, readDeck } from "../../src/lib/equip/lift-private";
 import { LIFT_WINDOW, liftFields, validatePublicLift } from "../../src/lib/equip/lift-prescreen";
 import { reviewScope, liftReviewEmail } from "../../src/lib/equip/lift-review";
+import { liftReviewLabel, LIFT_REVIEW_NOTICE } from "../../src/lib/equip/lift-roles";
 
 const email = "student@example.test";
 const name = "Example Applicant";
@@ -49,6 +50,45 @@ test("pre-screen only: no stage, amount, signature stamp or review input accepte
   assert.ok(validatePublicLift(form, false, until).length);
   for (const key of ["applicationStage", "approvedAmount", "reviewerNote", "_lift", "stream", "documents"]) {
     assert.equal(liftFields.safeParse({ ...form, [key]: "injected" }).success, false);
+  }
+});
+
+const additionalRoles = [
+  ["scientific_associate", "Scientific Associate", false],
+  ["research_associate", "Research Associate", false],
+  ["innovation_commercialization_fellow", "Innovation/Commercialization Fellow", true],
+] as const;
+
+test("VentureLift role eligibility is separate from the other mandatory criteria", () => {
+  for (const [currentRole, label, special] of additionalRoles) {
+    const fields = liftFields.parse({ ...form, currentRole });
+    assert.deepEqual(validatePublicLift(fields, true, until), []);
+    assert.ok(validatePublicLift({ ...fields, eligibilityStemProfessional: false }, true, until).length);
+    assert.ok(validatePublicLift({ ...fields, eligibilityCanadianIp: false }, true, until).length);
+    assert.equal(liftReviewLabel(currentRole), special ? label + " (" + LIFT_REVIEW_NOTICE + ")" : label);
+  }
+  for (const currentRole of ["grad_student", "postdoc"] as const) {
+    assert.deepEqual(validatePublicLift({ ...form, currentRole }, true, until), []);
+    assert.ok(!liftReviewLabel(currentRole)?.includes(LIFT_REVIEW_NOTICE));
+  }
+  assert.ok(!liftFields.safeParse({ ...form, currentRole: "unlisted" }).success);
+  assert.ok(validatePublicLift({ ...form, currentRole: "unlisted" as never }, true, until).length);
+});
+
+test("the signed-in start endpoint keeps the added roles out of VentureConnect", async () => {
+  const signedIn = load("src/app/api/equip/applications/route.ts", {
+    "@/lib/auth": { getSession: async () => ({ user: { id: "synthetic" } }) },
+    "@/lib/prisma": { prisma: { equipApplication: {
+      findFirst: async () => null, create: async ({ data }: any) => ({ id: data.applicantType }),
+    } } },
+  });
+  for (const [applicantType] of additionalRoles) {
+    for (const stream of ["venture_lift", "venture_connect"]) {
+      const response = await signedIn.POST(new Request("https://portal.example.test", {
+        method: "POST", body: JSON.stringify({ applicantType, stream }),
+      }));
+      assert.equal(response.status, stream === "venture_lift" || applicantType === "research_associate" ? 200 : 400);
+    }
   }
 });
 
@@ -245,6 +285,36 @@ test("mailbox to staff queue and back, with real PostgreSQL isolation", { skip: 
   assert.match(result.html, /by invitation only/);
   assert.ok(result.subject.includes(name));
   assert.equal(mail.length, 4);
+  for (const [currentRole, label, special] of additionalRoles) {
+    const address = currentRole + "@example.test";
+    const fields = { ...form, currentRole, institutionalEmail: address };
+    assert.equal((await call({ ...access, email: address })).status, 200);
+    const key = mail.at(-1)!.text.split("#access=")[1].split("\n")[0];
+    const draft = await call(open, key);
+    assert.equal(draft.status, 200);
+    const saveRole = await call({ action: "save", fields, revision: draft.data.revision }, key);
+    assert.equal(saveRole.status, 200);
+    const resumed = await call(open, key);
+    assert.equal(resumed.data.fields.currentRole, currentRole);
+    const submitted = await call({ ...submit, fields, revision: resumed.data.revision }, key);
+    assert.equal(submitted.data.status, "submitted");
+    const roleId = (await readLiftLink(key, new Date()))!.id;
+    const context = { params: Promise.resolve({ id: roleId }) };
+    const record = (await (await admin.GET(null, context)).json()).application;
+    assert.equal(record.applicantType, currentRole);
+    assert.equal(record.status, "submitted");
+    assert.equal(record.applicationStage, "pre_screen");
+    const html = renderToStaticMarkup(await screen());
+    const item = html.split("</tr>").find(part => part.includes("/admin/equip/" + roleId));
+    assert.ok(item?.includes(label), currentRole);
+    assert.equal(item!.includes(LIFT_REVIEW_NOTICE), special);
+    const reviewing = await admin.PATCH(new Request("https://portal.example.test", {
+      method: "PATCH", body: JSON.stringify({ status: "under_review" }),
+    }), context);
+    assert.equal(reviewing.status, 200);
+    assert.equal((await db.equipApplication.findUniqueOrThrow({ where: { id: roleId } })).status, "under_review");
+    await db.equipApplication.delete({ where: { id: roleId, applicantEmail: address } });
+  }
   await db.equipDeadline.update({ where: { id: window.id }, data: { status: "closed" } });
   assert.equal((await call(open, token)).status, 409);
   assert.equal((await call(submit, token)).status, 409);

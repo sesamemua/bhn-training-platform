@@ -24,6 +24,7 @@ import {
 import { institutionLabel } from "@/lib/equip/institutions";
 import { applicantOf } from "@/lib/equip/applicant";
 import { reviewScope } from "@/lib/equip/lift-review";
+import { liftReviewLabel, LIFT_SPECIAL_REVIEW } from "@/lib/equip/lift-roles";
 import { roundFor } from "@/lib/equip/rounds";
 import { draftExpiresAt } from "@/lib/equip/draft-expiry";
 import { NotifyDraftsButton } from "@/components/admin/equip/NotifyDraftsButton";
@@ -69,6 +70,7 @@ export default async function AdminEquipPage({
   type QueueRow = {
     id: string;
     stream: string;
+    applicationStage: string | null;
     status: string;
     requestedAmount: number | null;
     approvedAmount: number | null;
@@ -103,7 +105,7 @@ export default async function AdminEquipPage({
   const suffix = (selected ? "&stream=" + selected : "") + (round ? "&round=" + round : "");
   try {
     const columns = {
-      id: true, stream: true, status: true,
+      id: true, stream: true, applicationStage: true, status: true,
       requestedAmount: true, approvedAmount: true,
       institution: true, institutionOther: true,
       applicantType: true,
@@ -317,6 +319,8 @@ WHERE migration_name = '20260620000000_equip_application_pipeline';`}
               </thead>
               <tbody>
                 {apps.map((a) => {
+                  const liftLabel = a.stream === "venture_lift" && a.applicationStage !== "full_app"
+                    ? liftReviewLabel(a.applicantType) : null;
                   // Defensive lookups — see equip/page.tsx for rationale.
                   const meta = STATUS_META[a.status as EquipStatus] ?? { label: a.status, tone: "neutral" as const };
                   const stream = STREAM_META[a.stream as EquipStream] ?? { name: a.stream, blurb: "", cadence: "", bestFor: "" };
@@ -333,6 +337,11 @@ WHERE migration_name = '20260620000000_equip_application_pipeline';`}
                         <p className="max-w-[10rem] @4xl:max-w-[13rem] truncate text-[10px] text-subtle" title={applicantOf(a).email}>
                           {applicantOf(a).email}
                         </p>
+                        {liftLabel && <p className={"mt-1 max-w-[13rem] text-xs " +
+                          (a.applicantType === LIFT_SPECIAL_REVIEW
+                            ? "font-semibold text-amber-800 dark:text-amber-300" : "text-muted")}>
+                          {liftLabel}
+                        </p>}
                       </td>
                       <td className="px-2.5 py-2">
                         <span className="inline-flex items-center gap-1.5 text-xs text-fg">

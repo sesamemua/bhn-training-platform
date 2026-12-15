@@ -17,6 +17,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import type { EquipStream, ApplicantRole, CommercializationStage } from "@/lib/equip/types";
+import { liftOnlyRole } from "@/lib/equip/lift-roles";
 
 export const runtime = "nodejs";
 
@@ -64,7 +65,8 @@ export async function POST(req: Request) {
   if (!STREAMS.includes(stream as EquipStream)) {
     return NextResponse.json({ error: "Invalid stream" }, { status: 400 });
   }
-  if (applicantType && !APPLICANT_TYPES.includes(applicantType as ApplicantRole)) {
+  if (applicantType && !APPLICANT_TYPES.includes(applicantType as ApplicantRole)
+    && !(stream === "venture_lift" && liftOnlyRole(applicantType))) {
     return NextResponse.json({ error: "Invalid applicantType" }, { status: 400 });
   }
   if (commercializationStage && !STAGES.includes(commercializationStage as CommercializationStage)) {

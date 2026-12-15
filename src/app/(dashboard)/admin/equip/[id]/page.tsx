@@ -32,6 +32,8 @@ import { applicantOf } from "@/lib/equip/applicant";
 import { priorApprovalsWhere, capStateFrom, totalVariance } from "@/lib/equip/cap";
 import { FundingLedger } from "@/components/admin/equip/FundingLedger";
 
+import { liftReviewLabel, LIFT_SPECIAL_REVIEW, LIFT_REVIEW_NOTICE } from "@/lib/equip/lift-roles";
+
 export const dynamic = "force-dynamic";
 
 export default async function AdminEquipReviewPage({
@@ -104,6 +106,8 @@ export default async function AdminEquipReviewPage({
   const stream = STREAM_META[app.stream as EquipStream];
   const status = STATUS_META[app.status as EquipStatus];
   const formData = (app.formData as VentureConnectFormData) ?? {};
+  const liftLabel = app.stream === "venture_lift" && app.applicationStage !== "full_app"
+    ? liftReviewLabel(formData.currentRole ?? app.applicantType) : null;
   const documents = (app.documents as unknown as EquipDocument[]) ?? [];
   const vcIpRows = [
     ["Invention disclosure", formData.ip?.inventionDisclosureChecked, formData.ip?.inventionDisclosureDate],
@@ -198,11 +202,11 @@ export default async function AdminEquipReviewPage({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <ApplicantField icon={UserIcon} label="Name" value={applicantOf(app).name ?? "—"} />
           <ApplicantField icon={Mail}     label="Email" value={applicantOf(app).email} />
-          <ApplicantField icon={Briefcase} label="Title / role" value={(app.user?.jobTitle ?? formData.currentRole) ?? "—"} />
+          <ApplicantField icon={Briefcase} label="Title / role" value={liftLabel ?? app.user?.jobTitle ?? formData.currentRole ?? "—"} />
           <ApplicantField icon={MapPin} label="Institution" value={formData.institutionAffiliation ?? institutionLabel(app.institution, app.institutionOther)} />
         </div>
         <p className="text-[11px] text-subtle mt-3">
-          Applicant type: <span className="font-bold text-fg">{app.applicantType ?? "—"}</span> ·
+          Applicant type: <span className="font-bold text-fg">{liftLabel ?? app.applicantType ?? "—"}</span> ·
           {" "}Commercialization stage: <span className="font-bold text-fg">{app.commercializationStage ?? "—"}</span>
         </p>
       </DSSection>
@@ -448,6 +452,11 @@ function InnovationFellowshipPanel({
 function VlStage1Panel({ data, preScreenNote, preScreenDecidedAt }: { data: VentureLiftFormData & { _lift?: { signedAt?: string; declaration?: string; round: number } }; preScreenNote: string | null; preScreenDecidedAt: Date | null }) {
   return (
     <DSSection eyebrow="VL · Stage 1" title="Pre-screening" icon={<FileText size={14} className="text-emerald-700" />}>
+      {data.currentRole === LIFT_SPECIAL_REVIEW && (
+        <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+          {LIFT_REVIEW_NOTICE}: assess the fellowship role before making a pre-screening decision.
+        </p>
+      )}
       <Field label="Company">{data.companyName ?? "—"}</Field>
       <Field label="Applicant">{data.fullName ?? "—"}</Field>
       <Field label="Website">{data.companyWebsite || "Not supplied"}</Field>

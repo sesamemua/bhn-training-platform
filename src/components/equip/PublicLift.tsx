@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Mail, Paperclip, Trash2 } from "lucide-react";
 import type { VentureLiftFormData } from "@/lib/equip/types";
 import { LiftForm } from "./LiftForm";
+import { LIFT_STANDARD_ROLES, LIFT_FELLOW_NOTICE } from "@/lib/equip/lift-roles";
 
 type State = {
   status: string;
@@ -127,7 +128,8 @@ export function PublicLift() {
       <p>VentureLift offers up to <strong>$25,000 CAD</strong> for commercialization activities. This is the first step. After pre-screening, BioHubNet may arrange a consultation. Full applications are by invitation only.</p>
       <section className="space-y-2">
         <h2 className="text-lg font-bold">Who can apply</h2>
-        <p>STEM graduate students and postdoctoral fellows at eligible institutions who lead an early-stage company. Research associates are considered case by case.</p>
+        <p>{LIFT_STANDARD_ROLES} in STEM may apply if they are affiliated with an eligible institution and lead an early-stage company.</p>
+        <p>{LIFT_FELLOW_NOTICE} All other requirements still apply.</p>
         <p>Your innovation must have a direct impact on human health and a biomanufacturing component. The form includes seven eligibility confirmations and an optional pitch deck.</p>
       </section>
       <form className="space-y-4 bg-card rounded-lg p-5 surface-shadow" onSubmit={async e => {

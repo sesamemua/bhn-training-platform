@@ -17,6 +17,7 @@ import { ArrowLeft } from "lucide-react";
 import { ConnectForm } from "@/components/equip/ConnectForm";
 import { SubmittedView } from "@/components/equip/SubmittedView";
 import { LiftForm } from "@/components/equip/LiftForm";
+import { liftRole } from "@/lib/equip/lift-roles";
 import { LiftFullForm } from "@/components/equip/LiftFullForm";
 import type {
   VentureConnectFormData,
@@ -145,7 +146,7 @@ export default async function EquipApplicationDraftPage({
       ) : (
         <LiftForm
           applicationId={app.id}
-          initial={(app.formData as VentureLiftFormData) ?? {}}
+          initial={{ currentRole: liftRole(app.applicantType), ...(app.formData as VentureLiftFormData) }}
           initialDocuments={(app.documents as unknown as EquipDocument[]) ?? []}
           profile={{
             name: (app.user?.name ?? "") ?? "",

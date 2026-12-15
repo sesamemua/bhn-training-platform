@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LIFT_ROLES } from "./lift-roles";
 import { wordCount, type VentureLiftFormData } from "./types";
 
 export const LIFT_WINDOW = "Round 8 · Pre-screening deadline";
@@ -15,9 +16,10 @@ const ip = z.object({
   licensedTechnologyChecked: flag, licensedTechnologyDate: date,
 }).partial().strict();
 
+const currentRole = z.enum(LIFT_ROLES);
 export const liftFields = z.object({
   companyName: line, companyWebsite: line, fullName: line, institutionAffiliation: line,
-  departmentProgram: line, currentRole: z.enum(["grad_student", "postdoc", "research_associate"]),
+  departmentProgram: line, currentRole,
   institutionalEmail: line, applicantTitleInCompany: line, applicantTimeCommitment: line,
   piFullName: line, piInstitutionAffiliation: line, piDepartmentProgram: line,
   piInstitutionalEmail: line, piTitleInCompany: line, ip,
@@ -41,7 +43,7 @@ export function validateVentureLift(f: VentureLiftFormData): string[] {
   if (!f.fullName?.trim())                errors.push("Applicant: Full Name is required");
   if (!f.institutionAffiliation?.trim())  errors.push("Applicant: Institution / Affiliation is required");
   if (!f.departmentProgram?.trim())       errors.push("Applicant: Department / Program is required");
-  if (!f.currentRole)                     errors.push("Applicant: Current Role is required");
+  if (!currentRole.safeParse(f.currentRole).success) errors.push("Applicant: Select a valid Current Role");
   if (!f.institutionalEmail?.trim())      errors.push("Applicant: Institutional Email is required");
   if (!f.applicantTitleInCompany?.trim()) errors.push("Applicant: Title / Position in the Company is required");
   if (!f.applicantTimeCommitment?.trim()) errors.push("Applicant: Estimated time commitment is required");
