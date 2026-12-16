@@ -2,7 +2,7 @@
 
 import { calendarBounds } from "@/lib/calendar-input";
 import { useState } from "react";
-import { Check, Download, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Download, Save, Trash2 } from "lucide-react";
 import { Field, Input, Select, Textarea } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import {
@@ -12,7 +12,9 @@ import {
   requiresAttestation,
   otherSecurityHold,
   holdText,
+  stepsOf,
   wordsIn,
+  type Question,
   type Stream,
   type FileInfo,
   type Answers,
@@ -67,6 +69,32 @@ export function ExperienceForm({
   const attached = [...stored.map((f) => f.slot), ...Object.keys(uploads)];
   const errors = checking ? errorsFor(stream, answers, attached, expansion, attested) : {};
   const errorKeys = Object.keys(errors);
+  const needsAttestation = requiresAttestation(stream, answers);
+  const steps = [
+    ...stepsOf(groups),
+    ...(slots.length || needsAttestation ? [{ title: "Documents", sections: [] }] : []),
+    { title: "Review and sign", sections: [] },
+  ];
+  const [stepTitle, setStepTitle] = useState(steps[0].title);
+  const at = Math.max(
+    0,
+    steps.findIndex((s) => s.title === stepTitle),
+  );
+  const filled = (f: Question) => !!f.optional || !!answers[f.id]?.trim();
+  const idsOf = (step: (typeof steps)[number]) =>
+    step.title === "Documents"
+      ? slots.map((d) => d.slot)
+      : step.sections.flatMap((g) => g.fields.map((f) => f.id));
+  const isDone = (step: (typeof steps)[number]) =>
+    step.title === "Documents"
+      ? slots.every((d) => attached.includes(d.slot)) && (!needsAttestation || attested)
+      : step.sections.length > 0 && step.sections.every((g) => g.fields.every(filled));
+  const doneCount = steps.filter(isDone).length;
+
+  function go(title: string, focusId = "step-title") {
+    setStepTitle(title);
+    requestAnimationFrame(() => document.getElementById(focusId)?.focus());
+  }
 
   function change(id: string, value: string) {
     setDirty(true);
@@ -84,7 +112,9 @@ export function ExperienceForm({
       const invalid = Object.keys(errorsFor(stream, answers, attached, expansion, attested));
       if (invalid.length || !confirming) {
         setConfirming(!invalid.length);
-        requestAnimationFrame(() => document.getElementById(invalid[0] || "confirm")?.focus());
+        if (invalid.length)
+          go(steps.find((step) => idsOf(step).includes(invalid[0]))?.title ?? "Documents", invalid[0]);
+        else go("Review and sign", "confirm");
         return;
       }
     }
@@ -106,7 +136,13 @@ export function ExperienceForm({
     }
     form.set(
       "metadata",
-      JSON.stringify({ cycle, revision: record.revision, answers: visible, action, remove }),
+      JSON.stringify({
+        cycle,
+        revision: record.revision,
+        answers: visible,
+        action,
+        remove,
+      }),
     );
     if (!hold) for (const { slot } of slots) if (uploads[slot]) form.set(slot, uploads[slot]);
     setBusy(true);
@@ -140,6 +176,32 @@ export function ExperienceForm({
     }
   }
 
+  const meter = (value: string, words: number) => {
+    const used = wordsIn(value);
+    return (
+      <span className="mt-1 block h-1 overflow-hidden rounded-full bg-elevated" aria-hidden>
+        <span
+          className={
+            "block h-full rounded-full " +
+            (used > words ? "bg-rose-500" : used > words * 0.9 ? "bg-amber-400" : "bg-brand-500")
+          }
+          style={{ width: Math.min(100, (used / words) * 100) + "%" }}
+        />
+      </span>
+    );
+  };
+  const step = steps[at];
+  const next = steps[at + 1];
+  const prev = steps[at - 1];
+  const signers =
+    stream === "mobility"
+      ? [["You", answers.email]]
+      : [
+          ["You", answers.email],
+          ["Home supervisor", answers.homeEmail],
+          ["Host supervisor", answers.hostEmail],
+        ];
+
   return (
     <form noValidate onSubmit={(event) => event.preventDefault()} className="pb-8">
       <p className="text-sm text-muted">
@@ -149,7 +211,7 @@ export function ExperienceForm({
             ? "Four or six months at another institution. Include a Mobility request here if needed."
             : "For an EXPERIENCE internship. For Knowledge Exchange, request travel and accommodation directly in your exchange application."}
       </p>
-      <div className="sticky top-0 z-10 mt-5 flex flex-wrap items-center justify-between gap-2 border-y border-line bg-card p-3">
+      <div className="sticky top-0 z-10 mt-5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card p-3 surface-shadow">
         <span className="text-sm font-medium" role="status">
           {message || (record.revision ? "Saved draft" : "New application")}
         </span>
@@ -157,244 +219,386 @@ export function ExperienceForm({
           <Save size={16} /> Save draft
         </Button>
       </div>
-      <fieldset disabled={busy} className="min-w-0">
-        {groups.map(({ title, fields }) => (
-          <section className="border-b border-line py-6" key={title}>
-            <h2 className="mb-4 text-lg font-semibold">{title}</h2>
-            {title === "Proposed accommodation" && (
-              <p className="mb-3 text-sm text-muted">
-                Use reasonable, pre-approved accommodation. Travel and housing limits cannot be combined.
-              </p>
-            )}
-            <div className="grid gap-4 sm:grid-cols-2">
-              {fields.map((f) => {
-                const value = answers[f.id] ?? "";
-                const common = {
-                  id: f.id,
-                  disabled: busy || f.id === "email",
-                  required: !f.optional,
-                  "aria-invalid": !!errors[f.id],
-                  "aria-describedby": errors[f.id] ? f.id + "-error" : undefined,
-                  className: "scroll-mt-24",
-                };
-                const error = errors[f.id] && <span id={f.id + "-error"}>{errors[f.id]}</span>;
-                if (f.type === "check")
-                  return (
-                    <div key={f.id} className="sm:col-span-2">
-                      <label className="flex items-start gap-3 text-sm">
-                        <input
-                          {...common}
-                          className="mt-0.5 size-4 shrink-0 scroll-mt-24 accent-brand-600"
-                          type="checkbox"
-                          checked={value === "yes"}
-                          onChange={(e) => change(f.id, e.target.checked ? "yes" : "")}
-                        />
-                        {f.label}
-                      </label>
-                      <p className="text-xs text-rose-600">{error}</p>
-                    </div>
-                  );
-                return (
-                  <Field
-                    key={f.id}
-                    required={!f.optional}
-                    label={f.label}
-                    error={error}
-                    className={f.type === "textarea" ? "sm:col-span-2" : "min-w-0"}
-                    hint={
-                      <>
-                        {f.hint}{" "}
-                        {f.words && (
-                          <span>
-                            {wordsIn(value)} / {f.words} words
-                          </span>
-                        )}
-                      </>
+      <div className="mt-5 grid gap-5 lg:grid-cols-[13rem_minmax(0,1fr)_16rem] lg:items-start">
+        <nav
+          aria-label="Application steps"
+          className="rounded-lg bg-card p-3 surface-shadow lg:sticky lg:top-20"
+        >
+          <p className="mb-2 flex items-center justify-between text-xs text-muted">
+            <span>Steps</span>
+            <span className="tabular-nums">
+              {doneCount} of {steps.length - 1} done
+            </span>
+          </p>
+          <span className="mb-3 block h-1 overflow-hidden rounded-full bg-elevated" aria-hidden>
+            <span
+              className="block h-full rounded-full bg-brand-600"
+              style={{ width: (doneCount / (steps.length - 1)) * 100 + "%" }}
+            />
+          </span>
+          <ol className="flex flex-wrap gap-1 lg:flex-col">
+            {steps.map((s, i) => {
+              const done = isDone(s);
+              const issues = idsOf(s).filter((id) => errors[id]).length;
+              return (
+                <li key={s.title}>
+                  <button
+                    type="button"
+                    aria-current={i === at ? "step" : undefined}
+                    onClick={() => go(s.title)}
+                    className={
+                      "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs " +
+                      (i === at ? "bg-brand-50 font-semibold text-brand-800" : "hover:bg-elevated")
                     }
                   >
-                    {f.type === "select" ? (
-                      <Select {...common} value={value} onChange={(e) => change(f.id, e.target.value)}>
-                        <option value="">Select</option>
-                        {f.options?.map((o) => (
-                          <option key={o}>{o}</option>
-                        ))}
-                      </Select>
-                    ) : f.type === "textarea" ? (
-                      <Textarea
-                        {...common}
-                        rows={f.words && f.words > 100 ? 6 : 3}
-                        value={value}
-                        onChange={(e) => change(f.id, e.target.value)}
-                      />
-                    ) : (
-                      <Input
-                        {...common}
-                        type={f.type === "money" ? "number" : f.type} {...calendarBounds(f.type)}
-                        step={f.type === "money" ? "0.01" : undefined}
-                        value={value}
-                        onChange={(e) => change(f.id, e.target.value)}
-                      />
+                    <span
+                      className={
+                        "grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold " +
+                        (done ? "bg-brand-600 text-white" : "bg-elevated text-muted")
+                      }
+                    >
+                      {done ? <Check size={11} aria-label="Done" /> : i + 1}
+                    </span>
+                    <span className="min-w-0 flex-1">{s.title}</span>
+                    {issues > 0 && (
+                      <span className="rounded-full bg-rose-50 px-1.5 text-[10px] font-bold text-rose-800">
+                        {issues}
+                      </span>
                     )}
-                  </Field>
-                );
-              })}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+        <fieldset disabled={busy} className="min-w-0 rounded-lg bg-card p-5 surface-shadow">
+          <p className="text-xs font-semibold text-muted">
+            Step {at + 1} of {steps.length}
+          </p>
+          <h2 id="step-title" tabIndex={-1} className="mb-4 text-xl font-bold outline-none">
+            {step.title}
+          </h2>
+          {steps.map((s, i) => (
+            <div key={s.title} hidden={i !== at} className="space-y-6">
+              {s.sections.map(({ title, fields }) => (
+                <section key={title}>
+                  {title !== s.title && <h3 className="mb-3 font-semibold">{title}</h3>}
+                  {title === "Proposed accommodation" && (
+                    <p className="mb-3 text-sm text-muted">
+                      Use reasonable, pre-approved accommodation. Travel and housing limits cannot be
+                      combined.
+                    </p>
+                  )}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {fields.map((f) => {
+                      const value = answers[f.id] ?? "";
+                      const common = {
+                        id: f.id,
+                        disabled: busy || f.id === "email",
+                        required: !f.optional,
+                        "aria-invalid": !!errors[f.id],
+                        "aria-describedby": errors[f.id] ? f.id + "-error" : undefined,
+                        className: "scroll-mt-24",
+                      };
+                      const error = errors[f.id] && <span id={f.id + "-error"}>{errors[f.id]}</span>;
+                      if (f.type === "check")
+                        return (
+                          <div key={f.id} className="sm:col-span-2">
+                            <label className="flex items-start gap-3 text-sm">
+                              <input
+                                {...common}
+                                className="mt-0.5 size-4 shrink-0 scroll-mt-24 accent-brand-600"
+                                type="checkbox"
+                                checked={value === "yes"}
+                                onChange={(e) => change(f.id, e.target.checked ? "yes" : "")}
+                              />
+                              {f.label}
+                            </label>
+                            <p className="text-xs text-rose-600">{error}</p>
+                          </div>
+                        );
+                      return (
+                        <Field
+                          key={f.id}
+                          required={!f.optional}
+                          label={f.label}
+                          error={error}
+                          className={f.type === "textarea" ? "sm:col-span-2" : "min-w-0"}
+                          hint={
+                            <>
+                              {f.hint}{" "}
+                              {f.words && (
+                                <span>
+                                  {wordsIn(value)} / {f.words} words
+                                  {meter(value, f.words)}
+                                </span>
+                              )}
+                            </>
+                          }
+                        >
+                          {f.type === "select" ? (
+                            <Select {...common} value={value} onChange={(e) => change(f.id, e.target.value)}>
+                              <option value="">Select</option>
+                              {f.options?.map((o) => (
+                                <option key={o}>{o}</option>
+                              ))}
+                            </Select>
+                          ) : f.type === "textarea" ? (
+                            <Textarea
+                              {...common}
+                              className={
+                                "scroll-mt-24 resize-none [field-sizing:content] " +
+                                (f.words && f.words > 100 ? "min-h-[6lh]" : "min-h-[3lh]")
+                              }
+                              value={value}
+                              onChange={(e) => change(f.id, e.target.value)}
+                            />
+                          ) : (
+                            <Input
+                              {...common}
+                              type={f.type === "money" ? "number" : f.type}
+                              {...calendarBounds(f.type)}
+                              step={f.type === "money" ? "0.01" : undefined}
+                              value={value}
+                              onChange={(e) => change(f.id, e.target.value)}
+                            />
+                          )}
+                        </Field>
+                      );
+                    })}
+                  </div>
+                  {title === "Stay details" && nights(answers) > 0 && (
+                    <p className="mt-3 text-sm">{nights(answers)} nights requested</p>
+                  )}
+                </section>
+              ))}
             </div>
-            {title === "Stay details" && nights(answers) > 0 && (
-              <p className="mt-3 text-sm">{nights(answers)} nights requested</p>
+          ))}
+          <div hidden={step.title !== "Documents"} className="space-y-6">
+            {needsAttestation && (
+              <Attestation
+                key={record.revision}
+                stream={stream}
+                revision={record.revision}
+                dirty={dirty}
+                sample={!!onTestSave}
+                scope={protectedScope}
+                received={attested}
+                setBusy={setBusy}
+                onUploaded={(next) => {
+                  setRecord({ ...record, revision: next });
+                  setAttested(true);
+                  setConfirming(false);
+                  setMessage(onTestSave ? "Sample attestation attached" : "Signed PDF received");
+                  onTestSave?.(answers, false, next, record.files, true);
+                }}
+              />
             )}
-          </section>
-        ))}
-        <div className="mt-5">
-          <Funding stream={stream} answers={answers} />
-        </div>
-        {requiresAttestation(stream, answers) && (
-          <Attestation
-            key={record.revision}
-            stream={stream}
-            revision={record.revision}
-            dirty={dirty}
-            sample={!!onTestSave}
-            scope={protectedScope}
-            received={attested}
-            setBusy={setBusy}
-            onUploaded={(next) => {
-              setRecord({ ...record, revision: next });
-              setAttested(true);
-              setConfirming(false);
-              setMessage(onTestSave ? "Sample attestation attached" : "Signed PDF received");
-              onTestSave?.(answers, false, next, record.files, true);
-            }}
-          />
-        )}
-        {slots.length > 0 && (
-          <section className="space-y-4 py-6">
-            <h2 className="text-lg font-semibold">Supporting documents</h2>
-            {hold ? (
-              <p role="alert" className="font-medium">
-                {otherSecurityHold(stream, answers)
-                  ? "Submission is on hold. Confirm the research security requirements with BioHubNet. Risk assessments and mitigation plans cannot be uploaded here or emailed."
-                  : holdText}
-              </p>
-            ) : (
-              <>
-                <p className="text-sm text-muted">
-                  {onTestSave
-                    ? "Sample documents only. Uploads are disabled."
-                    : "PDF only, up to 5 MB each. Do not include Protected B or research-security documents."}
-                </p>
-                {slots.map((d) => {
-                  const file = uploads[d.slot] ?? stored.find((f) => f.slot === d.slot);
-                  return (
-                    <div key={d.slot} className="space-y-1">
-                      <label htmlFor={d.slot} className="text-sm font-semibold">
-                        {d.label}
-                      </label>
-                      <p className="text-sm text-muted">
-                        {d.hint}{" "}
-                        {d.source && (
-                          <a
-                            className="text-brand-700 underline"
-                            href={d.source}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <Download size={14} className="inline" /> Official form
-                          </a>
-                        )}
-                      </p>
-                      {file && (
-                        <div className="flex items-center gap-2 text-sm [overflow-wrap:anywhere]">
-                          {file.name}
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            aria-label={"Remove " + d.label}
-                            onClick={() => {
-                              const next = { ...uploads };
-                              delete next[d.slot];
-                              setUploads(next);
-                              setRemove([...remove, d.slot]);
-                              setConfirming(false);
-                              setMessage("Unsaved changes");
-                            }}
-                          >
-                            <Trash2 size={16} />
-                          </Button>
+            {slots.length > 0 && (
+              <section className="space-y-4">
+                {hold ? (
+                  <p role="alert" className="font-medium">
+                    {otherSecurityHold(stream, answers)
+                      ? "Submission is on hold. Confirm the research security requirements with BioHubNet. Risk assessments and mitigation plans cannot be uploaded here or emailed."
+                      : holdText}
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-sm text-muted">
+                      {onTestSave
+                        ? "Sample documents only. Uploads are disabled."
+                        : "PDF only, up to 5 MB each. Do not include Protected B or research-security documents."}
+                    </p>
+                    {slots.map((d) => {
+                      const file = uploads[d.slot] ?? stored.find((f) => f.slot === d.slot);
+                      return (
+                        <div key={d.slot} className="space-y-1">
+                          <label htmlFor={d.slot} className="text-sm font-semibold">
+                            {d.label}
+                          </label>
+                          <p className="text-sm text-muted">
+                            {d.hint}{" "}
+                            {d.source && (
+                              <a
+                                className="text-brand-700 underline"
+                                href={d.source}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                <Download size={14} className="inline" /> Official form
+                              </a>
+                            )}
+                          </p>
+                          {file && (
+                            <div className="flex items-center gap-2 text-sm [overflow-wrap:anywhere]">
+                              {file.name}
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                aria-label={"Remove " + d.label}
+                                onClick={() => {
+                                  const next = { ...uploads };
+                                  delete next[d.slot];
+                                  setUploads(next);
+                                  setRemove([...remove, d.slot]);
+                                  setConfirming(false);
+                                  setMessage("Unsaved changes");
+                                }}
+                              >
+                                <Trash2 size={16} />
+                              </Button>
+                            </div>
+                          )}
+                          {onTestSave ? (
+                            !file && (
+                              <Button
+                                id={d.slot}
+                                size="sm"
+                                type="button"
+                                variant="outline"
+                                onClick={() => {
+                                  setRecord({
+                                    ...record,
+                                    files: [
+                                      ...record.files.filter((f) => f.slot !== d.slot),
+                                      {
+                                        slot: d.slot,
+                                        name: "Sample-" + d.slot + ".pdf",
+                                      },
+                                    ],
+                                  });
+                                  setRemove(remove.filter((slot) => slot !== d.slot));
+                                  setConfirming(false);
+                                  setMessage("Unsaved changes");
+                                }}
+                              >
+                                Attach sample PDF
+                              </Button>
+                            )
+                          ) : (
+                            <input
+                              key={record.revision + ":" + String(!!file)}
+                              id={d.slot}
+                              className="w-full scroll-mt-24 text-sm file:mr-3 file:rounded-md file:bg-brand-50 file:px-3 file:py-2 file:text-brand-800"
+                              type="file"
+                              accept="application/pdf"
+                              onChange={(e) => {
+                                const selected = e.target.files?.[0];
+                                if (!selected) return;
+                                setUploads({ ...uploads, [d.slot]: selected });
+                                setConfirming(false);
+                                setMessage("Unsaved changes");
+                              }}
+                            />
+                          )}
+                          {errors[d.slot] && <p className="text-sm text-rose-600">{errors[d.slot]}</p>}
                         </div>
-                      )}
-                      {onTestSave ? (
-                        !file && (
-                          <Button
-                            id={d.slot}
-                            size="sm"
-                            type="button"
-                            variant="outline"
-                            onClick={() => {
-                              setRecord({
-                                ...record,
-                                files: [
-                                  ...record.files.filter((f) => f.slot !== d.slot),
-                                  { slot: d.slot, name: "Sample-" + d.slot + ".pdf" },
-                                ],
-                              });
-                              setRemove(remove.filter((slot) => slot !== d.slot));
-                              setConfirming(false);
-                              setMessage("Unsaved changes");
-                            }}
-                          >
-                            Attach sample PDF
-                          </Button>
-                        )
-                      ) : (
-                        <input
-                          key={record.revision + ":" + String(!!file)}
-                          id={d.slot}
-                          className="w-full scroll-mt-24 text-sm file:mr-3 file:rounded-md file:bg-brand-50 file:px-3 file:py-2 file:text-brand-800"
-                          type="file"
-                          accept="application/pdf"
-                          onChange={(e) => {
-                            const selected = e.target.files?.[0];
-                            if (!selected) return;
-                            setUploads({ ...uploads, [d.slot]: selected });
-                            setConfirming(false);
-                            setMessage("Unsaved changes");
-                          }}
-                        />
-                      )}
-                      {errors[d.slot] && <p className="text-sm text-rose-600">{errors[d.slot]}</p>}
-                    </div>
-                  );
-                })}
-              </>
+                      );
+                    })}
+                  </>
+                )}
+              </section>
             )}
+          </div>
+          <div hidden={step.title !== "Review and sign"} className="space-y-3">
+            <p className="text-sm">
+              {doneCount} of {steps.length - 1} steps complete.{" "}
+              {onTestSave
+                ? "Test signatures are simulated. No emails will be sent."
+                : "You will receive a one-time code to sign. "}
+              {!onTestSave &&
+                stream !== "mobility" &&
+                "Use a separate work email for each supervisor. They will receive individual links after you sign."}
+            </p>
+            {errorKeys.length > 0 && (
+              <p role="alert" className="text-sm text-rose-600">
+                {errorKeys.length} fields need attention.{" "}
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() =>
+                    go(steps.find((s) => idsOf(s).includes(errorKeys[0]))?.title ?? "Documents", errorKeys[0])
+                  }
+                >
+                  Go to the first issue
+                </button>
+              </p>
+            )}
+            {confirming && (
+              <p className="text-sm">
+                Review a fixed copy before signing. This does not submit the application.
+              </p>
+            )}
+            <Button type="button" id="confirm" disabled={hold} onClick={() => send("prepare")}>
+              <Check size={16} />
+              {confirming ? "Review and sign" : "Check application"}
+            </Button>
+          </div>
+          <div className="mt-6 flex flex-wrap justify-between gap-2 border-t border-line pt-4">
+            {prev ? (
+              <Button type="button" variant="ghost" onClick={() => go(prev.title)}>
+                <ArrowLeft size={16} /> {prev.title}
+              </Button>
+            ) : (
+              <span />
+            )}
+            {next && (
+              <Button type="button" onClick={() => go(next.title)}>
+                Continue to {next.title.toLowerCase()} <ArrowRight size={16} />
+              </Button>
+            )}
+          </div>
+        </fieldset>
+        <aside className="space-y-4">
+          <Funding stream={stream} answers={answers} />
+          <section className="space-y-2 rounded-lg bg-card p-4 surface-shadow">
+            <h3 className="text-xs font-semibold text-muted">Who signs, in order</h3>
+            <ol className="space-y-1.5 text-sm">
+              {signers.map(([role, email], i) => (
+                <li key={role} className="flex items-center gap-2">
+                  <span className="grid size-5 shrink-0 place-items-center rounded-full bg-elevated text-[10px] font-bold text-muted">
+                    {i + 1}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-xs font-medium">{role}</span>
+                    <span className="block truncate text-[11px] text-subtle">
+                      {email || "Email not added yet"}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ol>
           </section>
-        )}
-        <p className="my-4 text-sm">
-          {onTestSave
-            ? "Test signatures are simulated. No emails will be sent."
-            : "You will receive a one-time code to sign. "}
-          {!onTestSave &&
-            stream !== "mobility" &&
-            "Use a separate work email for each supervisor. They will receive individual links after you sign."}
-        </p>
-        {errorKeys.length > 0 && (
-          <p role="alert" className="mb-3 text-sm text-rose-600">
-            {errorKeys.length} fields need attention.{" "}
-            <a href={"#" + errorKeys[0]} className="underline">
-              First issue
-            </a>
-          </p>
-        )}
-        {confirming && (
-          <p className="mb-3 text-sm">
-            Review a fixed copy before signing. This does not submit the application.
-          </p>
-        )}
-        <Button type="button" id="confirm" disabled={hold} onClick={() => send("prepare")}>
-          <Check size={16} />
-          {confirming ? "Review and sign" : "Check application"}
-        </Button>
-      </fieldset>
+          {slots.length > 0 && (
+            <section className="space-y-2 rounded-lg bg-card p-4 surface-shadow">
+              <h3 className="text-xs font-semibold text-muted">Documents</h3>
+              <ul className="space-y-1.5">
+                {slots.map((d) => (
+                  <li key={d.slot}>
+                    <button
+                      type="button"
+                      onClick={() => go("Documents", d.slot)}
+                      className="flex w-full items-center justify-between gap-2 text-left text-xs hover:underline"
+                    >
+                      <span className="min-w-0">{d.label}</span>
+                      <span
+                        className={
+                          "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold " +
+                          (attached.includes(d.slot)
+                            ? "bg-emerald-50 text-emerald-800"
+                            : "bg-slate-100 text-slate-700")
+                        }
+                      >
+                        {attached.includes(d.slot) ? "Attached" : "Needed"}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </aside>
+      </div>
     </form>
   );
 }

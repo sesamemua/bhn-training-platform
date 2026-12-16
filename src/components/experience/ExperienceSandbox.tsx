@@ -12,7 +12,6 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Textarea } from "@/components/ui/Field";
 import { LogoMark } from "@/components/ui/Logo";
 import {
   documents,
@@ -23,10 +22,18 @@ import {
   type FileInfo,
   type Answers,
 } from "@/lib/experience/applications";
-import { emptyCounts, queueRow, queueStages, type Stage } from "@/lib/experience/queue";
+import {
+  emptyCounts,
+  encodeReview,
+  parseReview,
+  queueRow,
+  queueStages,
+  type Stage,
+} from "@/lib/experience/queue";
 import { AdminDashboard } from "./AdminDashboard";
 import { ApplicationSummary } from "./ApplicationSummary";
 import { ExperienceForm } from "./ExperienceForm";
+import { ReviewSheet } from "./ReviewSheet";
 
 type Example = {
   id: string;
@@ -180,7 +187,7 @@ export function ExperienceSandbox({ standalone = false }: { standalone?: boolean
         </a>
       </nav>
       {current ? (
-        <section key={current.id} className="mx-auto max-w-4xl space-y-5">
+        <section key={current.id} className="mx-auto max-w-6xl space-y-5">
           <a
             className="inline-flex items-center gap-1 text-sm text-brand-700"
             href={reviewing ? "#dashboard" : "#forms"}
@@ -206,40 +213,39 @@ export function ExperienceSandbox({ standalone = false }: { standalone?: boolean
           ) : (
             <>
               {reviewing ? (
-                <div className="space-y-3">
-                  {current.step === "submitted" ? (
-                    <Button onClick={() => update(current, { step: "under_review" })}>Claim review</Button>
-                  ) : current.step === "under_review" ? (
-                    <form
-                      className="space-y-2"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const note = String(new FormData(e.currentTarget).get("note")).trim();
-                        if (note) update(current, { step: "reviewed", note });
-                      }}
-                    >
-                      <label htmlFor="note" className="font-semibold">
-                        Internal assessment
-                      </label>
-                      <Textarea id="note" name="note" required maxLength={4000} />
-                      <div className="flex gap-2">
-                        <Button>Mark reviewed</Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => update(current, { step: "submitted" })}
-                        >
-                          Release to queue
-                        </Button>
-                      </div>
-                    </form>
-                  ) : (
-                    <p className="[overflow-wrap:anywhere]">
-                      <strong>Reviewed: </strong>
-                      {current.note}
-                    </p>
-                  )}
-                </div>
+                <ReviewSheet
+                  sample
+                  id={current.id}
+                  stream={current.stream}
+                  cycle={cycle}
+                  stage={current.step as Stage}
+                  access={current.step === "submitted" ? "available" : "mine"}
+                  answers={current.answers}
+                  files={current.files}
+                  submittedAt={current.date}
+                  signed={(current.stream === "mobility"
+                    ? ["Applicant"]
+                    : ["Applicant", "Home supervisor", "Host supervisor"]
+                  ).map((role) => ({ role, at: current.date }))}
+                  review={parseReview(current.note)}
+                  action={(form) => {
+                    const op = form.get("action");
+                    const note = encodeReview({
+                      assessment: String(form.get("note") ?? "").trim(),
+                      notes: JSON.parse(String(form.get("notes") || "[]")),
+                    });
+                    update(
+                      current,
+                      op === "claim"
+                        ? { step: "under_review" }
+                        : op === "release"
+                          ? { step: "submitted" }
+                          : op === "save"
+                            ? { note }
+                            : { step: "reviewed", note },
+                    );
+                  }}
+                />
               ) : current.step === "signing" ? (
                 <div className="space-y-3">
                   <h2 className="font-semibold">Simulated signatures · Revision {current.revision}</h2>
@@ -295,13 +301,15 @@ export function ExperienceSandbox({ standalone = false }: { standalone?: boolean
               ) : (
                 <p className="font-semibold">Test application submitted.</p>
               )}
-              <ApplicationSummary
-                sample
-                id={current.id}
-                stream={current.stream}
-                files={current.files}
-                answers={current.answers}
-              />
+              {!reviewing && (
+                <ApplicationSummary
+                  sample
+                  id={current.id}
+                  stream={current.stream}
+                  files={current.files}
+                  answers={current.answers}
+                />
+              )}
             </>
           )}
         </section>

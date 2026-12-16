@@ -12,31 +12,38 @@ import { nights } from "@/lib/experience/validation";
 
 export function Funding({ stream, answers }: { stream: Stream; answers: Answers }) {
   const { stipend, travel, housing, total } = amounts(stream, answers);
+  const parts = [
+    ...(stream === "long-term" ? [{ label: "Main award", value: stipend, color: "bg-brand-600" }] : []),
+    ...(stream !== "long-term" || answers.mobility === "Yes"
+      ? [
+          { label: "Accommodation", value: housing, color: "bg-brand-300" },
+          { label: "Travel", value: travel, color: "bg-amber-400" },
+        ]
+      : []),
+  ];
   return (
-    <dl className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg bg-brand-50 p-4 text-sm text-brand-800">
-      {stream === "long-term" && (
-        <div>
-          <dt>Main award</dt>
-          <dd className="font-semibold">{formatCAD(stipend)}</dd>
-        </div>
-      )}
-      {(stream !== "long-term" || answers.mobility === "Yes") && (
-        <>
-          <div>
-            <dt>Travel</dt>
-            <dd className="font-semibold">{formatCAD(travel)}</dd>
-          </div>
-          <div>
-            <dt>Accommodation</dt>
-            <dd className="font-semibold">{formatCAD(housing)}</dd>
-          </div>
-        </>
-      )}
-      <div className="ml-auto">
-        <dt>Total requested (CAD)</dt>
-        <dd className="text-xl font-bold">{formatCAD(total)}</dd>
+    <section className="space-y-2 rounded-lg bg-card p-4 surface-shadow" aria-label="Funding requested">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-xs font-semibold text-muted">Total requested (CAD)</h3>
+        <p className="text-xl font-bold tabular-nums">{formatCAD(total)}</p>
       </div>
-    </dl>
+      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-elevated" aria-hidden>
+        {parts.map((p) =>
+          p.value > 0 ? (
+            <span key={p.label} className={p.color} style={{ width: (p.value / total) * 100 + "%" }} />
+          ) : null,
+        )}
+      </div>
+      <dl className="space-y-1 text-xs">
+        {parts.map((p) => (
+          <div key={p.label} className="flex items-center gap-2">
+            <span className={"size-2 shrink-0 rounded-full " + p.color} aria-hidden />
+            <dt className="text-muted">{p.label}</dt>
+            <dd className="ml-auto font-semibold tabular-nums">{formatCAD(p.value)}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 

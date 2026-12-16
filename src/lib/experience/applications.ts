@@ -31,7 +31,12 @@ export type Question = {
   hint?: string;
 };
 export type Section = { title: string; fields: Question[] };
-export type DocumentSlot = { slot: string; label: string; hint: string; source?: string };
+export type DocumentSlot = {
+  slot: string;
+  label: string;
+  hint: string;
+  source?: string;
+};
 const field = (
   id: string,
   label: string,
@@ -367,6 +372,25 @@ export function sections(s: Stream, a: Answers, expansion: boolean): Section[] {
       );
   }
   return groups;
+}
+
+// Applicant steps: consecutive reviewer sections and expense sections share one step.
+// The review sheet numbers the same steps so staff and applicants say "§4" about the same thing.
+export function stepsOf(groups: Section[]) {
+  const steps: { title: string; sections: Section[] }[] = [];
+  for (const g of groups) {
+    const title = /reviewer/i.test(g.title)
+      ? "Arm’s-length reviewers"
+      : /^(Mobility request|Placement expenses|Proposed accommodation|Rental and cost sharing|Stay details|Travel to and from)/.test(
+            g.title,
+          )
+        ? "Travel and accommodation"
+        : g.title;
+    const last = steps.at(-1);
+    if (last?.title === title) last.sections.push(g);
+    else steps.push({ title, sections: [g] });
+  }
+  return steps;
 }
 
 export function documents(s: Stream, a: Answers): DocumentSlot[] {

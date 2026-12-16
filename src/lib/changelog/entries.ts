@@ -23,6 +23,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    title: "EXPERIENCE applications: guided steps and a review sheet",
+    body: "Knowledge Exchange and Mobility applicants now fill in one step at a time, with a numbered step list that ticks off as they go, a word meter under every essay and their funding request drawn as one bar beside the form. Staff review on a **review sheet**: the whole application as numbered sections, numbered notes pinned beside the passages they're about, and a file card with signatures, documents and conflict status next to the assessment.",
+    kind: "improvement",
+    visibleTo: ADMINS,
+    daysAgo: 0,
+  },
+  {
     title: "Symposium: Event apps compared",
     body: "A new **Event apps** tab under 2026 Symposium puts Luma (where the Symposium registers today), the portal's own registration and **Fourwaves** side by side: what each does, what it costs, and the Fourwaves ideas worth borrowing for the Symposium and Training Week. Every claim links to a numbered source.",
     kind: "feature",

@@ -2852,6 +2852,16 @@ export const TOUR_STEPS: TourStep[] = [
     placement: "center",
     since: "2026.12.01a",
   },
+  // ─── EXPERIENCE review sheet (Dec 2026) ──────────────────────────
+  {
+    id: "admin.experience-review-sheet",
+    title: "New: EXPERIENCE review sheet",
+    body: "Open any Knowledge Exchange or Mobility application to review it as numbered sections. Add a numbered note beside any passage, then finish with your assessment. Try it safely in **Test applications** first.",
+    placement: "center",
+    roles: ["admin", "superadmin"],
+    cta: { label: "Open test applications", href: "/admin/workspace/knowledge-exchange/test" },
+    since: "2026.12.15a",
+  },
   // ─── Event apps compared (Dec 2026) ──────────────────────────────
   {
     id: "admin.symposium-event-apps",

@@ -8,6 +8,7 @@ import {
   pageSize,
   reviewAccess,
   queueStages,
+  encodeReview,
   type Stage,
   type Pipeline,
   type QueuePage,
@@ -100,10 +101,15 @@ export async function applicationsPage(user: Reviewer, filters: unknown): Promis
 export async function recordReview(user: Reviewer, form: FormData) {
   if (!user.admin) throw new Error("Forbidden");
   const id = String(form.get("id"));
-  const op = z.enum(["claim", "release", "complete"]).parse(form.get("action"));
-  const note = String(form.get("note") ?? "").trim();
-  if (op === "complete" && (!note || note.length > 4000))
+  const op = z.enum(["claim", "release", "save", "complete"]).parse(form.get("action"));
+  const assessment = String(form.get("note") ?? "").trim();
+  if (assessment.length > 4000 || (op === "complete" && !assessment))
     throw new Error("Enter a review note of up to 4,000 characters.");
+  const notes = z
+    .array(z.object({ field: z.string().max(80), text: z.string().trim().min(1).max(1000) }))
+    .max(40)
+    .parse(JSON.parse(String(form.get("notes") || "[]")));
+  const note = encodeReview({ assessment, notes });
   await prisma.$transaction(async (tx) => {
     const where = {
       id,
@@ -124,7 +130,9 @@ export async function recordReview(user: Reviewer, form: FormData) {
           ? { status: "under_review", reviewedBy: user.id }
           : op === "release"
             ? { status: "submitted", reviewedBy: null }
-            : { status: "reviewed", reviewNote: note, reviewedAt: new Date() },
+            : op === "save"
+              ? { reviewNote: note }
+              : { status: "reviewed", reviewNote: note, reviewedAt: new Date() },
     });
     if (result.count !== 1) throw new Error("Review unavailable. Reload the application.");
     await tx.auditLog.create({

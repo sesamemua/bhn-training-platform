@@ -57,3 +57,22 @@ export function reviewAccess(
   if (item.status === "under_review" && item.reviewedBy === user.id) return "mine";
   return "unavailable";
 }
+
+// Numbered notes live beside the assessment in reviewNote, so the schema stays unchanged.
+// Plain text from before review notes reads as an assessment with no notes.
+export type ReviewNote = { field: string; text: string };
+export type Review = { assessment: string; notes: ReviewNote[] };
+export function parseReview(raw: string | null | undefined): Review {
+  try {
+    const value = JSON.parse(raw ?? "");
+    if (value?.v === 1)
+      return {
+        assessment: String(value.assessment ?? ""),
+        notes: (Array.isArray(value.notes) ? value.notes : []).filter(
+          (n: ReviewNote) => typeof n?.field === "string" && typeof n?.text === "string",
+        ),
+      };
+  } catch {}
+  return { assessment: raw ?? "", notes: [] };
+}
+export const encodeReview = ({ assessment, notes }: Review) => JSON.stringify({ v: 1, assessment, notes });
