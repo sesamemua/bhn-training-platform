@@ -64,7 +64,7 @@ export function ReviewSheet(p: Props) {
 
   return (
     <div className="space-y-4">
-      <header className="rounded-lg bg-brand-600 px-5 py-4 text-white surface-shadow">
+      <header className="bg-brand-600 bg-linear-to-r from-black/25 to-transparent px-5 py-4 text-white">
         <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/70">
           Review · {queueStages[p.stage]}
         </p>
@@ -73,11 +73,11 @@ export function ReviewSheet(p: Props) {
           {titles[p.stream]} · {p.cycle} · {p.answers.home || p.answers.site}
         </p>
       </header>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
-        <article className="min-w-0 space-y-6 rounded-lg bg-card p-5 surface-shadow [overflow-wrap:anywhere]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-0">
+        <article className="min-w-0 space-y-5 [overflow-wrap:anywhere] lg:pr-6">
           {steps.map((s, i) => (
-            <section key={s.title} className="space-y-1">
-              <h2 className="mb-2 text-sm font-bold">
+            <section key={s.title}>
+              <h2 className="mb-1 border-t border-line-strong bg-linear-to-r from-elevated to-transparent px-2 py-1.5 text-sm font-bold">
                 <span className="mr-2 font-mono text-muted">§{i + 1}</span>
                 {s.title}
               </h2>
@@ -90,14 +90,11 @@ export function ReviewSheet(p: Props) {
                     const n = numbered.indexOf(f.id) + 1;
                     const long = f.type === "textarea";
                     return (
-                      <div
-                        key={f.id}
-                        className="group grid gap-2 lg:grid-cols-[minmax(0,1fr)_13rem] lg:gap-5"
-                      >
+                      <div key={f.id} className="group grid lg:grid-cols-[minmax(0,1fr)_13rem]">
                         <div
                           className={
-                            "rounded-md px-2 py-1.5 " +
-                            (note ? "bg-amber-50" : "") +
+                            "px-2 py-1.5 lg:mr-5 " +
+                            (note ? "bg-linear-to-r from-amber-50 to-transparent" : "") +
                             (long
                               ? ""
                               : " sm:grid sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-start sm:gap-3")
@@ -105,7 +102,7 @@ export function ReviewSheet(p: Props) {
                         >
                           <p className="flex items-center gap-2 text-xs text-muted">
                             {note && (
-                              <span className="grid size-4 shrink-0 place-items-center rounded-full bg-amber-400 text-[10px] font-bold text-white">
+                              <span className="grid size-4 shrink-0 place-items-center bg-amber-400 text-[10px] font-bold text-white">
                                 {n}
                               </span>
                             )}
@@ -120,11 +117,11 @@ export function ReviewSheet(p: Props) {
                             {f.type === "check" && value === "yes" ? "Confirmed" : value}
                           </p>
                         </div>
-                        <div>
+                        <div className="pb-1.5 pl-2 lg:border-l lg:border-line-strong lg:pl-4 lg:pt-1.5">
                           {note ? (
-                            <div className="relative rounded-md bg-amber-50 p-2 text-sm lg:before:absolute lg:before:right-full lg:before:top-3 lg:before:w-5 lg:before:border-t lg:before:border-dashed lg:before:border-amber-400">
+                            <div className="relative bg-linear-to-r from-amber-50 to-transparent px-2 py-1.5 text-sm lg:before:absolute lg:before:right-full lg:before:top-3 lg:before:w-9 lg:before:border-t lg:before:border-dashed lg:before:border-amber-400">
                               <p className="mb-1 flex items-center gap-2 text-[10px] font-bold text-amber-800">
-                                <span className="grid size-4 place-items-center rounded-full bg-amber-400 text-white">
+                                <span className="grid size-4 place-items-center bg-amber-400 text-white">
                                   {n}
                                 </span>
                                 Note
@@ -156,7 +153,7 @@ export function ReviewSheet(p: Props) {
                             editing && (
                               <button
                                 type="button"
-                                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-subtle opacity-0 group-hover:opacity-100 hover:bg-elevated hover:text-fg focus:opacity-100"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] text-subtle opacity-0 group-hover:opacity-100 hover:bg-elevated hover:text-fg focus:opacity-100"
                                 onClick={() => setNote(f.id, "")}
                               >
                                 <Plus size={12} /> Note
@@ -172,10 +169,12 @@ export function ReviewSheet(p: Props) {
           ))}
           {p.children}
         </article>
-        <aside className="space-y-4 lg:sticky lg:top-4">
+        <aside className="divide-y divide-line border-t border-line-strong lg:sticky lg:top-4 lg:border-l lg:border-t-0 lg:pl-5 [&>*]:py-4 lg:[&>*:first-child]:pt-0">
           <Funding stream={p.stream} answers={p.answers} />
-          <section className="space-y-2 rounded-lg bg-card p-4 text-xs surface-shadow">
-            <h3 className="font-semibold text-muted">File</h3>
+          <section className="space-y-2 text-xs">
+            <h3>
+              <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-muted">File</span>
+            </h3>
             <dl className="space-y-1.5">
               <div className="flex justify-between gap-2">
                 <dt className="text-muted">Submitted</dt>
@@ -225,7 +224,7 @@ export function ReviewSheet(p: Props) {
                       )}
                       <span
                         className={
-                          "rounded-full px-2 text-[10px] font-bold " +
+                          "px-1.5 text-[10px] font-bold " +
                           (name ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-800")
                         }
                       >
@@ -237,7 +236,7 @@ export function ReviewSheet(p: Props) {
               </ul>
             )}
           </section>
-          <section className="space-y-3 rounded-lg bg-card p-4 surface-shadow">
+          <section className="space-y-3">
             {hidden ? (
               <p className="text-sm">
                 You can&apos;t review this application: you are the applicant or one of its supervisors.
@@ -267,7 +266,10 @@ export function ReviewSheet(p: Props) {
                   name="notes"
                   value={JSON.stringify(notes.filter((n) => n.text.trim()))}
                 />
-                <label htmlFor="note" className="block text-xs font-semibold text-muted">
+                <label
+                  htmlFor="note"
+                  className="block text-[10px] font-bold uppercase tracking-[0.22em] text-muted"
+                >
                   Assessment
                 </label>
                 <Textarea

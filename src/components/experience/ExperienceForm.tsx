@@ -179,10 +179,10 @@ export function ExperienceForm({
   const meter = (value: string, words: number) => {
     const used = wordsIn(value);
     return (
-      <span className="mt-1 block h-1 overflow-hidden rounded-full bg-elevated" aria-hidden>
+      <span className="mt-1 block h-0.5 overflow-hidden bg-elevated" aria-hidden>
         <span
           className={
-            "block h-full rounded-full " +
+            "block h-full " +
             (used > words ? "bg-rose-500" : used > words * 0.9 ? "bg-amber-400" : "bg-brand-500")
           }
           style={{ width: Math.min(100, (used / words) * 100) + "%" }}
@@ -211,7 +211,7 @@ export function ExperienceForm({
             ? "Four or six months at another institution. Include a Mobility request here if needed."
             : "For an EXPERIENCE internship. For Knowledge Exchange, request travel and accommodation directly in your exchange application."}
       </p>
-      <div className="sticky top-0 z-10 mt-5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card p-3 surface-shadow">
+      <div className="sticky top-0 z-10 mt-5 flex flex-wrap items-center justify-between gap-2 border-y border-line-strong bg-bg bg-linear-to-r from-brand-50 to-transparent px-3 py-2">
         <span className="text-sm font-medium" role="status">
           {message || (record.revision ? "Saved draft" : "New application")}
         </span>
@@ -219,10 +219,10 @@ export function ExperienceForm({
           <Save size={16} /> Save draft
         </Button>
       </div>
-      <div className="mt-5 grid gap-5 lg:grid-cols-[13rem_minmax(0,1fr)_16rem] lg:items-start">
+      <div className="mt-5 grid lg:grid-cols-[13rem_minmax(0,1fr)_16rem] lg:items-start">
         <nav
           aria-label="Application steps"
-          className="rounded-lg bg-card p-3 surface-shadow lg:sticky lg:top-20"
+          className="border-b border-line-strong pb-4 lg:sticky lg:top-20 lg:border-b-0 lg:pr-4"
         >
           <p className="mb-2 flex items-center justify-between text-xs text-muted">
             <span>Steps</span>
@@ -230,9 +230,9 @@ export function ExperienceForm({
               {doneCount} of {steps.length - 1} done
             </span>
           </p>
-          <span className="mb-3 block h-1 overflow-hidden rounded-full bg-elevated" aria-hidden>
+          <span className="mb-3 block h-0.5 overflow-hidden bg-elevated" aria-hidden>
             <span
-              className="block h-full rounded-full bg-brand-600"
+              className="block h-full bg-brand-600"
               style={{ width: (doneCount / (steps.length - 1)) * 100 + "%" }}
             />
           </span>
@@ -247,23 +247,23 @@ export function ExperienceForm({
                     aria-current={i === at ? "step" : undefined}
                     onClick={() => go(s.title)}
                     className={
-                      "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs " +
-                      (i === at ? "bg-brand-50 font-semibold text-brand-800" : "hover:bg-elevated")
+                      "flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs " +
+                      (i === at
+                        ? "bg-linear-to-r from-brand-50 to-transparent font-semibold text-brand-800"
+                        : "hover:bg-linear-to-r hover:from-elevated hover:to-transparent")
                     }
                   >
                     <span
                       className={
-                        "grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold " +
-                        (done ? "bg-brand-600 text-white" : "bg-elevated text-muted")
+                        "w-5 shrink-0 font-mono text-[10px] font-bold tabular-nums " +
+                        (done ? "text-brand-600" : "text-muted")
                       }
                     >
-                      {done ? <Check size={11} aria-label="Done" /> : i + 1}
+                      {done ? <Check size={13} aria-label="Done" /> : String(i + 1).padStart(2, "0")}
                     </span>
                     <span className="min-w-0 flex-1">{s.title}</span>
                     {issues > 0 && (
-                      <span className="rounded-full bg-rose-50 px-1.5 text-[10px] font-bold text-rose-800">
-                        {issues}
-                      </span>
+                      <span className="bg-rose-50 px-1.5 text-[10px] font-bold text-rose-800">{issues}</span>
                     )}
                   </button>
                 </li>
@@ -271,18 +271,23 @@ export function ExperienceForm({
             })}
           </ol>
         </nav>
-        <fieldset disabled={busy} className="min-w-0 rounded-lg bg-card p-5 surface-shadow">
-          <p className="text-xs font-semibold text-muted">
-            Step {at + 1} of {steps.length}
+        <fieldset disabled={busy} className="min-w-0 py-4 lg:border-x lg:border-line-strong lg:px-6 lg:py-0">
+          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-muted">
+            Step {String(at + 1).padStart(2, "0")} / {String(steps.length).padStart(2, "0")}
           </p>
-          <h2 id="step-title" tabIndex={-1} className="mb-4 text-xl font-bold outline-none">
+          <h2 id="step-title" tabIndex={-1} className="text-xl font-bold outline-none">
             {step.title}
           </h2>
+          <span className="mb-5 mt-2 block h-px bg-linear-to-r from-brand-600 to-transparent" aria-hidden />
           {steps.map((s, i) => (
             <div key={s.title} hidden={i !== at} className="space-y-6">
               {s.sections.map(({ title, fields }) => (
                 <section key={title}>
-                  {title !== s.title && <h3 className="mb-3 font-semibold">{title}</h3>}
+                  {title !== s.title && (
+                    <h3 className="mb-3 border-t border-line bg-linear-to-r from-elevated to-transparent px-2 py-1.5 font-semibold">
+                      {title}
+                    </h3>
+                  )}
                   {title === "Proposed accommodation" && (
                     <p className="mb-3 text-sm text-muted">
                       Use reasonable, pre-approved accommodation. Travel and housing limits cannot be
@@ -479,7 +484,7 @@ export function ExperienceForm({
                             <input
                               key={record.revision + ":" + String(!!file)}
                               id={d.slot}
-                              className="w-full scroll-mt-24 text-sm file:mr-3 file:rounded-md file:bg-brand-50 file:px-3 file:py-2 file:text-brand-800"
+                              className="w-full scroll-mt-24 text-sm file:mr-3 file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-brand-800"
                               type="file"
                               accept="application/pdf"
                               onChange={(e) => {
@@ -549,16 +554,18 @@ export function ExperienceForm({
             )}
           </div>
         </fieldset>
-        <aside className="space-y-4">
+        <aside className="divide-y divide-line border-t border-line-strong lg:border-t-0 lg:pl-5 [&>*]:py-4 lg:[&>*:first-child]:pt-0">
           <Funding stream={stream} answers={answers} />
-          <section className="space-y-2 rounded-lg bg-card p-4 surface-shadow">
-            <h3 className="text-xs font-semibold text-muted">Who signs, in order</h3>
+          <section className="space-y-2">
+            <h3>
+              <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-muted">
+                Who signs, in order
+              </span>
+            </h3>
             <ol className="space-y-1.5 text-sm">
               {signers.map(([role, email], i) => (
                 <li key={role} className="flex items-center gap-2">
-                  <span className="grid size-5 shrink-0 place-items-center rounded-full bg-elevated text-[10px] font-bold text-muted">
-                    {i + 1}
-                  </span>
+                  <span className="w-5 shrink-0 font-mono text-[10px] font-bold text-muted">{i + 1}</span>
                   <span className="min-w-0">
                     <span className="block text-xs font-medium">{role}</span>
                     <span className="block truncate text-[11px] text-subtle">
@@ -570,8 +577,12 @@ export function ExperienceForm({
             </ol>
           </section>
           {slots.length > 0 && (
-            <section className="space-y-2 rounded-lg bg-card p-4 surface-shadow">
-              <h3 className="text-xs font-semibold text-muted">Documents</h3>
+            <section className="space-y-2">
+              <h3>
+                <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-muted">
+                  Documents
+                </span>
+              </h3>
               <ul className="space-y-1.5">
                 {slots.map((d) => (
                   <li key={d.slot}>
@@ -583,7 +594,7 @@ export function ExperienceForm({
                       <span className="min-w-0">{d.label}</span>
                       <span
                         className={
-                          "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold " +
+                          "shrink-0 px-1.5 py-0.5 text-[10px] font-bold " +
                           (attached.includes(d.slot)
                             ? "bg-emerald-50 text-emerald-800"
                             : "bg-slate-100 text-slate-700")

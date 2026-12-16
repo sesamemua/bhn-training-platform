@@ -136,14 +136,14 @@ export function ExperienceSandbox({ standalone = false }: { standalone?: boolean
     return { stream, open: false, cycle, counts };
   });
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-5 p-4 text-fg sm:p-7">
+    <main className="flat-ui mx-auto w-full max-w-6xl space-y-5 p-4 text-fg sm:p-7">
       {standalone && (
         <div className="flex items-center gap-2 text-lg font-semibold">
           <LogoMark />
           BHN Portal <span className="text-sm font-medium text-muted">/ EXPERIENCE</span>
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-950">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-y border-amber-300 bg-linear-to-r from-amber-50 to-transparent px-4 py-2 text-sm text-amber-950">
         <span>
           <FlaskConical className="mr-2 inline" size={16} />
           <b>Test only.</b> Use fictional details. No emails, uploads or real submissions. Refresh resets the
@@ -334,14 +334,14 @@ export function ExperienceSandbox({ standalone = false }: { standalone?: boolean
       ) : (
         <>
           <h1 className="text-2xl font-bold">Test an EXPERIENCE application</h1>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid border-y border-line-strong md:grid-cols-3 md:divide-x md:divide-line-strong">
             {items.slice(0, 3).map((r) => {
               const Icon = icon[r.stream];
               return (
                 <a
                   key={r.id}
                   href={"#" + r.stream}
-                  className="group flex flex-col items-start gap-3 rounded-lg border border-line bg-card p-5 transition-colors hover:border-brand-500"
+                  className="group flex flex-col items-start gap-3 border-b border-line p-5 transition-colors last:border-b-0 hover:bg-linear-to-b hover:from-brand-50 hover:to-transparent md:border-b-0"
                 >
                   <Icon size={24} className="text-brand-700" />
                   <h2 className="text-lg font-semibold">{titles[r.stream]}</h2>

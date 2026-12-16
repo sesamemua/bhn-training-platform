@@ -55,13 +55,13 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
     });
     if (!view)
       return (
-        <main className="mx-auto max-w-xl p-8">
+        <main className="flat-ui mx-auto max-w-xl p-8">
           This signing request is expired, completed or no longer current.
         </main>
       );
     const { full, placement, ...details } = view;
     return (
-      <main className="mx-auto max-w-3xl space-y-6 px-5 py-8 text-fg">
+      <main className="flat-ui mx-auto max-w-3xl space-y-6 px-5 py-8 text-fg">
         <Logo />
         <h1 className="text-2xl font-bold">{titles[stream]}</h1>
         {full ? (
@@ -82,7 +82,7 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
     );
   }
   return (
-    <main className="mx-auto min-h-screen w-full max-w-4xl px-5 py-8 text-fg sm:px-10">
+    <main className="flat-ui mx-auto min-h-screen w-full max-w-6xl px-5 py-8 text-fg sm:px-10">
       <Logo />
       <p className="mb-1 mt-10 text-sm font-semibold text-brand-700">EXPERIENCE</p>
       <h1 className="mb-6 text-3xl font-bold">{titles[stream]}</h1>

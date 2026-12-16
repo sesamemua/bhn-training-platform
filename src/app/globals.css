@@ -5042,3 +5042,32 @@ h1, h2, h3 {
   --report-sector-other: #b26938;
   --report-sector-public: #936384;
 }
+
+/* EXPERIENCE applications (R, 2026-12-16: no rounded boxes). Inside .flat-ui every corner is
+   square, areas are set off by straight hairlines and soft gradients, and fields are underlined.
+   Unlayered on purpose so it wins over the rounded utilities of shared components. */
+.flat-ui,
+.flat-ui *,
+.flat-ui *::before,
+.flat-ui *::after,
+.flat-ui ::file-selector-button {
+  border-radius: 0;
+}
+.flat-ui :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) {
+  border-width: 0 0 1px;
+  border-color: var(--line-strong, var(--line));
+  background-color: transparent;
+  box-shadow: none;
+}
+.flat-ui :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select) {
+  padding-left: 0;
+}
+.flat-ui textarea {
+  background-image: linear-gradient(to bottom, var(--elevated), transparent);
+  padding-inline: 0.5rem;
+}
+.flat-ui :is(input, select, textarea):focus-visible {
+  outline: none;
+  border-bottom-color: var(--brand-600);
+  box-shadow: 0 1px 0 var(--brand-600);
+}

@@ -16,7 +16,7 @@ export default async function IntakeWindows() {
     streams.map(async (stream) => ({ stream, range: windowFor(stream), ...(await intake(stream)) })),
   );
   return (
-    <main className="mx-auto max-w-4xl space-y-4 p-5">
+    <main className="flat-ui mx-auto max-w-4xl space-y-4 p-5">
       <Link href={adminPath} className="text-sm text-brand-700 underline">
         EXPERIENCE dashboard
       </Link>

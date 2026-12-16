@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Field";
-import { DSStat, DSStatGrid } from "@/components/design-system/DSStatGrid";
 import { adminPath, titles, formatCAD } from "@/lib/experience/applications";
 import {
   initialFilters,
@@ -54,37 +53,51 @@ export function AdminDashboard({ pipelines, initial, loadAction, preview }: Prop
   const pages = Math.ceil(results.total / pageSize);
   return (
     <div className="min-w-0 space-y-6">
-      <DSStatGrid>
-        <DSStat
-          icon={<FilePenLine size={15} />}
-          label="In progress"
-          value={count("draft") + count("signing")}
-          help={count("draft") + " drafts · " + count("signing") + " signing"}
-        />
-        <DSStat
-          icon={<Inbox size={15} />}
-          label="Submitted"
-          value={count("submitted")}
-          help="Awaiting a reviewer"
-          tone="amber"
-          accent="brand"
-        />
-        <DSStat
-          icon={<ClipboardCheck size={15} />}
-          label="Under review"
-          value={count("under_review")}
-          help="Assigned to staff"
-          tone="violet"
-        />
-        <DSStat
-          icon={<CheckCircle2 size={15} />}
-          label="Reviewed"
-          value={count("reviewed")}
-          help="Assessment complete"
-          tone="emerald"
-        />
-      </DSStatGrid>
-      <section aria-label="Filter by stream" className="grid gap-2 md:grid-cols-3">
+      <dl className="grid grid-cols-2 border-y border-line-strong sm:grid-cols-4 sm:divide-x sm:divide-line-strong">
+        {[
+          {
+            icon: <FilePenLine size={14} />,
+            label: "In progress",
+            value: count("draft") + count("signing"),
+            help: count("draft") + " drafts · " + count("signing") + " signing",
+            tone: "text-fg",
+          },
+          {
+            icon: <Inbox size={14} />,
+            label: "Submitted",
+            value: count("submitted"),
+            help: "Awaiting a reviewer",
+            tone: "text-amber-700",
+          },
+          {
+            icon: <ClipboardCheck size={14} />,
+            label: "Under review",
+            value: count("under_review"),
+            help: "Assigned to staff",
+            tone: "text-violet-700",
+          },
+          {
+            icon: <CheckCircle2 size={14} />,
+            label: "Reviewed",
+            value: count("reviewed"),
+            help: "Assessment complete",
+            tone: "text-emerald-700",
+          },
+        ].map((stat) => (
+          <div key={stat.label} className="bg-linear-to-b from-elevated/60 to-transparent px-4 py-3">
+            <dt className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-muted">
+              {stat.icon}
+              {stat.label}
+            </dt>
+            <dd className={"text-2xl font-bold tabular-nums " + stat.tone}>{stat.value}</dd>
+            <dd className="text-xs text-subtle">{stat.help}</dd>
+          </div>
+        ))}
+      </dl>
+      <section
+        aria-label="Filter by stream"
+        className="grid border-b border-line-strong md:grid-cols-3 md:divide-x md:divide-line-strong"
+      >
         {pipelines.map(({ stream, counts, open, cycle }) => {
           const active = filters.stream === stream;
           return (
@@ -94,8 +107,10 @@ export function AdminDashboard({ pipelines, initial, loadAction, preview }: Prop
               aria-pressed={active}
               disabled={pending}
               className={
-                "flex min-w-0 flex-col gap-2 rounded-lg border p-3 text-left text-sm transition-colors hover:border-brand-500 " +
-                (active ? "border-brand-600 bg-brand-50 text-brand-900" : "border-line bg-card")
+                "flex min-w-0 flex-col gap-2 border-b-2 p-3 text-left text-sm transition-colors hover:border-b-brand-500 " +
+                (active
+                  ? "border-b-brand-600 bg-linear-to-b from-brand-50 to-transparent text-brand-900"
+                  : "border-b-transparent")
               }
               onClick={() => filter({ stream: active ? "" : stream })}
             >
@@ -103,7 +118,7 @@ export function AdminDashboard({ pipelines, initial, loadAction, preview }: Prop
                 <strong className="max-w-52">{titles[stream]}</strong>
                 <span
                   className={
-                    "rounded-full px-2 py-0.5 text-xs font-medium " +
+                    "px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider " +
                     (open ? "bg-emerald-100 text-emerald-900" : "bg-raised text-muted")
                   }
                 >
@@ -188,7 +203,7 @@ export function AdminDashboard({ pipelines, initial, loadAction, preview }: Prop
         )}
         {error && <p role="alert">Could not refresh the queue. Try again.</p>}
         <div aria-busy={pending} className="divide-y divide-line border-y border-line">
-          <div className="hidden grid-cols-[1.3fr_1.25fr_1fr_1fr_1fr] gap-3 bg-raised px-3 py-2 text-xs font-semibold text-muted lg:grid">
+          <div className="hidden grid-cols-[1.3fr_1.25fr_1fr_1fr_1fr] gap-3 bg-linear-to-r from-elevated to-transparent px-3 py-2 text-[10px] font-bold uppercase tracking-[0.22em] text-muted lg:grid">
             <span>Applicant</span>
             <span>Stream</span>
             <span>Received</span>
@@ -221,7 +236,7 @@ export function AdminDashboard({ pipelines, initial, loadAction, preview }: Prop
               <span className="col-span-2 flex items-center justify-between gap-2 lg:col-span-1">
                 <span
                   className={
-                    "rounded-full px-2 py-1 text-xs font-medium " +
+                    "px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider " +
                     (r.stage === "reviewed"
                       ? "bg-emerald-100 text-emerald-900"
                       : r.stage === "under_review"

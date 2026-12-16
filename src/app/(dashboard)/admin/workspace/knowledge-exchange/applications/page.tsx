@@ -37,7 +37,7 @@ export default async function ExperienceQueue({ searchParams }: { searchParams: 
     const current = item.signoffs.filter((row) => row.revision === item.revision && row.signedAt);
     const stage = item.status as Stage;
     return (
-      <main className="mx-auto max-w-6xl space-y-4 p-4 sm:p-5">
+      <main className="flat-ui mx-auto max-w-6xl space-y-4 p-4 sm:p-5">
         <Link className="text-sm text-brand-700 underline" href={adminPath}>
           All applications
         </Link>
@@ -83,7 +83,7 @@ export default async function ExperienceQueue({ searchParams }: { searchParams: 
   }
   const [pipelines, initial] = await Promise.all([pipeline(user), applicationsPage(user, initialFilters)]);
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6">
+    <main className="flat-ui mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold text-brand-700">EXPERIENCE</p>
@@ -99,7 +99,7 @@ export default async function ExperienceQueue({ searchParams }: { searchParams: 
           </Link>
           <Link
             href="/admin/workspace/knowledge-exchange/test"
-            className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-4 py-2 text-white"
+            className="inline-flex items-center gap-2 bg-brand-600 px-4 py-2 text-white"
           >
             <FlaskConical size={16} />
             Test applications

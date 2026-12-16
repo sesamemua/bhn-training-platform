@@ -117,7 +117,7 @@ export function Attestation({
   }
   return (
     <section
-      className="mt-6 space-y-3 rounded-lg border border-line bg-card p-4 text-sm"
+      className="mt-6 space-y-3 border-y border-line bg-linear-to-b from-elevated to-transparent p-4 text-sm"
       aria-labelledby="protected-heading"
     >
       <h2 className="flex items-center gap-2 font-bold text-base" id="protected-heading">
@@ -165,7 +165,7 @@ export function Attestation({
                 id="protected-pdf"
                 type="file"
                 autoComplete="off"
-                className="block w-full file:mr-3 file:rounded-md file:bg-brand-50 file:px-3 file:py-2 file:text-brand-800"
+                className="block w-full file:mr-3 file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-brand-800"
                 accept="application/pdf,.pdf"
                 onChange={(event) => {
                   setPdf(event.target.files?.[0]);

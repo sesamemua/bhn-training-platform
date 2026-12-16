@@ -22,12 +22,19 @@ export function Funding({ stream, answers }: { stream: Stream; answers: Answers 
       : []),
   ];
   return (
-    <section className="space-y-2 rounded-lg bg-card p-4 surface-shadow" aria-label="Funding requested">
+    <section
+      className="space-y-2 border-t-2 border-brand-600 bg-linear-to-b from-brand-50 to-transparent px-3 pb-3 pt-2.5"
+      aria-label="Funding requested"
+    >
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-xs font-semibold text-muted">Total requested (CAD)</h3>
+        <h3>
+          <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-muted">
+            Total requested (CAD)
+          </span>
+        </h3>
         <p className="text-xl font-bold tabular-nums">{formatCAD(total)}</p>
       </div>
-      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-elevated" aria-hidden>
+      <div className="flex h-1.5 gap-px overflow-hidden bg-elevated" aria-hidden>
         {parts.map((p) =>
           p.value > 0 ? (
             <span key={p.label} className={p.color} style={{ width: (p.value / total) * 100 + "%" }} />
@@ -37,7 +44,7 @@ export function Funding({ stream, answers }: { stream: Stream; answers: Answers 
       <dl className="space-y-1 text-xs">
         {parts.map((p) => (
           <div key={p.label} className="flex items-center gap-2">
-            <span className={"size-2 shrink-0 rounded-full " + p.color} aria-hidden />
+            <span className={"h-0.5 w-3 shrink-0 " + p.color} aria-hidden />
             <dt className="text-muted">{p.label}</dt>
             <dd className="ml-auto font-semibold tabular-nums">{formatCAD(p.value)}</dd>
           </div>

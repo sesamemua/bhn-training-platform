@@ -24,7 +24,7 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     title: "EXPERIENCE applications: guided steps and a review sheet",
-    body: "Knowledge Exchange and Mobility applicants now fill in one step at a time, with a numbered step list that ticks off as they go, a word meter under every essay and their funding request drawn as one bar beside the form. Staff review on a **review sheet**: the whole application as numbered sections, numbered notes pinned beside the passages they're about, and a file card with signatures, documents and conflict status next to the assessment.",
+    body: "Knowledge Exchange and Mobility applicants now fill in one step at a time, with a numbered step list that ticks off as they go, a word meter under every essay and their funding request drawn as one bar beside the form. Staff review on a **review sheet**: the whole application as numbered sections, numbered notes pinned beside the passages they're about, and a file card with signatures, documents and conflict status next to the assessment. Every EXPERIENCE screen now uses square corners, with areas set off by straight lines and soft gradients and underlined fields instead of rounded boxes.",
     kind: "improvement",
     visibleTo: ADMINS,
     daysAgo: 0,
