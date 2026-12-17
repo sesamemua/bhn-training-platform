@@ -2,6 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { streams, isStream, type Answers } from "./applications";
 import { intake } from "./intake";
+import { cycleName } from "./rounds";
 import {
   emptyCounts,
   queueRow,
@@ -45,7 +46,7 @@ export async function pipeline(user: Reviewer): Promise<Pipeline[]> {
       for (const g of groups)
         if (g.stream === stream && Object.hasOwn(counts, g.status))
           counts[g.status as keyof typeof counts] = g._count._all;
-      return { stream, open, cycle, counts };
+      return { stream, open, cycle:cycleName(cycle), counts };
     }),
   );
 }

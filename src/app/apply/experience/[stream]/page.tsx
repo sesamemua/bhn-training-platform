@@ -10,6 +10,7 @@ import { signingView } from "@/lib/experience/signing";
 import { MailboxActions } from "@/components/experience/MailboxActions";
 import { isStream, titles, type Answers } from "@/lib/experience/applications";
 import { intake } from "@/lib/experience/intake";
+import { displayDate } from "@/lib/experience/rounds";
 import { draftDeadline, draftExpired, draftNotice } from "@/lib/experience/draft-policy";
 import { prisma } from "@/lib/prisma";
 
@@ -93,6 +94,9 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
       <Logo />
       <p className="mb-1 mt-10 text-sm font-semibold text-brand-700">EXPERIENCE</p>
       <h1 className="mb-6 text-3xl font-bold">{titles[stream]}</h1>
+      {gate.schedule && gate.enabled && <p className="mb-4 text-sm font-medium">
+        Round {gate.schedule.round} · {displayDate(gate.schedule.startsAt)} to {displayDate(gate.schedule.endsAt)}
+      </p>}
       {application?.submittedAt ? (
         <>
           <p className="mb-6 font-medium">

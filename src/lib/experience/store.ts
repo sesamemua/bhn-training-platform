@@ -107,7 +107,9 @@ export async function persistApplication(stream: Stream, session: string, data: 
     .$transaction(async (tx) => {
       // Serialize intake closure with writes, then check the clock again after processing uploads.
       await tx.$queryRaw`SELECT "key" FROM "PlatformSetting" WHERE "key" = ${gate.key} FOR SHARE`;
-      if (!(await intake(stream, tx)).open) throw new InvalidApplication("Applications are closed.", 403);
+      const locked = await intake(stream, tx);
+      if (!locked.open || locked.cycle !== cycle || locked.key !== gate.key)
+        throw new InvalidApplication("Applications are closed.", 403);
       if (!(await mailbox(stream, session, tx))) throw new InvalidApplication("Session expired.", 403);
       const current = await tx.experienceApplication.findUnique({
         where: { userId_stream_cycle: identity },

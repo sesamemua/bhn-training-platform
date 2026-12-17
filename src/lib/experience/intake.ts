@@ -4,8 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { mailConfigured } from "@/lib/mail";
 import { pathFor, streams, type Stream } from "./applications";
 
-// Operations must separately configure a NEW cycle and a superadmin must then
-// open that exact window. No legacy KE awardee or umbrella program switch applies.
+import { readRound, scheduleKey, within, type Round } from "./rounds";
+
+// Legacy operations-configured windows remain available until a dashboard round is saved.
 const windowSchema = z
   .object({
     cycle: z
@@ -30,19 +31,51 @@ export function windowFor(stream: Stream, raw = process.env.BHN_EXPERIENCE_WINDO
   }
 }
 
-export async function intake(stream: Stream, db: Prisma.TransactionClient = prisma, now = Date.now()) {
-  const w = windowFor(stream);
-  if (!w) return { cycle: "", key: "", open: false, ready: false, expansion: false };
-  const row = await db.platformSetting.findUnique({ where: { key: w.key }, select: { value: true } });
-  const delivery =
-    (process.env.BHN_EXPERIENCE_DELIVERY === "smtp" && mailConfigured()) ||
-    (process.env.NODE_ENV === "test" && process.env.BHN_EXPERIENCE_DELIVERY === "fixture");
-  const ready =
-    delivery &&
+export function deliveryReady() {
+  return (
     (process.env.BHN_EXPERIENCE_MAIL_SECRET?.length ?? 0) >= 32 &&
-    Date.parse(w.startsAt) <= now &&
-    now < Date.parse(w.endsAt);
+    ((process.env.BHN_EXPERIENCE_DELIVERY === "smtp" && mailConfigured()) ||
+      (process.env.NODE_ENV === "test" && process.env.BHN_EXPERIENCE_DELIVERY === "fixture"))
+  );
+}
+
+export async function intake(stream: Stream, db: Prisma.TransactionClient = prisma, now = Date.now()) {
+  const closed = {
+    checkedAt: now,
+    cycle: "",
+    key: "",
+    open: false,
+    ready: false,
+    enabled: false,
+    expansion: false,
+    schedule: null as (Round & { version: string }) | null,
+    unavailable: false,
+  };
+  let schedule;
+  try {
+    schedule = await readRound(db, stream);
+  } catch {
+    return { ...closed, unavailable: true };
+  }
+  if (schedule) {
+    const ready = deliveryReady() && within(schedule, now);
+    return {
+      ...closed,
+      schedule,
+      cycle: "new-round-" + schedule.round,
+      key: scheduleKey(stream),
+      ready,
+      enabled: schedule.enabled,
+      open: ready && schedule.enabled,
+    };
+  }
+  const w = windowFor(stream);
+  if (!w) return closed;
+  const row = await db.platformSetting.findUnique({ where: { key: w.key }, select: { value: true } });
+  const ready = deliveryReady() && within(w, now);
   return {
+    ...closed,
+    enabled: row?.value === "open",
     cycle: w.cycle,
     key: w.key,
     ready,

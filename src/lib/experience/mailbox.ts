@@ -46,8 +46,9 @@ export async function openGate(tx: Prisma.TransactionClient, s: Stream, cycle: s
   const gate = await intake(s, tx);
   if (!gate.open || gate.cycle !== cycle) throw new AccessError("Applications are closed.");
   await tx.$queryRaw`SELECT "key" FROM "PlatformSetting" WHERE "key"=${gate.key} FOR SHARE`;
-  if (!(await intake(s, tx)).open) throw new AccessError("Applications are closed.");
-  return gate;
+  const locked = await intake(s, tx);
+  if (!locked.open || locked.cycle !== cycle || locked.key !== gate.key) throw new AccessError("Applications are closed.");
+  return locked;
 }
 
 async function grantTarget(

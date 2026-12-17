@@ -1,119 +1,118 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Mail, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Field, Input } from "@/components/ui/Field";
-import type { Stream } from "@/lib/experience/applications";
-import { exampleDraft } from "@/lib/experience/example";
-import { draftLifetime, draftNotice, draftDeadline } from "@/lib/experience/draft-policy";
+import type { Answers, FileInfo, Stream } from "@/lib/experience/applications";
 import { ApplicationSummary } from "./ApplicationSummary";
 import { ExperienceForm } from "./ExperienceForm";
 
-type Stage = "start" | "inbox" | "draft" | "review" | "done";
+type Draft = { answers: Answers; revision: number; files: FileInfo[]; attested: boolean };
+const empty = (): Draft => ({ answers: {}, revision: 0, files: [], attested: false });
 
-// No token, network request or persistent storage. The mock link exists only
-// while the inbox is mounted; requesting another resumes the last test save.
-export function ApplicantPreview({ stream }: { stream: Stream }) {
-  const fresh = () => ({ ...exampleDraft(stream), revision: 0, attested: false, deadline: "" });
-  const [saved, setSaved] = useState(fresh);
-  const [stage, setStage] = useState<Stage>("start");
-  const [signed, setSigned] = useState(false);
-  const [linkUntil, setLinkUntil] = useState(0);
-  const [expired, setExpired] = useState(false);
-  const mailbox = saved.answers.email;
+export function ApplicantPreview({ stream, round }: { stream: Stream; round: number }) {
+  const [saved, setSaved] = useState(empty);
+  const [stage, setStage] = useState<"draft" | "review" | "done">("draft");
+  const [confirmed, setConfirmed] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
 
   function reset() {
-    setSaved(fresh());
-    setExpired(false);
-    setSigned(false);
-    setStage("start");
+    setSaved(empty());
+    setConfirmed(false);
+    setError("");
+    setStage("draft");
   }
 
+  async function finish() {
+    if (!confirmed || pending) return;
+    setPending(true);
+    setError("");
+    try {
+      // Only check the current round. Test answers and attachments never leave the tab.
+      const response = await fetch("/api/public/experience/preview/" + stream, {
+        cache: "no-store",
+        credentials: "omit",
+      });
+      if (!response.ok) throw new Error();
+      const status = await response.json();
+      if (status.round !== round || status.active !== true) {
+        setError("This test round has closed or changed. Your answers are still here for review.");
+        return;
+      }
+      setStage("done");
+      window.scrollTo(0, 0);
+    } catch {
+      setError("Could not verify the test deadline. Please try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+  if (stage === "draft")
+    return (
+      <ExperienceForm
+        stream={stream}
+        cycle={"new-round-" + round}
+        expansion={false}
+        initial={saved.answers}
+        revision={saved.revision}
+        files={saved.files}
+        hasAttestation={saved.attested}
+        onTestSave={(answers, prepare, revision, files, attested) => {
+          setSaved({ answers, revision, files, attested });
+          if (prepare) {
+            setStage("review");
+            window.scrollTo(0, 0);
+          }
+        }}
+      />
+    );
   return (
-    <div className="space-y-4 [overflow-wrap:anywhere]">
-      {stage === "start" ? (
-        <section className="max-w-lg space-y-4">
-          <h2 className="text-lg font-semibold">Start or resume an application</h2>
-          <p className="text-sm">{draftNotice}</p>
-          {expired && <p role="status">The test link expired. Request another to continue.</p>}
-          <Field label="Full name"><Input value={saved.answers.name} readOnly /></Field>
-          <Field label="Email"><Input value={mailbox} readOnly /></Field>
-          <Button type="button" onClick={() => {
-            setExpired(false);
-            setLinkUntil(Date.now() + 20 * 60_000);
-            setStage("inbox");
-          }}>
-            <Mail size={16} /> Request test link
-          </Button>
-        </section>
-      ) : stage === "inbox" ? (
-        <section className="max-w-lg space-y-3">
-          <h2 className="text-lg font-semibold">Simulated inbox</h2>
-          <p>To: {mailbox}</p>
-          <p className="text-sm">This one-use test link expires in 20 minutes.</p>
-          <Button type="button" onClick={() => {
-            if (Date.now() >= linkUntil) {
-              setExpired(true);
-              setStage("start");
-            } else {
-              setStage("draft");
-            }
-            setLinkUntil(0);
-          }}>
-            {saved.revision ? "Resume test draft" : "Open test application"} <ArrowRight size={16} />
-          </Button>
-        </section>
-      ) : stage === "done" ? (
-        <section className="space-y-3">
-          <h2 className="text-lg font-semibold">Preview complete</h2>
-          <p role="status">No application was submitted and no supervisors were contacted.</p>
-          <Button type="button" variant="outline" onClick={reset}><RotateCcw size={16} /> Start over</Button>
-        </section>
+    <section className="space-y-5">
+      <h2 className="text-xl font-semibold">
+        {stage === "done" ? "Test application complete" : "Review your application"}
+      </h2>
+      {stage === "done" && (
+        <p role="status">Round {round} · No application was filed and no one was contacted.</p>
+      )}
+      <ApplicationSummary sample stream={stream} id="preview" answers={saved.answers} files={saved.files} />
+      {stage === "done" ? (
+        <Button type="button" variant="outline" onClick={reset}>
+          <RotateCcw size={16} /> Start another test
+        </Button>
       ) : (
         <>
-          {saved.deadline && <p className="text-sm">Example deadline: {draftDeadline(saved.deadline)}</p>}
-          {stage === "draft" ? (
-            <>
-              <Button variant="outline" type="button" onClick={() => setStage("start")}>
-                <Mail size={16} /> {saved.revision ? "Try resuming a saved draft" : "Back to start"}
-              </Button>
-              <ExperienceForm
-                stream={stream}
-                cycle="Preview"
-                expansion={false}
-                initial={saved.answers}
-                revision={saved.revision}
-                files={saved.files}
-                hasAttestation={saved.attested}
-                onTestSave={(answers, prepare, revision, files, attested) => {
-                  setSaved({
-                    answers, revision, files, attested,
-                    deadline: saved.deadline || new Date(Date.now() + draftLifetime).toISOString(),
-                  });
-                  if (prepare) setStage("review");
-                }}
-              />
-            </>
-          ) : (
-            <section className="space-y-4">
-              <h2 className="text-lg font-semibold">Review your test application</h2>
-              <ApplicationSummary sample stream={stream} id="preview" answers={saved.answers} files={saved.files} />
-              <p>{stream === "mobility" ? "Only the applicant signs." :
-                "The applicant signs first. The home and host supervisors then countersign separately."}</p>
-              <div className="flex flex-wrap gap-3">
-                <Button type="button" variant="outline" onClick={() => {
-                  setSigned(false);
-                  setStage("draft");
-                }}>Edit test draft</Button>
-                <Button type="button" onClick={() => signed ? setStage("done") : setSigned(true)}>
-                  {signed ? "Simulate submission" : "Simulate signatures"}
-                </Button>
-              </div>
-            </section>
-          )}
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              disabled={pending}
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
+            />
+            {stream === "mobility"
+              ? "Simulate my signature for this test."
+              : "Simulate my signature and the home and host supervisor signatures for this test."}
+          </label>
+          {error && <p role="alert">{error}</p>}
+          <div className="flex flex-wrap gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={() => {
+                setConfirmed(false);
+                setStage("draft");
+              }}
+            >
+              Edit answers
+            </Button>
+            <Button type="button" disabled={!confirmed} loading={pending} onClick={finish}>
+              Submit test application
+            </Button>
+          </div>
         </>
       )}
-    </div>
+    </section>
   );
 }

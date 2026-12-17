@@ -95,7 +95,7 @@ export default async function ExperienceQueue({ searchParams }: { searchParams: 
             className="inline-flex items-center gap-2 text-brand-700"
           >
             <Calendar size={16} />
-            Intake windows
+            Application rounds
           </Link>
           <Link
             href="/admin/workspace/knowledge-exchange/test"

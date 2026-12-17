@@ -246,7 +246,11 @@ export function ExperienceForm({
               style={{ width: (doneCount / (steps.length - 1)) * 100 + "%" }}
             />
           </span>
-          <ol className="flex flex-wrap gap-1 lg:flex-col">
+          <Select className="lg:hidden" aria-label="Application step" value={step.title}
+            onChange={e=>go(e.target.value)}>
+            {steps.map((s,i)=><option key={s.title} value={s.title}>{i+1}. {s.title}{isDone(s)?" (done)":""}</option>)}
+          </Select>
+          <ol className="hidden gap-1 lg:flex lg:flex-col">
             {steps.map((s, i) => {
               const done = isDone(s);
               const issues = idsOf(s).filter((id) => errors[id]).length;
@@ -285,7 +289,7 @@ export function ExperienceForm({
           <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-muted">
             Step {String(at + 1).padStart(2, "0")} / {String(steps.length).padStart(2, "0")}
           </p>
-          <h2 id="step-title" tabIndex={-1} className="text-xl font-bold outline-none">
+          <h2 id="step-title" tabIndex={-1} className="scroll-mt-24 text-xl font-bold outline-none">
             {step.title}
           </h2>
           <span className="mb-5 mt-2 block h-px bg-linear-to-r from-brand-600 to-transparent" aria-hidden />
@@ -309,7 +313,7 @@ export function ExperienceForm({
                       const value = answers[f.id] ?? "";
                       const common = {
                         id: f.id,
-                        disabled: busy || f.id === "email",
+                        disabled: busy || (!onTestSave && f.id === "email"),
                         required: !f.optional,
                         "aria-invalid": !!errors[f.id],
                         "aria-describedby": errors[f.id] ? f.id + "-error" : undefined,
@@ -421,7 +425,7 @@ export function ExperienceForm({
                   <>
                     <p className="text-sm text-muted">
                       {onTestSave
-                        ? "Sample documents only. Uploads are disabled."
+                        ? "Test PDF, up to 5 MB. Only the filename is used in this tab. Do not select Protected B documents."
                         : "PDF only, up to 5 MB each. Do not include Protected B or research-security documents."}
                     </p>
                     {slots.map((d) => {
@@ -464,48 +468,31 @@ export function ExperienceForm({
                               </Button>
                             </div>
                           )}
-                          {onTestSave ? (
-                            !file && (
-                              <Button
-                                id={d.slot}
-                                size="sm"
-                                type="button"
-                                variant="outline"
-                                onClick={() => {
-                                  setRecord({
-                                    ...record,
-                                    files: [
-                                      ...record.files.filter((f) => f.slot !== d.slot),
-                                      {
-                                        slot: d.slot,
-                                        name: "Sample-" + d.slot + ".pdf",
-                                      },
-                                    ],
-                                  });
-                                  setRemove(remove.filter((slot) => slot !== d.slot));
-                                  setConfirming(false);
-                                  setMessage("Unsaved changes");
-                                }}
-                              >
-                                Attach sample PDF
-                              </Button>
-                            )
-                          ) : (
-                            <input
-                              key={record.revision + ":" + String(!!file)}
-                              id={d.slot}
-                              className="w-full scroll-mt-24 text-sm file:mr-3 file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-brand-800"
-                              type="file"
-                              accept="application/pdf"
-                              onChange={(e) => {
-                                const selected = e.target.files?.[0];
-                                if (!selected) return;
+                          <input
+                            key={record.revision + ":" + String(!!file)}
+                            id={d.slot}
+                            className="w-full scroll-mt-24 text-sm file:mr-3 file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-brand-800"
+                            type="file"
+                            accept="application/pdf"
+                            onChange={(e) => {
+                              const selected = e.target.files?.[0];
+                              if (!selected) return;
+                              if (onTestSave) {
+                                e.target.value = "";
+                                if (!/\.pdf$/i.test(selected.name)||selected.size===0||selected.size>5*1024*1024||
+                                   /attestation|\bstrac\b|risk[ _-]*assessment|mitigation[ _-]*plan/i.test(selected.name)) {
+                                  setMessage("Choose an ordinary test PDF up to 5 MB.");
+                                  return;
+                                }
+                                setRecord({...record,files:[...record.files.filter(f=>f.slot!==d.slot),{slot:d.slot,name:selected.name}]});
+                                setRemove(remove.filter(slot=>slot!==d.slot));
+                              } else {
                                 setUploads({ ...uploads, [d.slot]: selected });
-                                setConfirming(false);
-                                setMessage("Unsaved changes");
-                              }}
-                            />
-                          )}
+                              }
+                              setConfirming(false);
+                              setMessage("Unsaved changes");
+                            }}
+                          />
                           {errors[d.slot] && <p className="text-sm text-rose-600">{errors[d.slot]}</p>}
                         </div>
                       );

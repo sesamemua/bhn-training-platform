@@ -55,7 +55,7 @@ const description = {
 const cycle = "Test cycle";
 
 function sample(stream: Stream, index: number): Example {
-  const { answers, files } = exampleDraft(stream, index);
+  const { answers, files } = index < 3 ? { answers:{}, files:[] } : exampleDraft(stream, index);
   const step = index < 3 ? "draft" : index === 3 ? "submitted" : index === 4 ? "under_review" : "reviewed";
   return {
     stream,
@@ -320,7 +320,7 @@ export function ExperienceSandbox({ standalone = false }: { standalone?: boolean
                     {r.step === "draft"
                       ? r.revision
                         ? "Resume draft"
-                        : "Open sample form"
+                        : "Start blank application"
                       : r.step === "signing"
                         ? "Continue signing"
                         : "View submission"}
