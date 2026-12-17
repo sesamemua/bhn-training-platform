@@ -39,7 +39,7 @@ type Example = {
   stream: Stream;
   answers: Answers;
   files: FileInfo[];
-  attested?: boolean;
+  attestation?: File | null;
   revision: number;
   step: Stage | "draft" | "signing";
   signed: string[];
@@ -116,8 +116,7 @@ export function ExperienceSandbox({ standalone = false }: { standalone?: boolean
       <div className="flex flex-wrap items-center justify-between gap-2 border-y border-amber-300 bg-linear-to-r from-amber-50 to-transparent px-4 py-2 text-sm text-amber-950">
         <span>
           <FlaskConical className="mr-2 inline" size={16} />
-          <b>Test only.</b> Use fictional details. No emails, uploads or real submissions. Refresh resets the
-          test.
+          <b>Test only.</b> Answers and files stay in this tab until you refresh or reset.
         </span>
         <button
           type="button"
@@ -174,9 +173,9 @@ export function ExperienceSandbox({ standalone = false }: { standalone?: boolean
               revision={current.revision}
               files={current.files}
               initial={current.answers}
-              hasAttestation={current.attested}
-              onTestSave={(answers, prepare, revision, files, attested) => {
-                update(current, { answers, revision, files, attested, step: prepare ? "signing" : "draft" });
+              initialTestPdf={current.attestation}
+              onTestSave={(answers, prepare, revision, files, attestation) => {
+                update(current, { answers, revision, files, attestation, step: prepare ? "signing" : "draft" });
                 if (prepare) window.scrollTo(0, 0);
               }}
             />
@@ -247,7 +246,7 @@ export function ExperienceSandbox({ standalone = false }: { standalone?: boolean
                     <Button
                       disabled={current.signed.length !== (current.stream === "mobility" ? 1 : 3)}
                       onClick={() => {
-                        update(current, { step: "submitted", date: new Date().toISOString() });
+                        update(current, { step: "submitted", attestation: null, date: new Date().toISOString() });
                         location.hash = "dashboard";
                       }}
                     >
@@ -259,7 +258,7 @@ export function ExperienceSandbox({ standalone = false }: { standalone?: boolean
                         update(current, {
                           signed: [],
                           step: "draft",
-                          attested: false,
+                          attestation: null,
                           revision: current.revision + 1,
                         })
                       }

@@ -7,8 +7,8 @@ import type { Answers, FileInfo, Stream } from "@/lib/experience/applications";
 import { ApplicationSummary } from "./ApplicationSummary";
 import { ExperienceForm } from "./ExperienceForm";
 
-type Draft = { answers: Answers; revision: number; files: FileInfo[]; attested: boolean };
-const empty = (): Draft => ({ answers: {}, revision: 0, files: [], attested: false });
+type Draft = { answers: Answers; revision: number; files: FileInfo[]; attestation: File | null };
+const empty = (): Draft => ({ answers: {}, revision: 0, files: [], attestation: null });
 
 export function ApplicantPreview({ stream, round }: { stream: Stream; round: number }) {
   const [saved, setSaved] = useState(empty);
@@ -40,6 +40,7 @@ export function ApplicantPreview({ stream, round }: { stream: Stream; round: num
         setError("This test round has closed or changed. Your answers are still here for review.");
         return;
       }
+      setSaved(previous => ({ ...previous, attestation: null }));
       setStage("done");
       window.scrollTo(0, 0);
     } catch {
@@ -57,9 +58,9 @@ export function ApplicantPreview({ stream, round }: { stream: Stream; round: num
         initial={saved.answers}
         revision={saved.revision}
         files={saved.files}
-        hasAttestation={saved.attested}
-        onTestSave={(answers, prepare, revision, files, attested) => {
-          setSaved({ answers, revision, files, attested });
+        initialTestPdf={saved.attestation}
+        onTestSave={(answers, prepare, revision, files, attestation) => {
+          setSaved({ answers, revision, files, attestation });
           if (prepare) {
             setStage("review");
             window.scrollTo(0, 0);

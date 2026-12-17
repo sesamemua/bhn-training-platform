@@ -11,7 +11,6 @@ import {
   internationalHold,
   requiresAttestation,
   otherSecurityHold,
-  holdText,
   stepsOf,
   wordsIn,
   type Question,
@@ -34,12 +33,13 @@ type Props = {
   files: FileInfo[];
   protectedScope?: string;
   hasAttestation?: boolean;
+  initialTestPdf?: File | null;
   onTestSave?: (
     answers: Answers,
     prepare: boolean,
     revision: number,
     files: FileInfo[],
-    attested: boolean,
+    attestation: File | null,
   ) => void;
 };
 
@@ -54,8 +54,11 @@ export function ExperienceForm({
   onTestSave,
   protectedScope = "",
   hasAttestation = false,
+  initialTestPdf = null,
 }: Props) {
-  const [attested, setAttested] = useState(hasAttestation);
+  const [received, setAttested] = useState(hasAttestation);
+  const [testPdf, setTestPdf] = useState(initialTestPdf);
+  const attested = onTestSave ? !!testPdf : received;
   const [dirty, setDirty] = useState(false);
   const [answers, setAnswers] = useState(initial);
   const [record, setRecord] = useState({ revision, files });
@@ -102,6 +105,7 @@ export function ExperienceForm({
 
   function change(id: string, value: string) {
     setDirty(true);
+    setTestPdf(null);
     setAttested(false);
     setAnswers({ ...answers, [id]: value });
     if (internationalHold(stream, { ...answers, [id]: value })) setUploads({});
@@ -135,7 +139,7 @@ export function ExperienceForm({
       setRemove([]);
       setMessage("Test draft saved");
       setDirty(false);
-      onTestSave(visible, action === "prepare", next.revision, next.files, attested);
+      onTestSave(visible, action === "prepare", next.revision, next.files, testPdf);
       return;
     }
     form.set(
@@ -400,7 +404,11 @@ export function ExperienceForm({
                 stream={stream}
                 revision={record.revision}
                 dirty={dirty}
-                sample={!!onTestSave}
+                onTestFile={onTestSave ? file => {
+                  setTestPdf(file);
+                  setConfirming(false);
+                  setMessage("Unsaved changes");
+                } : undefined}
                 scope={protectedScope}
                 received={attested}
                 setBusy={setBusy}
@@ -408,24 +416,21 @@ export function ExperienceForm({
                   setRecord({ ...record, revision: next });
                   setAttested(true);
                   setConfirming(false);
-                  setMessage(onTestSave ? "Sample attestation attached" : "Signed PDF received");
-                  onTestSave?.(answers, false, next, record.files, true);
+                  setMessage("Signed PDF received");
                 }}
               />
             )}
             {slots.length > 0 && (
               <section className="space-y-4">
-                {hold ? (
+                {otherSecurityHold(stream, answers) ? (
                   <p role="alert" className="font-medium">
-                    {otherSecurityHold(stream, answers)
-                      ? "Submission is on hold. Confirm the research security requirements with BioHubNet. Risk assessments and mitigation plans cannot be uploaded here or emailed."
-                      : holdText}
+                    Submission is on hold. Confirm the research security requirements with BioHubNet. Risk assessments and mitigation plans cannot be uploaded here or emailed.
                   </p>
-                ) : (
+                ) : hold ? null : (
                   <>
                     <p className="text-sm text-muted">
                       {onTestSave
-                        ? "Test PDF, up to 5 MB. Only the filename is used in this tab. Do not select Protected B documents."
+                        ? "Supporting documents (PDF, up to 5 MB each)"
                         : "PDF only, up to 5 MB each. Do not include Protected B or research-security documents."}
                     </p>
                     {slots.map((d) => {
@@ -531,9 +536,10 @@ export function ExperienceForm({
                 Review a fixed copy before signing. This does not submit the application.
               </p>
             )}
-            <Button type="button" id="confirm" disabled={hold} onClick={() => send("prepare")}>
+            <Button type="button" id="confirm" disabled={otherSecurityHold(stream, answers)}
+              onClick={() => hold ? go("Documents", "protected-pdf") : send("prepare")}>
               <Check size={16} />
-              {confirming ? "Review and sign" : "Check application"}
+              {hold && needsAttestation && !attested ? "Attach completed PDF" : confirming ? "Review and sign" : "Check application"}
             </Button>
           </div>
           <div className="mt-6 flex flex-wrap justify-between gap-2 border-t border-line pt-4">

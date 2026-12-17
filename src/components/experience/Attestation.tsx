@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Download, ShieldCheck, Upload } from "lucide-react";
-import { originals, type Stream } from "@/lib/experience/applications";
+import { Check, Download, ShieldCheck, Trash2, Upload } from "lucide-react";
+import type { Stream } from "@/lib/experience/applications";
+import { testAttestation } from "@/lib/experience/test-attestation";
 import { Button } from "@/components/ui/Button";
 
 type Owner = { scope: string; revision: number };
@@ -61,7 +62,7 @@ export function RestrictedDownload({
 
 type Props = Owner & {
   stream: Stream;
-  sample: boolean;
+  onTestFile?: (file: File | null) => void;
   received: boolean;
   dirty: boolean;
   onUploaded: (revision: number) => void;
@@ -71,7 +72,7 @@ export function Attestation({
   scope,
   revision,
   stream,
-  sample,
+  onTestFile,
   received,
   dirty,
   onUploaded,
@@ -81,7 +82,7 @@ export function Attestation({
   const [signed, setSigned] = useState(false);
   const [message, setMessage] = useState("");
   async function upload() {
-    if (!pdf || !signed || sample || !scope || dirty || !revision) return;
+    if (!pdf || !signed || onTestFile || !scope || dirty || !revision) return;
     if (!/\.pdf$/i.test(pdf.name) || pdf.type !== "application/pdf" || !pdf.size || pdf.size > 5242880) {
       setMessage("Choose a PDF of up to 5 MB.");
       return;
@@ -122,25 +123,67 @@ export function Attestation({
     >
       <h2 className="flex items-center gap-2 font-bold text-base" id="protected-heading">
         <ShieldCheck size={19} className="shrink-0" />
-        Signed research security attestation (PDF)
+        Research security attestation
       </h2>
       <a
-        href={originals.attestation}
-        className="font-medium text-brand-700 underline"
-        target="_blank"
-        rel="noreferrer"
+        href="/templates/knowledge-exchange-attestation.pdf"
+        download="knowledge-exchange-attestation.pdf"
+        className="inline-flex items-center gap-2 font-medium text-brand-700 underline"
       >
-        Official attestation form
+        <Download size={16} /> Download form (PDF)
       </a>
-      <p>
-        Protected B when completed. Use one read-only PDF, up to 5 MB. Do not email it or include it with your
-        letters, CV or other documents.
-      </p>
-      <p>
-        Only you and designated BioHubNet staff can retrieve this file. Changing answers requires a new
-        upload.
-      </p>
-      {!sample && !scope ? (
+      {onTestFile ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-line-strong bg-brand-50 px-2.5 py-2 font-semibold text-brand-800 focus-within:ring-2 focus-within:ring-brand-500">
+            <Upload size={16} />
+            {received ? "Replace PDF" : "Attach completed PDF"}
+            <input
+              id="protected-pdf"
+              type="file"
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              autoComplete="off"
+              accept="application/pdf,.pdf"
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (!file) return;
+                setBusy(true);
+                setMessage("");
+                try {
+                  const copy = await testAttestation(file);
+                  if (copy) onTestFile(copy);
+                  else setMessage("Complete the attestation before attaching it.");
+                } catch {
+                  setMessage("Choose a readable attestation PDF up to 5 MB.");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            />
+          </label>
+          {received && (
+            <div className="inline-flex items-center">
+              <span role="status" className="inline-flex items-center gap-1">
+                <Check size={16} /> Attached
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                title="Remove PDF"
+                aria-label="Remove PDF"
+                onClick={() => {
+                  setMessage("");
+                  onTestFile(null);
+                }}
+              >
+                <Trash2 size={16} />
+              </Button>
+            </div>
+          )}
+          {message && <p role="alert">{message}</p>}
+        </div>
+      ) : !scope ? (
         <p role="alert">Secure upload is unavailable. Save your draft and return later.</p>
       ) : dirty || !revision ? (
         <p role="status">Save your draft before attaching the signed PDF.</p>
@@ -148,48 +191,40 @@ export function Attestation({
         <>
           {received && (
             <p role="status" className="font-semibold">
-              {sample ? "Sample attestation attached" : "Signed PDF received"} · Revision {revision}
+              Signed PDF received · Revision {revision}
             </p>
           )}
-          {sample ? (
-            <Button type="button" variant="outline" onClick={() => onUploaded(revision + 1)}>
-              {received ? "Replace sample attestation" : "Attach sample attestation"}
-            </Button>
-          ) : (
-            <>
-              {received && <RestrictedDownload stream={stream} access={{ scope, revision }} />}
-              <label className="block font-medium" htmlFor="protected-pdf">
-                {received ? "Replace signed PDF" : "Select signed PDF"}
-              </label>
-              <input
-                id="protected-pdf"
-                type="file"
-                autoComplete="off"
-                className="block w-full file:mr-3 file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-brand-800"
-                accept="application/pdf,.pdf"
-                onChange={(event) => {
-                  setPdf(event.target.files?.[0]);
-                  setSigned(false);
-                  setMessage("");
-                }}
-              />
-              <label className="flex items-start gap-2">
-                <input
-                  className="mt-1"
-                  type="checkbox"
-                  checked={signed}
-                  onChange={(e) => setSigned(e.target.checked)}
-                />
-                I confirm this is my completed, signed attestation PDF. It contains no risk assessment,
-                mitigation plan or unrelated documents.
-              </label>
-              <Button type="button" disabled={!pdf || !signed} onClick={upload}>
-                <Upload size={15} />
-                {received ? "Replace signed attestation" : "Upload signed attestation"}
-              </Button>
-              {message && <p role="status">{message}</p>}
-            </>
-          )}
+          {received && <RestrictedDownload stream={stream} access={{ scope, revision }} />}
+          <label className="block font-medium" htmlFor="protected-pdf">
+            {received ? "Replace signed PDF" : "Attach completed PDF"} (read-only, up to 5 MB)
+          </label>
+          <input
+            id="protected-pdf"
+            type="file"
+            autoComplete="off"
+            className="block w-full file:mr-3 file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-brand-800"
+            accept="application/pdf,.pdf"
+            onChange={(event) => {
+              setPdf(event.target.files?.[0]);
+              setSigned(false);
+              setMessage("");
+            }}
+          />
+          <label className="flex items-start gap-2">
+            <input
+              className="mt-1"
+              type="checkbox"
+              checked={signed}
+              onChange={(e) => setSigned(e.target.checked)}
+            />
+            I confirm this is my completed, signed attestation PDF. It contains no risk assessment, mitigation
+            plan or unrelated documents.
+          </label>
+          <Button type="button" disabled={!pdf || !signed} onClick={upload}>
+            <Upload size={15} />
+            {received ? "Replace signed attestation" : "Upload signed attestation"}
+          </Button>
+          {message && <p role="status">{message}</p>}
         </>
       )}
     </section>
