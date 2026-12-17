@@ -3,10 +3,11 @@
 import { dateTimeBounds } from "@/lib/calendar-input";
 import { useTabParam } from "@/lib/hooks/use-tab-param";
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, Clock, Download, RefreshCw, X, Plus, Trash2, Link as LinkIcon, ArrowLeft, ArrowUp, ArrowDown, Image as ImageIcon } from "lucide-react";
+import { Check, Copy, Clock, Download, RefreshCw, Stamp, Plus, Link as LinkIcon, ArrowLeft, ArrowUp, ArrowDown, Image as ImageIcon } from "lucide-react";
 import { ConfirmPopover } from "@/components/ui/ConfirmPopover";
 import Link from "next/link";
-import { LogoMark } from "@/components/ui/Logo";
+import { SocialFolderBar, PostTools, RestorePost } from "./SocialFolders";
+import { emptyFolders, sectionsWithFolders, postOptions, type SocialFolders, type FolderCommand } from "@/lib/social/folders";
 import { useInputDialog } from "@/components/ui/InputDialog";
 import { SocialPostEditor } from "./SocialPostEditor";
 import { SocialPostPhotos } from "./SocialPostPhotos";
@@ -58,19 +59,7 @@ export interface QueuePost {
   comments?: SocialComment[];
 }
 
-const SOCIAL_SECTIONS = [
-  { label: "Events / Announcements", tabs: [
-    ["linkedin", "LinkedIn posts"],
-    ["events", "Events"],
-    ["symposium_2026", "2026 Symposium & Training Week"],
-    ["symposium_sessions", "Networking & discussion"],
-    ["symposium_day", "Symposium Day · October 29"],
-  ] },
-  { label: "ENGAGE", tabs: [["engage", "ENGAGE"]] },
-  { label: "EXPERIENCE", tabs: [["experience", "EXPERIENCE"]] },
-  { label: "EQUIP", tabs: [["venture_connect", "VentureConnect"], ["equip", "EQUIP drafts"]] },
-] as const;
-type Group = (typeof SOCIAL_SECTIONS)[number]["tabs"][number][0];
+type Group = string;
 
 const KIND_LABEL: Record<string, string> = {
   post: "LinkedIn post",
@@ -109,8 +98,9 @@ export async function approveSeries(posts: QueuePost[], approve: (id: string) =>
   return approved;
 }
 
-export function SocialQueue({ initial, initialOrder = { order: DEFAULT_SOCIAL_ORDER, version: null }, initialDayOrder = { order: [], version: null }, initialGroup = "symposium_2026", reviewMode = false, seriesReview = false, me = null, team = [] }: {
+export function SocialQueue({ initial, initialFolders = emptyFolders, initialOrder = { order: DEFAULT_SOCIAL_ORDER, version: null }, initialDayOrder = { order: [], version: null }, initialGroup = "symposium_2026", reviewMode = false, seriesReview = false, me = null, team = [] }: {
   initial: QueuePost[];
+  initialFolders?: SocialFolders;
   /** Who is looking — for commenting on graphics. */
   me?: { id: string; name: string; admin: boolean } | null;
   initialOrder?: SocialOrder | null;
@@ -126,9 +116,12 @@ export function SocialQueue({ initial, initialOrder = { order: DEFAULT_SOCIAL_OR
   // server render, not from the queue's own copy, which only tracks text and approval.
   const graphicReviewOf = new Map(initial.map((p) => [p.id, p.graphicReview ?? null]));
   // The open tab lives in the URL (?tab=), so a refresh or a shared link stays on it.
-  const [group, setGroup] = useTabParam<Group>("tab", "linkedin", SOCIAL_SECTIONS.flatMap((s) => s.tabs.map((t) => t[0] as Group)), initialGroup);
+  const [folders, setFolders] = useState(initialFolders);
+  const tabs = sectionsWithFolders(folders).flatMap(s => s.tabs);
+  const [group, setGroup] = useTabParam<Group>("tab", "linkedin", [...tabs.map(t => t.id), "trash"], initialGroup);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [copyLink, setCopyLink] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [downloadBusy, setDownloadBusy] = useState<string | null>(null);
   const [connection, setConnection] = useState<PublishingConnection | null>(null);
@@ -276,12 +269,51 @@ export function SocialQueue({ initial, initialOrder = { order: DEFAULT_SOCIAL_OR
   }
 
   const active = posts.filter((post) => !["published", "skipped"].includes(post.status));
-  const boardPosts = posts.filter((post) => post.status !== "skipped");
-  const sessionPosts = boardPosts.filter((post) => /Structured Networking with Industry Professionals|Interactive Discussion Session/i.test(post.cycleLabel));
-  const section = SOCIAL_SECTIONS.find(({ tabs }) => tabs.some(([key]: readonly [Group, string]) => key === group)) ?? SOCIAL_SECTIONS[0];
-  const isDraftList = group === "linkedin" || isSocialPillar(group);
-  const tabsLocked = hasUnsavedChanges || !!busy || !!newPost || !!newDayPost;
-  const visible = sortSocialPosts(seriesReview ? active.filter((post) => post.campaign) : reviewMode ? posts : group === "symposium_sessions" ? sessionPosts : boardPosts.filter((post) => postGroup(post) === group), group === "symposium_day" ? dayLayout.order : layout.order);
+  const folderOf = (post: QueuePost) => folders.assignments[post.id] ?? postGroup(post);
+  const boardPosts = posts.filter((post) => post.status !== "skipped" && !folders.trash.includes(post.id));
+  const sessionPosts = boardPosts.filter((post) => folderOf(post) === "symposium_sessions" ||
+    ((!folders.assignments[post.id] || ["symposium_2026", "symposium_day"].includes(folderOf(post))) &&
+      /Structured Networking with Industry Professionals|Interactive Discussion Session/i.test(post.cycleLabel)));
+  const isDraftList = group !== "trash" && group !== "symposium_day";
+  const tabsLocked = hasUnsavedChanges || !!busy || !!newPost || !!newDayPost || orderBusy || seriesBusy;
+  const visible = sortSocialPosts(seriesReview ? active.filter((post) => post.campaign) : reviewMode ? posts :
+    group === "trash" ? posts.filter(p => folders.trash.includes(p.id)) :
+    group === "symposium_sessions" ? sessionPosts : boardPosts.filter((post) => folderOf(post) === group),
+    group === "symposium_day" ? dayLayout.order : layout.order);
+
+  async function changeBoard(command: FolderCommand) {
+    if (tabsLocked) return;
+    setBusy("folders");
+    setNote(null);
+    try {
+      const res = await fetch("/api/admin/social/folders", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ command, version: folders.version }),
+      });
+      const result = await res.json();
+      if (!res.ok || !result.folders) throw new Error(result.error || "Could not save the board.");
+      setFolders(result.folders);
+      if (result.focus) setGroup(result.focus);
+      if (command.action === "duplicate") {
+        const p = result.copy;
+        if (reviewMode) {
+          setCopyLink("/admin/workspace/marketing/social?post=" + p.id);
+          setNote("Duplicated as an unscheduled draft.");
+          return;
+        }
+        setPosts(all => [...all, { ...p, cycleLabel: p.assetSpec.title, overdue: false, stale: false, comments: [] }]);
+        setNote("Duplicated as an unscheduled draft.");
+      } else if (command.action === "delete" || command.action === "restore") {
+        setPosts(all => all.map(p => p.id !== command.id || p.status === "published" ? p : {
+          ...p, status: command.action === "delete" ? "skipped" : "draft", approvedAt: null, approvedByName: null,
+        }));
+        setNote(command.action === "delete" ? "Moved to Trash." : "Post restored.");
+      } else if (command.action === "move") {
+        setNote("Moved to " + tabs.find(t => t.id === command.folder)?.label + ".");
+      }
+    } catch (error) { setNote(error instanceof Error ? error.message : "Couldn't save the board."); }
+    finally { setBusy(null); }
+  }
   const ready = visible.filter(canApproveInSeries);
   const chosen = ready.filter((post) => selected.includes(post.id));
   const downloadable = visible.filter((post) => !!post.assetUrl || socialPhotos(post.assetSpec).length > 0);
@@ -382,8 +414,9 @@ export function SocialQueue({ initial, initialOrder = { order: DEFAULT_SOCIAL_OR
     setBusy("new"); setNote(null);
     try {
       const response = await fetch("/api/admin/social/posts", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "create", title: newPost.title, body: newPost.body, scheduledFor: at.toISOString(), requestId: newPost.requestId, pillar: isSocialPillar(group) ? group : undefined }) });
-      const result = await response.json().catch(() => ({})) as { post?: Pick<QueuePost, "id" | "body" | "editVersion" | "scheduledFor" | "assetSpec">; error?: string };
+        body: JSON.stringify({ action: "create", title: newPost.title, body: newPost.body, scheduledFor: at.toISOString(), requestId: newPost.requestId, pillar: isSocialPillar(group) ? group : undefined, folder: group === "linkedin" || isSocialPillar(group) ? undefined : group }) });
+      const result = await response.json().catch(() => ({})) as { folders?: SocialFolders; post?: Pick<QueuePost, "id" | "body" | "editVersion" | "scheduledFor" | "assetSpec">; error?: string };
+      if (result.folders) setFolders(result.folders);
       if (!response.ok || !result.post) throw new Error(result.error ?? "Couldn't create the draft.");
       const created: QueuePost = { ...result.post, stream: "linkedin", kind: "post", status: "draft", cycleLabel: newPost.title.trim(), daysBefore: 0,
         trackChanges: true, assetUrl: null, organization: null, companyLogoUrl: null, overdue: false, stale: false, comments: [] };
@@ -417,49 +450,26 @@ export function SocialQueue({ initial, initialOrder = { order: DEFAULT_SOCIAL_OR
       {inputNode}
       {reviewMode || seriesReview ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href={`/admin/workspace/marketing/social?tab=${encodeURIComponent(seriesReview ? "symposium_2026" : initialGroup === "symposium_sessions" ? initialGroup : posts[0] ? postGroup(posts[0]) : "events")}`} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700">
+        <Link href={`/admin/workspace/marketing/social?tab=${encodeURIComponent(seriesReview ? "symposium_2026" : initialGroup === "symposium_sessions" ? initialGroup : posts[0] ? folderOf(posts[0]) : "events")}`} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700">
           <ArrowLeft size={16} /> All social posts
         </Link>
         {!seriesReview && posts[0]?.campaign && <Link href="/admin/workspace/marketing/social?series=symposium_2026" className="inline-flex items-center gap-2 rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"><Check size={16} /> Review full series</Link>}
         </div>
       ) : (<>
-      <div className="flex flex-wrap gap-1 border-b border-line" role="tablist" aria-label="Social content groups">
-        {SOCIAL_SECTIONS.map((item) => (
-          <button
-            key={item.label}
-            type="button"
-            role="tab"
-            aria-selected={section === item}
-            disabled={tabsLocked && section !== item}
-            onClick={() => { if (section !== item) setGroup(item.tabs[0][0]); }}
-            className={cn(
-              "border-b-2 px-4 py-3 text-[16px] font-semibold transition-colors",
-              section === item ? "border-brand-600 text-brand-700" : "border-transparent text-muted hover:text-fg",
-            )}
-          >
-            {item.label}
-          </button>
-        ))}
+      <SocialFolderBar data={folders} locked={tabsLocked} group={group} select={setGroup} change={changeBoard}
+        count={key => key === "symposium_sessions" ? sessionPosts.length : boardPosts.filter(post => folderOf(post) === key).length} />
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="mr-auto text-xl font-bold leading-tight text-fg">
+          {group === "trash" ? "Trash" : tabs.find(t => t.id === group)?.label}
+        </h2>
+        {group === "symposium_sessions" && <p className="text-sm text-muted">{visible.filter(post => post.status === "published").length} posted · {visible.filter(post => post.status !== "published").length} remaining</p>}
+        {group === "symposium_2026" && visible.length > 0 && <Link href="/admin/workspace/marketing/social?series=symposium_2026" className="social-command"><Check size={16} /> Review & approve series</Link>}
+        {isDraftList && <button type="button" disabled={!!busy || hasUnsavedChanges || !!newPost} onClick={() => setNewPost({ title: "", body: "", when: "", requestId: crypto.randomUUID() })} className="inline-flex h-[34px] items-center gap-1.5 rounded-md bg-brand px-3 text-[13px] font-semibold text-white disabled:opacity-40"><Plus size={16} /> New post</button>}
+        {group !== "trash" && <button type="button" disabled={!!downloadBusy || !downloadable.length} onClick={() => void downloadGraphics(downloadable, true)} className="social-command">
+          <Download size={16} /> {downloadBusy === "all" ? "Preparing download..." : `Download all graphics (${downloadable.length})`}
+        </button>}
       </div>
-      {section.tabs.length > 1 && <div className="flex flex-wrap gap-2" role="group" aria-label={section.label + " views"}>
-        {section.tabs.map(([key, label]: readonly [Group, string]) => (
-          <button key={key} type="button" aria-pressed={group === key} disabled={tabsLocked && group !== key}
-            onClick={() => setGroup(key)}
-            className={cn("rounded-md border border-line px-3 py-2 text-sm font-semibold disabled:opacity-50", group === key ? "bg-brand-50 text-brand-800" : "text-muted hover:text-fg")}>
-            {label} <span className="ml-1 text-subtle">{key === "symposium_sessions" ? sessionPosts.length : boardPosts.filter((post) => postGroup(post) === key).length}</span>
-          </button>
-        ))}
-      </div>}
-      <h2 className="text-[26px] font-bold leading-tight text-fg sm:text-[32px]">
-        {section.tabs.find(([key]) => key === group)?.[1]}
-      </h2>
-      {group === "symposium_sessions" && <p className="text-sm text-muted">{visible.filter(post => post.status === "published").length} posted · {visible.filter(post => post.status !== "published").length} remaining</p>}
-      {group === "symposium_2026" && visible.length > 0 && <Link href="/admin/workspace/marketing/social?series=symposium_2026" className="inline-flex items-center gap-2 rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"><Check size={16} /> Review & approve series</Link>}
-      {isDraftList && <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-[14px] text-muted">Write a post, ask a teammate to review it, approve it, then publish or schedule it to the BioHubNet LinkedIn Page.</p>
-          <button type="button" disabled={!!busy || hasUnsavedChanges || !!newPost} onClick={() => setNewPost({ title: "", body: "", when: "", requestId: crypto.randomUUID() })} className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-2 text-sm font-semibold text-white disabled:opacity-40"><Plus size={16} /> New post</button>
-        </div>
+      {isDraftList && newPost && <div className="space-y-3">
         {newPost && <form className="max-w-[555px] space-y-2" onSubmit={e => { e.preventDefault(); void createPost(); }}>
           <label className="block text-sm font-semibold">Title <span className="font-normal text-muted">(for the team, not posted)</span><input required maxLength={200} disabled={!!busy} value={newPost.title} onChange={e => setNewPost({ ...newPost, title: e.target.value })} className="mt-1 w-full rounded-md border border-line bg-card-solid px-3 py-2 text-fg" /></label>
           <label className="block text-sm font-semibold">Post text<textarea required maxLength={3000} rows={6} disabled={!!busy} value={newPost.body} onChange={e => setNewPost({ ...newPost, body: e.target.value })} className="mt-1 w-full rounded-md border border-line bg-card-solid px-3 py-2 text-fg" /><span className="mt-1 block text-right text-[12px] font-normal text-muted">{newPost.body.length.toLocaleString()} / 3,000</span></label>
@@ -477,11 +487,6 @@ export function SocialQueue({ initial, initialOrder = { order: DEFAULT_SOCIAL_OR
           <div className="flex gap-2"><button type="submit" disabled={!!busy} className="rounded-md bg-brand px-3 py-2 text-sm font-semibold text-white disabled:opacity-40">Save draft</button><button type="button" disabled={!!busy} onClick={() => setNewPost(null)} className="rounded-md px-3 py-2 text-sm text-muted">Cancel</button></div>
         </form>}
       </div>}
-      {(group === "events" || group === "venture_connect") && <p className="text-[14px] text-muted">
-        {group === "events"
-          ? "Edit your event posts directly in the preview. Changes save automatically; upload a graphic when it’s ready."
-          : "Posts follow live VentureConnect cycles. Approve the words before sharing them."}
-      </p>}
       {group === "symposium_day" && <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-3"><a href="https://biohubnet.ca/2026-annual-symposium/#program" target="_blank" rel="noreferrer" className="text-sm font-semibold text-brand-700 underline">Symposium agenda</a><button type="button" disabled={!!busy || hasUnsavedChanges} onClick={() => setNewDayPost({ title: "", body: "", requestId: crypto.randomUUID() })} className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-2 text-sm font-semibold text-white disabled:opacity-40"><Plus size={16} /> New post</button></div>
         {dayOrderUnavailable && <p role="status" className="text-sm text-amber-700">Shared post order is unavailable. Refresh before rearranging posts.</p>}
@@ -502,34 +507,26 @@ export function SocialQueue({ initial, initialOrder = { order: DEFAULT_SOCIAL_OR
         </div>
         <button type="button" disabled={seriesBusy || !!busy || hasUnsavedChanges || !chosen.length} onClick={() => void approveSelected()} className="inline-flex items-center gap-2 rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-40"><Check size={16} />{seriesBusy ? "Approving..." : `Approve selected (${chosen.length})`}</button>
       </div>}
-      {!reviewMode && <div className="flex justify-end">
+      {seriesReview && <div className="flex justify-end">
         <button type="button" disabled={!!downloadBusy || !downloadable.length} onClick={() => void downloadGraphics(downloadable, true)} className="inline-flex items-center gap-2 rounded-md border border-line px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-40">
           <Download size={16} /> {downloadBusy === "all" ? "Preparing download..." : `Download all graphics (${downloadable.length})`}
         </button>
       </div>}
       {connection && <p role="status" className="text-[13px] text-fg">{connection.ready ? "LinkedIn: BioHubNet Page connected" : connection.error ?? "LinkedIn connection unavailable"}</p>}
-      {note && <p role="status" className="text-[13px] text-fg">{note}</p>}
+      {note && <p role="status" className="text-[13px] text-fg">{note} {copyLink && note.startsWith("Duplicated") && <Link className="underline" href={copyLink}>Open duplicate</Link>}</p>}
       {orderUnavailable && (group === "symposium_2026" || group === "symposium_sessions" || seriesReview) && <p role="status" className="text-[13px] text-amber-700">Shared post order is unavailable. Refresh before moving posts.</p>}
       {visible.length === 0 && (
         <p className="rounded-lg border border-line bg-card p-5 text-[13px] leading-relaxed text-muted">
-          {isDraftList
-            ? "No LinkedIn posts yet. Choose New post to write one."
-            : group === "events"
-            ? "No event posts yet."
-            : group === "symposium_sessions"
-            ? "No networking or discussion posts yet."
-            : group === "symposium_day"
-            ? "No symposium-day drafts. Create a new post when you're ready."
-            : group === "symposium_2026"
-            ? "No campaign posts yet."
-            : "No VentureConnect drafts yet. They appear when a cycle opens."}
+          {group === "trash" ? "Trash is empty." : "No posts in this folder."}
         </p>
       )}
       <fieldset disabled={seriesBusy || orderBusy} className="@container min-w-0 border-0 p-0">
       <legend className="sr-only">{seriesReview ? "Series posts" : "Social posts"}</legend>
-      <div className={reviewMode || seriesReview ? "space-y-4" : "columns-1 gap-6 @min-[800px]:columns-2 @min-[1240px]:columns-3"}>
+      <div className={reviewMode || seriesReview ? "space-y-4" : "social-board-posts columns-1 gap-6 @min-[800px]:columns-2 @min-[1240px]:columns-3"}>
       {visible.map((p) => (
-        <section key={p.id} aria-label={p.cycleLabel} className={cn("mx-auto w-full max-w-[555px] space-y-2", !reviewMode && !seriesReview && "mb-6 inline-block break-inside-avoid align-top")}>
+        <section key={p.id} aria-label={p.cycleLabel} className={cn("social-piece mx-auto w-full max-w-[555px] space-y-2", !reviewMode && !seriesReview && "mb-6 inline-block break-inside-avoid align-top")}>
+          {folders.trash.includes(p.id) ? <RestorePost post={p} locked={tabsLocked} change={changeBoard} /> : <>
+          {!seriesReview && p.status !== "skipped" && <PostTools data={folders} locked={tabsLocked} group={folderOf(p)} change={changeBoard} post={p} draggable={!reviewMode} />}
           {seriesReview && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-1 pt-4">
             <label className="flex items-center gap-2 text-sm font-semibold text-fg">
               <input type="checkbox" aria-label={`Select ${p.cycleLabel} for approval`} checked={canApproveInSeries(p) && selected.includes(p.id)} disabled={!canApproveInSeries(p) || !!busy || hasUnsavedChanges} onChange={(event) => setSelected((all) => event.target.checked ? [...all, p.id] : all.filter((id) => id !== p.id))} className="size-4 accent-emerald-700" />
@@ -538,7 +535,7 @@ export function SocialQueue({ initial, initialOrder = { order: DEFAULT_SOCIAL_OR
             {!canApproveInSeries(p) && p.status === "draft" && <span className="text-xs font-semibold text-muted">{!p.assetUrl ? p.requiresPhoto ? "Awaiting event photos" : "Graphic needed" : "Changes need review"}</span>}
           </div>}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-1 py-1">
-            {(p.campaign || p.symposiumDay) && !reviewMode && orderControls(p, visible.filter((post) => p.symposiumDay ? post.symposiumDay : post.campaign))}
+            {(seriesReview || (p.campaign && group === "symposium_2026") || (p.symposiumDay && group === "symposium_day")) && !reviewMode && orderControls(p, visible.filter((post) => p.symposiumDay ? post.symposiumDay : post.campaign))}
             <span className="text-[12px] font-bold text-muted">
               {KIND_LABEL[p.kind] ?? p.kind}
               {p.kind === "reminder" && (
@@ -571,6 +568,7 @@ export function SocialQueue({ initial, initialOrder = { order: DEFAULT_SOCIAL_OR
             // write → picture → review → approve → publish.
             const waiting = p.status === "draft" ? waitingOn(p.comments ?? [], p.approvedAt) : null;
             const photos = socialPhotos(p.assetSpec);
+            const options = postOptions.safeParse(p.assetSpec).data;
             const approvedLike = ["approved", "publishing", "scheduled", "published"].includes(p.status);
             const done = [
               !!(drafts[p.id]?.body ?? p.body).trim(),
@@ -585,10 +583,10 @@ export function SocialQueue({ initial, initialOrder = { order: DEFAULT_SOCIAL_OR
             return (
               <ol className="px-1 pt-1">
                 <Step n={1} title="Write" state={state(0)}>
-                  <article className="overflow-hidden rounded-[8px] border border-line-strong bg-card-solid text-fg shadow-sm">
+                  <article className="overflow-hidden bg-card-solid text-fg">
                     <div className="flex items-center gap-2.5 px-4 pb-1 pt-3">
                       <span className="flex size-12 shrink-0 items-center justify-center rounded-full border border-line bg-card-solid">
-                        <LogoMark size={34} />
+                        <span aria-hidden className="block h-10 w-8 bg-contain bg-left bg-no-repeat" style={{ backgroundImage: "url(/biohubnet-logo.png)", backgroundSize: "442% auto" }} />
                       </span>
                       <div className="min-w-0">
                         <p className="text-[14px] font-semibold leading-tight">BioHubNet</p>
@@ -596,7 +594,7 @@ export function SocialQueue({ initial, initialOrder = { order: DEFAULT_SOCIAL_OR
                       </div>
                     </div>
                     <div className="px-4 pb-3 pt-2">
-                      <SocialPostEditor post={{ ...p, body: withSocialTags(p.body, p.stream) }} taggable={p.stream === "linkedin"} label={p.cycleLabel} onSaved={onSaved} onDraftState={onDraftState} />
+                      <SocialPostEditor options={options?.copyOptions} post={{ ...p, body: withSocialTags(p.body, p.stream) }} taggable={p.stream === "linkedin"} label={p.cycleLabel} onSaved={onSaved} onDraftState={onDraftState} />
                     </div>
                     {photos.length > 0 ? <SocialPostPhotos postId={p.id} assetSpec={p.assetSpec} /> : p.assetUrl && (
                       /* eslint-disable-next-line @next/next/no-img-element */
@@ -606,6 +604,18 @@ export function SocialQueue({ initial, initialOrder = { order: DEFAULT_SOCIAL_OR
                 </Step>
 
                 <Step n={2} title="Picture" state={state(1)} hint={p.assetUrl || photos.length ? "Shown in the preview above" : p.requiresPhoto ? "Awaiting event photos" : "Graphic needed"}>
+                  {editable && !!options?.graphicOptions?.length && !photos.length && (
+                    <div className="grid grid-cols-2 gap-2" role="group" aria-label="Graphic options">
+                      {options.graphicOptions.map(option => <button type="button" key={option.assetId}
+                        aria-pressed={p.assetUrl === option.url} disabled={tabsLocked || p.assetUrl === option.url}
+                        onClick={() => void pickLibraryAsset(p, option.assetId)}
+                        className="overflow-hidden rounded-md border-2 border-transparent text-xs font-semibold hover:border-brand-400 aria-pressed:border-brand-600">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={option.url} alt="" className="aspect-square w-full" />
+                        <span className="block p-2">{option.name}{p.assetUrl === option.url && " · Selected"}</span>
+                      </button>)}
+                    </div>
+                  )}
                   {p.stream === "linkedin" && editable && !p.assetUrl && <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-line px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-elevated">
                     <Plus size={16} /> {busy === p.id ? "Uploading photos..." : "Add photos"}
                     <input type="file" multiple accept="image/jpeg,image/png,image/webp" aria-label={`Add photos to ${p.cycleLabel}`} className="sr-only" disabled={!!busy}
@@ -651,8 +661,8 @@ export function SocialQueue({ initial, initialOrder = { order: DEFAULT_SOCIAL_OR
                 <Step n={4} title="Approve" state={state(3)}>
                   {p.status === "draft" && (
                     <button type="button" disabled={busy === p.id || drafts[p.id]?.pending || (seriesReview && !canApproveInSeries(p))} onClick={() => void act(p.id, "approve")}
-                      className="inline-flex items-center gap-1.5 rounded-[6px] bg-emerald-700 px-4 py-2 text-[14px] font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-40">
-                      <Check size={14} /> Approve
+                      className="social-command social-approve">
+                      <Stamp size={15} /> Approve
                     </button>
                   )}
                   {approvedLike && p.approvedAt && (
@@ -686,7 +696,7 @@ export function SocialQueue({ initial, initialOrder = { order: DEFAULT_SOCIAL_OR
             );
           })()}
 
-          <footer className="flex flex-wrap items-center gap-2 border-t border-line px-1 pb-6 pt-3 text-[13px]">
+          <footer className="flex flex-wrap items-center gap-2 border-t border-line px-1 pt-3 text-[13px]">
             {!reviewMode && !seriesReview && <Link href={`/admin/workspace/marketing/social?post=${encodeURIComponent(p.id)}${group === "symposium_sessions" ? "&tab=symposium_sessions" : ""}`} className="inline-flex items-center gap-1.5 font-semibold text-brand-700"><LinkIcon size={14} /> Review page</Link>}
             <button type="button" onClick={() => void copyReviewLink(p.id)} title="Copy review link" aria-label={`Copy review link for ${p.cycleLabel}`} className="inline-flex size-8 items-center justify-center rounded-[6px] text-brand-700 hover:bg-brand-50"><LinkIcon size={14} /></button>
             {p.assetUrl && (
@@ -695,16 +705,8 @@ export function SocialQueue({ initial, initialOrder = { order: DEFAULT_SOCIAL_OR
                 <Download size={14} /> {downloadBusy === p.id ? "Downloading..." : "Download graphic"}
               </button>
             )}
-            {["draft", "approved"].includes(p.status) && (
-              p.symposiumDay || p.stream === "linkedin" ? <ConfirmPopover message={`Delete ${p.cycleLabel}?`} detail={p.symposiumDay ? "Removes this draft from the day-of board. It will not be regenerated." : "Removes this draft from the LinkedIn posts list."} confirmLabel="Delete post" onConfirm={() => { void act(p.id, "skip"); }}>
-                {open => <button type="button" onClick={open} disabled={!!busy || drafts[p.id]?.pending} className="ml-auto inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-500/10 disabled:opacity-40"><Trash2 size={14} /> Delete post</button>}
-              </ConfirmPopover> :
-              <button type="button" disabled={busy === p.id || drafts[p.id]?.pending} onClick={() => void act(p.id, "skip")} title="Decline this post"
-                className="ml-auto inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-semibold text-muted transition-colors hover:bg-elevated disabled:opacity-40">
-                <X size={12} /> Not this one
-              </button>
-            )}
           </footer>
+          </>}
         </section>
       ))}
       </div>

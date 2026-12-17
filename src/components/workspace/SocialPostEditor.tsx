@@ -7,6 +7,36 @@ import { Check, History, LoaderCircle, RotateCcw } from "lucide-react";
 import type { SavedSocialText, SocialEditResponse, SocialTextChange } from "@/lib/social/edit-history";
 import { SocialMarkedText } from "./SocialMarkedText";
 
+function CopyOptions({ options, value, locked, onChoose }: {
+  options: { title: string; body: string }[]; value: string; locked: boolean; onChoose: (text: string) => void;
+}) {
+  const current = options.findIndex(option => value === option.body || value.startsWith(option.body + "\n\n"));
+  const [preview, setPreview] = useState<number | null>(null);
+  const [compare, setCompare] = useState(false);
+  const selected = preview ?? current;
+  const ending = value.match(/\n\n(?:#|@)[\s\S]*$/)?.[0] ?? "";
+  return <div className="mb-3 space-y-2 border-y border-line py-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h4 className="text-sm font-bold">{options.length} copy options</h4>
+      <button className="social-command" type="button" aria-expanded={compare} onClick={() => setCompare(!compare)}>{compare ? "Close comparison" : "Compare all"}</button>
+    </div>
+    <div className="grid grid-cols-5 gap-1">
+      {options.map(({ title }, i) => <button key={i} type="button" className="social-command"
+        onClick={() => { setPreview(i); setCompare(false); }} title={title}
+        aria-label={"Option " + (i + 1) + ": " + title} aria-pressed={selected === i}>
+        {String(i + 1).padStart(2,"0")}
+      </button>)}
+    </div>
+    {options.map((option, i) => (compare || i === selected) && <div key={i} className="space-y-2 py-1 text-[13px]">
+      <p className="font-semibold">{i + 1}. {option.title}{i === current && " · Current draft"}</p>
+      {(compare || i !== current) && <p className="whitespace-pre-wrap">{option.body}</p>}
+      {i !== current && <button type="button" className="social-command" disabled={locked}
+        onClick={() => { onChoose(option.body + ending); setPreview(null); setCompare(false); }}>Use option {i + 1}</button>}
+    </div>)}
+    {(compare || selected !== current) && <p className="text-xs font-semibold text-muted">Current draft</p>}
+  </div>;
+}
+
 function TextChanges({ before, after }: { before: string; after: string }) {
   return <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
     {diffWordsWithSpace(before, after).map((part, i) => part.added
@@ -17,7 +47,8 @@ function TextChanges({ before, after }: { before: string; after: string }) {
   </p>;
 }
 
-export function SocialPostEditor({ post, label, onSaved, onDraftState, taggable = false }: {
+export function SocialPostEditor({ post, label, onSaved, onDraftState, taggable = false, options }: {
+  options?: { title: string; body: string }[];
   post: SavedSocialText;
   label: string;
   /** Show the "Tag people" chips (team-written LinkedIn posts). */
@@ -155,6 +186,8 @@ export function SocialPostEditor({ post, label, onSaved, onDraftState, taggable 
   }
 
   return <div>
+    {!readOnly && !!options?.length && <CopyOptions options={options} value={value}
+      locked={!!conflict || state !== "saved"} onChoose={body => { changeText(body); void save(); }} />}
     {showChanges ? <SocialMarkedText value={value} before={markupBase} label={label} readOnly={readOnly} onChange={changeText} onBlur={() => { void save(); }} /> : <textarea
       ref={textarea}
       value={value}

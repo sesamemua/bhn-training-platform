@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Check, Link as LinkIcon, Mail, MessageSquare } from "lucide-react";
+import { Check, ExternalLink, Link as LinkIcon, Mail, MessageSquare } from "lucide-react";
 import { reviewPath, type SocialComment } from "@/lib/social/review";
 import { socialCopyReviewPath } from "@/lib/social/copy-review";
 
@@ -53,7 +53,7 @@ export function SocialReviewThread({ postId, label, comments, team, onAdded, sho
 
   return (
     <div>
-    <a href={socialCopyReviewPath(postId)} target="_blank" rel="noopener noreferrer" className="newsletter-review-launch">Open full-page copy review</a>
+    <a href={socialCopyReviewPath(postId)} target="_blank" rel="noopener noreferrer" className="social-command" title="Open full-page copy review"><ExternalLink size={15} /> Open full-page copy review</a>
     <details className="border-b border-line px-1 py-2 text-[13px]">
       <summary className="cursor-pointer font-semibold text-fg">
         <MessageSquare size={14} className="mr-1.5 inline align-[-2px] text-brand-600" aria-hidden />

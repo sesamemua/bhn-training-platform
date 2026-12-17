@@ -21,9 +21,11 @@ import { assetUrl, setUsage } from "@/lib/assets/usage";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+import { createInFolder, FolderError } from "@/lib/social/folder-store";
+
 const Body = z.discriminatedUnion("action", [
   /* A post the team writes from scratch. requestId makes a double-click one post. */
-  z.object({ action: z.literal("create"), title: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(3000), scheduledFor: z.string().datetime(), requestId: z.string().uuid(), pillar: z.enum(SOCIAL_PILLARS).optional() }),
+  z.object({ action: z.literal("create"), title: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(3000), scheduledFor: z.string().datetime(), requestId: z.string().uuid(), pillar: z.enum(SOCIAL_PILLARS).optional(), folder: z.string().max(100).optional() }),
   /* A review note; with reviewerId it asks that teammate to review. */
   /* Use a picture from the asset library as the post's graphic. */
   z.object({ action: z.literal("useAsset"), id: z.string().min(1), assetId: z.string().min(1), expectedVersion: z.number().int().nonnegative() }),
@@ -62,12 +64,18 @@ export async function POST(req: NextRequest) {
 
   if (data.action === "create") {
     const key = `${LINKEDIN_STREAM}:post:${data.requestId}:0`;
-    const post = await prisma.socialPost.upsert({
-      where: { key }, update: {},
-      create: { key, stream: LINKEDIN_STREAM, kind: "post", deadlineId: data.requestId, body: data.body,
-        scheduledFor: new Date(data.scheduledFor), assetSpec: { title: data.title, ...(data.pillar ? { pillar: data.pillar } : {}) } },
-    });
-    return NextResponse.json({ ok: true, post: { id: post.id, body: post.body, editVersion: post.editVersion, scheduledFor: post.scheduledFor.toISOString(), assetSpec: post.assetSpec } });
+    const create = { key, stream: LINKEDIN_STREAM, kind: "post", deadlineId: data.requestId, body: data.body,
+      scheduledFor: new Date(data.scheduledFor), assetSpec: { title: data.title, ...(data.pillar ? { pillar: data.pillar } : {}) } };
+    try {
+      const folder = data.folder;
+      const { post, folders } = folder
+        ? await prisma.$transaction(tx => createInFolder(tx, folder, create))
+        : { post: await prisma.socialPost.upsert({ where: { key }, update: {}, create }), folders: undefined };
+      return NextResponse.json({ ok: true, folders, post: { id: post.id, body: post.body, editVersion: post.editVersion, scheduledFor: post.scheduledFor.toISOString(), assetSpec: post.assetSpec } });
+    } catch (error) {
+      if (error instanceof FolderError) return NextResponse.json({ error: error.message }, { status: 409 });
+      throw error;
+    }
   }
 
   if (data.action === "useAsset") {

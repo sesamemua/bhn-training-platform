@@ -1,0 +1,65 @@
+.social-folders {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  background: var(--bg);
+  padding: 4px 0 10px;
+}
+.social-piece {
+  padding: 16px;
+  border: 1px solid var(--color-line-strong, var(--line-strong, #b6c8cb));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-card-solid, var(--card-solid, white)) 94%, #539eac);
+  box-shadow: 0 3px 8px #0d34410a;
+  overflow-wrap: anywhere;
+}
+.social-piece article { border-radius: 5px; }
+@container (min-width: 800px) {
+  .social-board-posts:has(> .social-piece:nth-child(2):last-child) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+.social-command, .social-piece footer :is(a,button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--color-line-strong,var(--line-strong,#b6c8cb));
+  padding-inline: 10px;
+  background-color: var(--color-card-solid,var(--card-solid,white));
+}
+.social-command, .social-piece footer :is(a,button),
+.social-piece :is(button.rounded-md, button.rounded-lg, button.rounded-\[6px\], label.inline-flex.cursor-pointer.rounded-md):not([aria-pressed]) {
+  min-height: 34px;
+  padding-block: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  border-radius: 6px;
+  max-width: 100%;
+}
+.social-command.icon { width: 34px; padding-inline: 0; }
+.social-command:is(:hover:not(:disabled),:focus-within), .social-piece footer :is(button,a):hover {
+  border-color: var(--color-brand-600);
+  background-color: var(--color-brand-50);
+}
+.social-command:disabled { opacity: .48; }
+.social-command[aria-pressed=true], .social-folders [data-drop=true] {
+  color: white;
+  background-color: #146575;
+  border-color: #146575;
+}
+.social-folders [data-drop=true] { outline: 3px solid #48b998; outline-offset: 1px; }
+.social-command.social-approve {
+  background-color: transparent;
+  color: var(--brand-700);
+  border-color: var(--brand-600);
+  padding-inline: 16px;
+}
+.social-command.social-approve:hover:not(:disabled) { color: white; background-color: #146575; }
+@media (max-width: 740px), (max-height: 650px) {
+  .social-folders { position: static; }
+  .social-piece { padding: 10px; }
+}

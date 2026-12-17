@@ -20,6 +20,8 @@ import { CRS_EVENT_POST } from "@/lib/social/events";
 import { SYMPOSIUM_CAMPAIGN_PLAN } from "@/lib/social/symposium-campaign";
 import { withSocialTags } from "@/lib/social/tags";
 import { loadSocialOrder } from "@/lib/social/order-store";
+import { loadFolders } from "@/lib/social/folder-store";
+import "@/components/workspace/social-board.css";
 import { SYMPOSIUM_DAY_POSTS, SYMPOSIUM_DAY_PREFIX, SYMPOSIUM_DAY_NOTE } from "@/lib/social/symposium-day";
 import { loadSymposiumDayOrder } from "@/lib/social/symposium-day-store";
 import { SOCIAL_SOURCE_PREFIX, socialSource } from "@/lib/social/graphic-source";
@@ -39,6 +41,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
   if (postId !== undefined && (!postId || typeof postId !== "string")) notFound();
   if (series !== undefined && (!seriesReview || postId !== undefined)) notFound();
   const socialOrder = await loadSocialOrder().catch(() => null);
+  const folders = await loadFolders();
   // Create once; revisiting the page must never overwrite someone's draft or graphic.
   const campaignByKey = new Map(SYMPOSIUM_CAMPAIGN_PLAN.map((post) => [`events:event:${post.slug}:0`, post]));
   await prisma.socialPost.createMany({ data: [CRS_EVENT_POST, ...SYMPOSIUM_DAY_POSTS, ...SYMPOSIUM_CAMPAIGN_PLAN.map((post) => ({
@@ -78,11 +81,11 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
   const rows = await prisma.socialPost.findMany({
     where: seriesReview ? { key: { in: [...campaignByKey.keys()] } } : postId ? { id: postId } : { OR: [
       { status: { in: ["draft", "approved", "scheduled", "publishing", "published"] } },
+      ...(folders.trash.length ? [{ id: { in: folders.trash } }] : []),
       { key: { in: [...campaignByKey.keys()] } },
     ] },
     include: { approvedBy: { select: { name: true } } },
     orderBy: [{ scheduledFor: "asc" }],
-    take: 200,
   });
 
   // Comments pinned on each post's graphic, kept in Design Review's records and shown in the post's card.
@@ -196,11 +199,10 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
       <PageHero
         eyebrow="Workspace · Marketing"
         title={seriesReview ? "Series review" : postId ? "Post review" : "Social"}
-        description={postId || seriesReview ? undefined : "Write, review and approve LinkedIn posts, plus the ones drafted for events, VentureConnect and the 2026 Symposium. Nothing goes out until a person approves and shares it."}
         icon={<Megaphone />}
       />
       <div className="mt-6">
-        <SocialQueue key={series ?? postId ?? tab ?? "social"} initial={posts} initialOrder={socialOrder} initialDayOrder={dayOrder} reviewMode={!!postId} seriesReview={seriesReview} team={team} initialGroup={isSocialPillar(tab) || tab === "symposium_sessions" || tab === "symposium_day" || tab === "events" || tab === "venture_connect" || tab === "symposium_2026" ? tab : "linkedin"} me={me} />
+        <SocialQueue key={series ?? postId ?? tab ?? "social"} initial={posts} initialFolders={folders} initialOrder={socialOrder} initialDayOrder={dayOrder} reviewMode={!!postId} seriesReview={seriesReview} team={team} initialGroup={isSocialPillar(tab) || tab === "symposium_sessions" || tab === "symposium_day" || tab === "events" || tab === "venture_connect" || tab === "symposium_2026" || (tab && folders.folders.some(f => f.id === tab)) ? tab : "linkedin"} me={me} />
       </div>
     </>
   );

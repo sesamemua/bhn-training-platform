@@ -150,6 +150,8 @@ test("page creates missing drafts once, preserves edits and graphics, and no lon
     "@/components/ui/PageHero": { PageHero: () => null },
     "@/components/workspace/FullWidthWhenCollapsed": { FullWidthWhenCollapsed: () => null },
     "@/components/workspace/SocialQueue": { SocialQueue },
+    "@/components/workspace/social-board.css": {},
+    "@/lib/social/folder-store": { loadFolders: async () => ({ folders: [], assignments: {}, trash: [], version: null }) },
     "@/lib/social/cycles": { openCycles: async () => [] },
     "@/lib/allocation/symposium-2026": { EVENT_SLUG: "2026-annual-symposium" },
     "@/lib/social/company-logo": { logoOverride: () => null },
