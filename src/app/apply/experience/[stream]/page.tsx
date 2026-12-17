@@ -10,6 +10,7 @@ import { signingView } from "@/lib/experience/signing";
 import { MailboxActions } from "@/components/experience/MailboxActions";
 import { isStream, titles, type Answers } from "@/lib/experience/applications";
 import { intake } from "@/lib/experience/intake";
+import { draftDeadline, draftExpired, draftNotice } from "@/lib/experience/draft-policy";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -33,11 +34,16 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
           answers: true,
           status: true,
           submittedAt: true,
+          draftExpiresAt: true,
           attestation: { select: { revision: true } },
           files: { select: { slot: true, name: true } },
         },
       })
     : null;
+  if (application && draftExpired(application)) {
+    return <main className="flat-ui mx-auto max-w-xl p-8">This draft has expired. Request a new private link.</main>;
+  }
+  const expires = application?.draftExpiresAt?.toISOString();
   const hasAttestation =
     !!application?.attestation && application.revision === application.attestation.revision;
   const protectedScope = stream !== "mobility" && user && pass && vaultReady() ? uploadScope(pass.id) : "";
@@ -64,6 +70,7 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
       <main className="flat-ui mx-auto max-w-3xl space-y-6 px-5 py-8 text-fg">
         <Logo />
         <h1 className="text-2xl font-bold">{titles[stream]}</h1>
+        {full && expires && <p className="text-sm font-medium">{draftDeadline(expires)}</p>}
         {full ? (
           <ApplicationSummary {...full} stream={stream} />
         ) : (
@@ -107,13 +114,17 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
           </a>
         </>
       ) : !user ? (
-        <MailboxActions stream={stream} />
+        <>
+          <p className="mb-4 max-w-2xl text-sm">{draftNotice}</p>
+          <MailboxActions stream={stream} />
+        </>
       ) : (
         <ExperienceForm
           stream={stream}
           cycle={gate.cycle}
           expansion={gate.expansion}
           revision={application?.revision ?? 0}
+          draftExpiresAt={expires}
           initial={
             (application?.answers as Answers | undefined) ?? { name: user.name ?? "", email: user.email }
           }

@@ -2300,6 +2300,8 @@ model ExperienceApplication {
   revision    Int      @default(1)
   answers     Json
   createdAt   DateTime @default(now())
+  /// Set only on first save under the 21-day policy, cleared permanently on submission.
+  draftExpiresAt DateTime?
   updatedAt   DateTime @updatedAt
   submittedAt DateTime?
   reviewedAt  DateTime?
@@ -2311,6 +2313,7 @@ model ExperienceApplication {
 
   @@unique([userId, stream, cycle])
   @@index([stream, cycle, submittedAt])
+  @@index([draftExpiresAt])
 }
 
 /// One encrypted PDF, never a general-purpose document or public asset.

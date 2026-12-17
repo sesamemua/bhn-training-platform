@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
       const gate = await intake(op.stream);
       if (!gate.open) return json({ error: "Applications are closed." }, 403);
       await issueLink(op.stream, gate.cycle, op.email, op.name, ip);
-      return json({ message: "Check your email for a one-use link. It expires in 20 minutes." });
+      return json({ message: "Check your email for a one-use link. It works for up to 20 minutes." });
     }
     const session = req.cookies.get(mailboxCookie(op.stream))?.value;
     if (!session) return json({ error: "Request a fresh private link." }, 401);

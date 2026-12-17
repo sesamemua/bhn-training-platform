@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { sendMail } from "@/lib/mail";
 import { isStream, titles, type Stream } from "./applications";
 import { intake } from "./intake";
+import { draftDeadline, draftExpired, draftNotice } from "./draft-policy";
+import { removeExpiredDraft } from "./retention";
 
 export class AccessError extends Error {
   constructor(
@@ -48,6 +50,25 @@ export async function openGate(tx: Prisma.TransactionClient, s: Stream, cycle: s
   return gate;
 }
 
+async function grantTarget(
+  tx: Prisma.TransactionClient,
+  stream: Stream,
+  { cycle, email, scope }: { cycle: string; email: string; scope: string },
+) {
+  const select = { id: true, draftExpiresAt: true, submittedAt: true } as const;
+  if (scope === "applicant") {
+    const userId = ownerKey(stream, cycle, email);
+    return tx.experienceApplication.findUnique({
+      where: { userId_stream_cycle: { stream, cycle, userId } },
+      select,
+    });
+  }
+  return tx.experienceApplication.findFirst({
+    where: { stream, cycle, signoffs: { some: { id: scope, email } } },
+    select,
+  });
+}
+
 export async function issueLink(
   s: Stream,
   cycle: string,
@@ -62,7 +83,7 @@ export async function issueLink(
     throw new AccessError("Enter your full name and email.", 400);
   const token = opaque(),
     ipHash = keyed("network", ip);
-  await prisma.$transaction(async (tx) => {
+  const reminder = await prisma.$transaction(async (tx) => {
     await openGate(tx, s, cycle);
     // Both limits are transactionally reserved before any delivery, including failed sends.
     for (const value of [ipHash, keyed("address", email)]) {
@@ -80,6 +101,13 @@ export async function issueLink(
       addressed.some((r) => r.scope === scope && r.createdAt > minutes(-1))
     )
       throw new AccessError("Please wait before requesting another link.", 429);
+    let app = await grantTarget(tx, s, { cycle, email, scope });
+    if (app && draftExpired(app)) {
+      // Starting again must not resurrect an expired draft before the nightly sweep.
+      if (scope !== "applicant" || !(await removeExpiredDraft(tx, app.id, new Date())))
+        throw new AccessError(invalid);
+      app = null;
+    }
     // Retire older unused links; do not revoke a signed-in applicant just because someone requests a link.
     await tx.experiencePass.updateMany({
       where: { stream: s, cycle, email, scope, verifiedAt: null, linkHash: { not: null } },
@@ -111,9 +139,11 @@ export async function issueLink(
         scope,
         ipHash,
         linkHash: keyed("link", token),
-        expiresAt: minutes(20),
+        expiresAt: new Date(Math.min(minutes(20).getTime(), app?.draftExpiresAt?.getTime() ?? Infinity)),
       },
     });
+    if (scope !== "applicant" || app?.submittedAt) return "";
+    return app?.draftExpiresAt ? draftDeadline(app.draftExpiresAt.toISOString()) : !app ? draftNotice : "";
   });
   const task =
     scope === "applicant" ? "Start or resume your application" : "Review and countersign a placement";
@@ -121,7 +151,8 @@ export async function issueLink(
     email,
     titles[s] + " | Private link",
     task +
-      " with this one-use link. It expires in 20 minutes. Do not forward. Opening it does not sign or submit anything.\n\n" +
+      " with this one-use link. It expires in 20 minutes or when the draft expires, whichever comes first. Do not forward. Opening it does not sign or submit anything.\n\n" +
+      (reminder ? reminder + "\n\n" : "") +
       privateOrigin +
       "/api/experience-applications/access#" +
       token +
@@ -137,13 +168,15 @@ export async function redeem(token: string) {
     const pass = await tx.experiencePass.findUnique({ where: { linkHash } });
     if (!pass || !isStream(pass.stream)) throw new AccessError(invalid);
     await openGate(tx, pass.stream, pass.cycle);
+    const app = await grantTarget(tx, pass.stream, pass);
+    if (app ? draftExpired(app) : pass.scope !== "applicant") throw new AccessError(invalid);
     const result = await tx.experiencePass.updateMany({
       where: { id: pass.id, linkHash, expiresAt: { gt: new Date() } },
       data: {
         verifiedAt: new Date(),
         linkHash: null,
         sessionHash: keyed("session", session),
-        expiresAt: minutes(90),
+        expiresAt: new Date(Math.min(minutes(90).getTime(), app?.draftExpiresAt?.getTime() ?? Infinity)),
       },
     });
     if (!result.count) throw new AccessError(invalid);
@@ -161,5 +194,7 @@ export async function mailbox(s: Stream, session: string | undefined, tx: Prisma
     (await intake(s, tx)).cycle !== pass.cycle
   )
     return null;
+  const app = await grantTarget(tx, s, pass);
+  if (app ? draftExpired(app) : pass.scope !== "applicant") return null;
   return pass;
 }

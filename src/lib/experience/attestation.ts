@@ -167,7 +167,10 @@ export async function uploadAttestation(req: OwnerRequest, data: Uint8Array) {
     if (ordinary.some((doc) => Buffer.from(doc.content).equals(data))) throw badPdf();
     const revision = app.revision + 1;
     const changed = await tx.experienceApplication.updateMany({
-      where: { id: app.id, status: "draft", submittedAt: null, revision: app.revision },
+      where: {
+        id: app.id, status: "draft", submittedAt: null, revision: app.revision,
+        OR: [{ draftExpiresAt: null }, { draftExpiresAt: { gt: new Date() } }],
+      },
       data: { revision },
     });
     if (changed.count !== 1) throw invalid();
