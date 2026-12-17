@@ -16,6 +16,8 @@ import {
 } from "@/lib/experience/applications";
 import { queueStages, type Review, type ReviewNote, type Stage } from "@/lib/experience/queue";
 import { Funding } from "./ApplicationSummary";
+import { ListingQuote, ListingValue } from "./ListingQuote";
+import { listingSlot } from "@/lib/experience/listing";
 
 type Props = {
   id: string;
@@ -88,7 +90,7 @@ export function ReviewSheet(p: Props) {
                     const value = p.answers[f.id];
                     const note = hidden ? undefined : notes.find((n) => n.field === f.id);
                     const n = numbered.indexOf(f.id) + 1;
-                    const long = f.type === "textarea";
+                    const long = f.type === "textarea" || f.type === "url";
                     return (
                       <div key={f.id} className="group grid lg:grid-cols-[minmax(0,1fr)_13rem]">
                         <div
@@ -113,9 +115,12 @@ export function ReviewSheet(p: Props) {
                               </span>
                             )}
                           </p>
-                          <p className="whitespace-pre-line text-sm">
+                          {f.type==="url"?<>
+                            <ListingValue value={value} />
+                            <ListingQuote file={p.files.find(file=>file.slot===listingSlot)} id={p.sample?undefined:p.id} />
+                          </>:<p className="whitespace-pre-line text-sm">
                             {f.type === "check" && value === "yes" ? "Confirmed" : value}
-                          </p>
+                          </p>}
                         </div>
                         <div className="pb-1.5 pl-2 lg:border-l lg:border-line-strong lg:pl-4 lg:pt-1.5">
                           {note ? (

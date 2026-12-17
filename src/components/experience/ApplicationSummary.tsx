@@ -9,6 +9,8 @@ import {
   type FileInfo,
 } from "@/lib/experience/applications";
 import { nights } from "@/lib/experience/validation";
+import { ListingQuote, ListingValue } from "./ListingQuote";
+import { listingSlot } from "@/lib/experience/listing";
 
 export function Funding({ stream, answers }: { stream: Stream; answers: Answers }) {
   const { stipend, travel, housing, total } = amounts(stream, answers);
@@ -79,10 +81,13 @@ export function ApplicationSummary({
               .map((f) => (
                 <div
                   key={f.id}
-                  className={f.type === "textarea" || f.type === "check" ? "sm:col-span-2" : ""}
+                  className={f.type === "textarea" || f.type === "check" || f.type === "url" ? "min-w-0 sm:col-span-2" : ""}
                 >
                   <dt className="text-xs text-muted">{f.label}</dt>
-                  <dd className="whitespace-pre-line text-sm">{answers[f.id]}</dd>
+                  <dd className="whitespace-pre-line text-sm">{f.type === "url" ? <>
+                    <ListingValue value={answers[f.id]} />
+                    <ListingQuote file={files.find(file=>file.slot===listingSlot)} id={sample?undefined:id} />
+                  </> : answers[f.id]}</dd>
                 </div>
               ))}
             {title === "Stay details" && (
@@ -94,7 +99,7 @@ export function ApplicationSummary({
           </dl>
         </section>
       ))}
-      {files.length > 0 && (
+      {files.some(file=>file.slot!==listingSlot) && (
         <section>
           <h3 className="font-bold">Documents</h3>
           {documents(stream, answers).map(({ slot, label }) => (

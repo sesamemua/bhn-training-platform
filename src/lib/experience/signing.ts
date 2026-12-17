@@ -3,6 +3,7 @@ import type { Prisma, ExperiencePass, ExperienceSignoff } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { amounts, documents, titles, requiresAttestation, type Stream, type Answers } from "./applications";
 import { readAttestation, advanceAttestation } from "./attestation";
+import { listingKey, listingSlot } from "./listing";
 import { errorsFor } from "./validation";
 import { draftExpired } from "./draft-policy";
 import {
@@ -114,7 +115,8 @@ async function locked(tx: Tx, s: Stream, session: string) {
   const fileSlots = app.files.map((f) => f.slot);
   const protectedPdf = requiresAttestation(s, a) ? await readAttestation(tx, app) : null;
   if (
-    documents(s, a).length !== fileSlots.length ||
+    documents(s, a).length !== fileSlots.filter(slot=>slot!==listingSlot).length ||
+    (fileSlots.includes(listingSlot) && !listingKey(a)) ||
     Object.keys(errorsFor(s, a, fileSlots, gate.expansion, !!protectedPdf)).length
   )
     throw new AccessError(stale);

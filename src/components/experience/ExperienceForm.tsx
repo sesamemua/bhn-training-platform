@@ -22,8 +22,11 @@ import { errorsFor, nights } from "@/lib/experience/validation";
 import { Funding } from "./ApplicationSummary";
 import { draftDeadline, draftNotice } from "@/lib/experience/draft-policy";
 import { Attestation } from "./Attestation";
+import { listingKey, listingSlot, maxListing, type Capture, type QuoteFile } from "@/lib/experience/listing";
+import { ListingCapture } from "./ListingCapture";
 
 type Props = {
+  applicationId?: string;
   stream: Stream;
   cycle: string;
   expansion: boolean;
@@ -44,6 +47,7 @@ type Props = {
 };
 
 export function ExperienceForm({
+  applicationId,
   stream,
   cycle,
   expansion,
@@ -67,12 +71,16 @@ export function ExperienceForm({
   const [remove, setRemove] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [ownerId, setOwnerId] = useState(applicationId);
+  const [capture, setCapture] = useState<Capture>();
+  const [quotedAt, setQuotedAt] = useState<number>();
   const [checking, setChecking] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const groups = sections(stream, answers, expansion);
   const slots = documents(stream, answers);
   const hold = internationalHold(stream, answers, attested);
   const stored = record.files.filter((f) => !remove.includes(f.slot));
+  const quote = stored.find(file => file.slot === listingSlot);
   const attached = [...stored.map((f) => f.slot), ...Object.keys(uploads)];
   const errors = checking ? errorsFor(stream, answers, attached, expansion, attested) : {};
   const errorKeys = Object.keys(errors);
@@ -104,6 +112,11 @@ export function ExperienceForm({
   }
 
   function change(id: string, value: string) {
+    if (["listing", "estimate", "housing", "mobility"].includes(id) && answers[id] !== value) {
+      setQuotedAt(new Date().getTime());
+      if (id !== "estimate") setCapture(undefined);
+      if (quote) setRemove(previous => [...new Set([...previous, listingSlot])]);
+    }
     setDirty(true);
     setTestPdf(null);
     setAttested(false);
@@ -130,11 +143,35 @@ export function ExperienceForm({
     const visible = Object.fromEntries(
       groups.flatMap((g) => g.fields.map((f) => [f.id, answers[f.id] ?? ""])),
     );
+    if ((visible.listing?.length ?? 0) > maxListing) {
+      setChecking(true);
+      setMessage("Use the listing's Share link (maximum 12,000 characters).");
+      go("Travel and accommodation", "listing");
+      return;
+    }
+    const hasQuote = !!listingKey(visible);
     if (onTestSave) {
+      let snapshot: QuoteFile | undefined = quote;
+      if (hasQuote && (capture || !quote)) {
+        setBusy(true);
+        try {
+          const { quotePdf } = await import("@/lib/experience/listing-pdf");
+          const pdf = await quotePdf(stream, visible, capture, undefined, quotedAt);
+          snapshot = { slot: listingSlot, name: pdf.name, preview: new File([pdf.content], pdf.name, {type:"application/pdf"}) };
+        } catch {
+          setMessage("Could not save the price snapshot. Try again.");
+          return;
+        } finally {
+          setBusy(false);
+        }
+      }
       const next = {
         revision: record.revision + 1,
         files: stored.filter((f) => slots.some((d) => d.slot === f.slot)),
       };
+      if (hasQuote && snapshot) next.files.push(snapshot);
+      setCapture(undefined);
+      setQuotedAt(undefined);
       setRecord(next);
       setRemove([]);
       setMessage("Test draft saved");
@@ -149,10 +186,13 @@ export function ExperienceForm({
         revision: record.revision,
         answers: visible,
         action,
-        remove,
+        remove: [...new Set(remove)],
+        quotedAt: hasQuote ? quotedAt : undefined,
+        capture: hasQuote && capture && !hold ? { source: capture.source, at: capture.at } : undefined,
       }),
     );
     if (!hold) for (const { slot } of slots) if (uploads[slot]) form.set(slot, uploads[slot]);
+    if (hasQuote && capture && !hold) form.set(listingSlot, capture.jpeg, "listing.jpg");
     setBusy(true);
     setMessage("");
     try {
@@ -171,13 +211,16 @@ export function ExperienceForm({
         return;
       }
       setRecord({ revision: result.revision, files: result.files });
+      setOwnerId(result.id);
+      if (!hold) setCapture(undefined);
+      setQuotedAt(undefined);
       setExpires(result.draftExpiresAt ?? undefined);
       setDirty(false);
       setAttested(result.attested === true);
       setAnswers(visible);
       setUploads({});
       setRemove([]);
-      setMessage("Draft saved");
+      setMessage(hold && capture ? "Draft saved. Save the screenshot after meeting the security requirements." : "Draft saved");
     } catch {
       setMessage("Could not confirm the save. Check your connection before retrying.");
     } finally {
@@ -346,7 +389,7 @@ export function ExperienceForm({
                           required={!f.optional}
                           label={f.label}
                           error={error}
-                          className={f.type === "textarea" ? "sm:col-span-2" : "min-w-0"}
+                          className={f.type === "textarea" || f.type === "url" ? "min-w-0 sm:col-span-2" : "min-w-0"}
                           hint={
                             <>
                               {f.hint}{" "}
@@ -390,6 +433,15 @@ export function ExperienceForm({
                       );
                     })}
                   </div>
+                  {title === "Proposed accommodation" && listingKey(answers) && (
+                    <ListingCapture key={answers.listing} saved={quote} id={ownerId} capture={capture}
+                      quotedAt={quotedAt} busy={setBusy} onChange={nextCapture=>{
+                        setCapture(nextCapture);
+                        setConfirming(false);
+                        if (quote) setRemove(previous => [...new Set([...previous,listingSlot])]);
+                        setMessage("Unsaved changes");
+                      }}/>
+                  )}
                   {title === "Stay details" && nights(answers) > 0 && (
                     <p className="mt-3 text-sm">{nights(answers)} nights requested</p>
                   )}

@@ -18,6 +18,8 @@ import { mailbox, ownerKey, emailOf } from "./mailbox";
 import { intake } from "./intake";
 import { draftExpired, draftLifetime } from "./draft-policy";
 import { cleanAnswers, errorsFor } from "./validation";
+import { listingKey, listingSlot, type Capture } from "./listing";
+import { quotePdf } from "./listing-pdf";
 
 export class InvalidApplication extends Error {
   constructor(
@@ -35,6 +37,8 @@ const metadata = z
     action: z.enum(["save", "prepare"]),
     answers: z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/), z.string().max(12000)),
     remove: z.array(z.string().max(40)).max(6),
+    quotedAt: z.number().int().min(1e12).max(9999999999999).optional(),
+    capture: z.object({ source: z.enum(["tab","upload"]), at: z.number().int().positive() }).strict().optional(),
   })
   .strict();
 const conflict = "This draft has changed. Reload before continuing.";
@@ -93,15 +97,35 @@ export async function persistApplication(stream: Stream, session: string, data: 
     throw new InvalidApplication("This tab belongs to another mailbox. Reopen the correct link.", 409);
   answers.email = pass.email;
   const slots = documents(stream, answers).map((d) => d.slot);
+  const quote = listingKey(answers);
+  let capture: Capture | undefined;
   const incoming = new Map<string, Awaited<ReturnType<typeof readDocument>>>();
   for (const [key, value] of data.entries()) {
     if (key === "metadata") continue;
     if (internationalHold(stream, answers, true)) throw new InvalidApplication(holdText);
+    if (key === listingSlot) {
+      const meta = parsed.capture;
+      if (!quote || !meta || capture || typeof value === "string" || value.type !== "image/jpeg" ||
+          value.size > 4*1024*1024 || meta.at > Date.now()+300000 || meta.at < 1e12)
+        throw new InvalidApplication("Check the listing and screenshot.");
+      try {
+        // Decode and re-encode only a bounded JPEG, without EXIF or appended bytes.
+        const sharp = (await import("sharp")).default;
+        const data = Buffer.from(await value.arrayBuffer());
+        if(data[0]!==255 || data[1]!==216) throw new Error();
+        const image = await sharp(data,{limitInputPixels:16000000}).jpeg({quality:90}).toBuffer();
+        capture = {...meta, jpeg:new Blob([Uint8Array.from(image)], {type:"image/jpeg"})};
+      } catch {
+        throw new InvalidApplication("Choose a readable screenshot.");
+      }
+      continue;
+    }
     if (!slots.includes(key) || incoming.has(key) || typeof value === "string")
       throw new InvalidApplication("Unexpected document.");
     incoming.set(key, await readDocument(key, value));
   }
   const identity = { stream, cycle, userId };
+  if (parsed.capture && !capture) throw new InvalidApplication("Attach the screenshot again.");
   const prepare = action === "prepare";
   return prisma
     .$transaction(async (tx) => {
@@ -138,6 +162,15 @@ export async function persistApplication(stream: Stream, session: string, data: 
       const keep = (current?.files ?? [])
         .map((f) => f.slot)
         .filter((slot) => slots.includes(slot) && !remove.includes(slot));
+      if (quote) {
+        if (!capture && !remove.includes(listingSlot) && previousAnswers &&
+            listingKey(previousAnswers) === quote && current?.files.some(f=>f.slot===listingSlot))
+          keep.push(listingSlot);
+        else {
+          const now=Date.now();
+          incoming.set(listingSlot, await quotePdf(stream, answers, capture, now, Math.min(now, parsed.quotedAt ?? now)));
+        }
+      }
       if (prepare) {
         if (
           stream !== "mobility" &&
@@ -209,7 +242,7 @@ export async function accessibleDocument(
   session: string | undefined,
   admin: boolean,
 ) {
-  if (!["homeLetter", "hostLetter", "proof", "cv"].includes(slot)) return null;
+  if (!["homeLetter", "hostLetter", "proof", "cv", listingSlot].includes(slot)) return null;
   const app = await prisma.experienceApplication.findUnique({
     where: { id },
     select: { stream: true, userId: true, cycle: true, submittedAt: true, draftExpiresAt: true },

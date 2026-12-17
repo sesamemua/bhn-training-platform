@@ -124,6 +124,7 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
         </>
       ) : (
         <ExperienceForm
+          applicationId={application?.id}
           stream={stream}
           cycle={gate.cycle}
           expansion={gate.expansion}
