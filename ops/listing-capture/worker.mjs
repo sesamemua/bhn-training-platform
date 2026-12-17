@@ -33,7 +33,7 @@ async function render(value) {
   });
   try {
     const ctx = await browser.newContext({
-      javaScriptEnabled: false,
+      javaScriptEnabled: /^(www\.)?airbnb\.(ca|com)$/.test(url.hostname),
       serviceWorkers: "block",
       acceptDownloads: false,
       viewport: { width: 1280, height: 1800 },
@@ -57,38 +57,54 @@ async function render(value) {
             contentType: doc.type,
             headers: {
               "Content-Security-Policy":
-                "default-src 'none'; style-src 'unsafe-inline' https:; img-src data: https:; font-src data: https:; base-uri 'none'; form-action 'none'",
+                "default-src 'none'; script-src 'unsafe-inline' https://a0.muscache.com https://d0a7e.airbnb.com; style-src 'unsafe-inline' https:; img-src data: https:; font-src data: https:; base-uri 'none'; form-action 'none'",
             },
           });
         }
         if (
           !allowed(u, false) ||
           req.method() !== "GET" ||
-          !["image", "stylesheet", "font"].includes(req.resourceType()) ||
-          ++requests > 65 ||
+          !["image", "stylesheet", "font", "script"].includes(
+            req.resourceType(),
+          ) ||
+          ++requests > 128 ||
           budget.left <= 0
         )
           throw Error();
         const asset = await download(u, budget, signal);
         if (
           asset.status !== 200 ||
-          !/^(image\/(jpeg|png|avif|webp|gif)|text\/css|font\/woff2?)\b/i.test(
+          !/^(image\/(jpeg|png|avif|webp|gif)|text\/css|font\/woff2?|(?:application|text)\/javascript)\b/i.test(
             asset.type,
           )
         )
           throw Error();
-        await route.fulfill({ body: asset.body, contentType: asset.type });
+        await route.fulfill({
+          body: asset.body,
+          contentType: asset.type,
+          headers: { "access-control-allow-origin": "*" },
+        });
       } catch {
         await route.abort().catch(() => {});
       }
     });
     await page.goto(url.href, { waitUntil: "domcontentloaded", timeout: 7000 });
-    await page.waitForLoadState("load", { timeout: 3500 }).catch(() => {});
+    await page.waitForLoadState("load", { timeout: 3600 }).catch(() => {});
+    const heading = page.locator("h1").first();
+    await heading.waitFor({ state: "visible", timeout: 5500 });
+    const rect = await heading.boundingBox();
+    if (
+      !rect ||
+      rect.y < 0 ||
+      rect.y > 1700 ||
+      !(await heading.innerText()).trim()
+    )
+      throw Error();
     const text = await page.locator("body").innerText({ timeout: 1200 });
     if (
       !loaded ||
       text.trim().length < 140 ||
-      /captcha|access denied|verify (you|that)|enable javascript|are you a robot|unusual traffic|security check|page not found/i.test(
+      /captcha|access denied|verify (you|that)|enable javascript|without javascript|just a moment|sign in to continue|are you a robot|unusual traffic|security check|page not found/i.test(
         text.slice(0, 1300),
       )
     )
