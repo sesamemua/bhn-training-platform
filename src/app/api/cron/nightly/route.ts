@@ -13,6 +13,7 @@
  *   equipDrafts   — remove public EQUIP drafts two weeks after their
  *                   owners were emailed the link and the deadline
  *   assetTrash    — remove library assets trashed 30+ days ago that nothing uses
+ *   experienceDrafts - expire never-submitted EXPERIENCE drafts and private grants
  *
  * The single-job routes still exist, to run any one of them by hand.
  */
@@ -21,6 +22,7 @@ import { importFromSheet } from "@/lib/eligibility/apply";
 import { backupAllRegistrations } from "@/lib/events/registration-backup";
 import { purgeExpiredDrafts } from "@/lib/equip/draft-notice";
 import { purgeTrashedAssets } from "@/lib/assets/store";
+import { purgeExpiredExperienceDrafts } from "@/lib/experience/retention";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,5 +44,9 @@ export async function GET(req: Request) {
   const equipDrafts = await run(() => purgeExpiredDrafts());
   const assetTrash = await run(() => purgeTrashedAssets());
 
-  return NextResponse.json({ ok: true, eligibility, backup, equipDrafts, assetTrash });
+  const experienceDrafts = expected
+    ? await purgeExpiredExperienceDrafts().catch(() => ({ error: "Draft cleanup failed" }))
+    : { skipped: "CRON_SECRET is not set" };
+
+  return NextResponse.json({ ok: true, eligibility, backup, equipDrafts, assetTrash, experienceDrafts });
 }

@@ -16,6 +16,7 @@ import {
 import { advanceAttestation, readAttestation } from "./attestation";
 import { mailbox, ownerKey, emailOf } from "./mailbox";
 import { intake } from "./intake";
+import { draftExpired, draftLifetime } from "./draft-policy";
 import { cleanAnswers, errorsFor } from "./validation";
 
 export class InvalidApplication extends Error {
@@ -110,8 +111,13 @@ export async function persistApplication(stream: Stream, session: string, data: 
       if (!(await mailbox(stream, session, tx))) throw new InvalidApplication("Session expired.", 403);
       const current = await tx.experienceApplication.findUnique({
         where: { userId_stream_cycle: identity },
-        select: { id: true, status: true, revision: true, answers: true, files: { select: { slot: true } } },
+        select: {
+          id: true, status: true, revision: true, answers: true,
+          submittedAt: true, draftExpiresAt: true, files: { select: { slot: true } },
+        },
       });
+      if (current && (current.submittedAt || draftExpired(current)))
+        throw new InvalidApplication("This draft is no longer editable.", 403);
       if ((current && current.status !== "draft") || (current?.revision ?? 0) !== revision)
         throw new InvalidApplication(conflict, 409);
       const prior = current ? { ...identity, id: current.id, revision: current.revision } : null;
@@ -156,7 +162,10 @@ export async function persistApplication(stream: Stream, session: string, data: 
       let id: string;
       if (current) {
         const update = await tx.experienceApplication.updateMany({
-          where: { id: current.id, revision, status: "draft" },
+          where: {
+            id: current.id, revision, status: "draft", submittedAt: null,
+            OR: [{ draftExpiresAt: null }, { draftExpiresAt: { gt: new Date() } }],
+          },
           data: { ...values, revision: { increment: 1 } },
         });
         if (update.count !== 1) throw new InvalidApplication(conflict, 409);
@@ -167,7 +176,10 @@ export async function persistApplication(stream: Stream, session: string, data: 
           where: { applicationId: id, slot: { notIn: keep.filter((k) => !incoming.has(k)) } },
         });
       } else {
-        id = (await tx.experienceApplication.create({ data: { ...identity, ...values } })).id;
+        const createdAt = new Date();
+        id = (await tx.experienceApplication.create({
+          data: { ...identity, ...values, createdAt, draftExpiresAt: new Date(+createdAt + draftLifetime) },
+        })).id;
       }
       if (incoming.size)
         await tx.experienceDocument.createMany({
@@ -175,7 +187,10 @@ export async function persistApplication(stream: Stream, session: string, data: 
         });
       const saved = await tx.experienceApplication.findUniqueOrThrow({
         where: { id },
-        select: { id: true, revision: true, status: true, files: { select: { slot: true, name: true } } },
+        select: {
+          id: true, revision: true, status: true, draftExpiresAt: true,
+          files: { select: { slot: true, name: true } },
+        },
       });
       return { ...saved, attested: !!protectedPdf };
     })
@@ -195,9 +210,9 @@ export async function accessibleDocument(
   if (!["homeLetter", "hostLetter", "proof", "cv"].includes(slot)) return null;
   const app = await prisma.experienceApplication.findUnique({
     where: { id },
-    select: { stream: true, userId: true, cycle: true, submittedAt: true },
+    select: { stream: true, userId: true, cycle: true, submittedAt: true, draftExpiresAt: true },
   });
-  if (!app || !isStream(app.stream)) return null;
+  if (!app || !isStream(app.stream) || draftExpired(app)) return null;
   if (!(admin && app.submittedAt)) {
     const pass = await mailbox(app.stream, session);
     if (

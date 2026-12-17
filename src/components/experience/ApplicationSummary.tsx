@@ -28,11 +28,11 @@ export function Funding({ stream, answers }: { stream: Stream; answers: Answers 
     >
       <div className="flex items-baseline justify-between gap-3">
         <h3>
-          <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-muted">
+          <span className="text-[10px] font-bold uppercase text-muted">
             Total requested (CAD)
           </span>
         </h3>
-        <p className="text-xl font-bold tabular-nums">{formatCAD(total)}</p>
+        <p className="ml-2 shrink-0 whitespace-nowrap text-xl font-bold tabular-nums">{formatCAD(total)}</p>
       </div>
       <div className="flex h-1.5 gap-px overflow-hidden bg-elevated" aria-hidden>
         {parts.map((p) =>

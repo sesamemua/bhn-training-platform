@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { amounts, documents, titles, requiresAttestation, type Stream, type Answers } from "./applications";
 import { readAttestation, advanceAttestation } from "./attestation";
 import { errorsFor } from "./validation";
+import { draftExpired } from "./draft-policy";
 import {
   AccessError,
   deliver,
@@ -96,6 +97,7 @@ async function locked(tx: Tx, s: Stream, session: string) {
   });
   if (
     app.status !== "signing" ||
+    draftExpired(app) ||
     app.submittedAt ||
     app.stream !== s ||
     app.cycle !== pass.cycle ||
@@ -216,6 +218,7 @@ export async function signingOperation(
 ) {
   const result = await prisma.$transaction(async (tx) => {
     const { app, pass, party, people, rows, mine, digest, intact } = await locked(tx, s, session);
+    if (draftExpired(app)) throw new AccessError(stale);
     const owner = party.role === "applicant";
     if (op.digest !== digest || op.revision !== app.revision) throw new AccessError(stale, 409);
     const ref = { applicationId: app.id, revision: app.revision };
@@ -231,9 +234,11 @@ export async function signingOperation(
     if (owner && op.kind === "submit") {
       if (rows.length !== people.length || rows.some((r) => !r.signedAt || !r.passId))
         throw new AccessError("All signatures are required.", 422);
+      const submittedAt = new Date();
+      if (draftExpired(app, +submittedAt)) throw new AccessError(stale);
       await tx.experienceApplication.update({
         where: { id: app.id },
-        data: { status: "submitted", submittedAt: new Date() },
+        data: { status: "submitted", submittedAt, draftExpiresAt: null },
       });
       return { reload: true };
     }

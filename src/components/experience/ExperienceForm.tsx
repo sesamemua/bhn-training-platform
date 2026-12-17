@@ -21,6 +21,7 @@ import {
 } from "@/lib/experience/applications";
 import { errorsFor, nights } from "@/lib/experience/validation";
 import { Funding } from "./ApplicationSummary";
+import { draftDeadline, draftNotice } from "@/lib/experience/draft-policy";
 import { Attestation } from "./Attestation";
 
 type Props = {
@@ -28,6 +29,7 @@ type Props = {
   cycle: string;
   expansion: boolean;
   revision: number;
+  draftExpiresAt?: string;
   initial: Answers;
   files: FileInfo[];
   protectedScope?: string;
@@ -47,6 +49,7 @@ export function ExperienceForm({
   expansion,
   initial,
   revision,
+  draftExpiresAt,
   files,
   onTestSave,
   protectedScope = "",
@@ -56,6 +59,7 @@ export function ExperienceForm({
   const [dirty, setDirty] = useState(false);
   const [answers, setAnswers] = useState(initial);
   const [record, setRecord] = useState({ revision, files });
+  const [expires, setExpires] = useState(draftExpiresAt);
   const [uploads, setUploads] = useState<Record<string, File>>({});
   const [remove, setRemove] = useState<string[]>([]);
   const [message, setMessage] = useState("");
@@ -155,7 +159,7 @@ export function ExperienceForm({
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || !result?.id) {
-        setMessage(result?.error || "Not saved. Check your connection and sign-in, then try again.");
+        setMessage(result?.error || "Not saved. Check your connection or request a fresh private link.");
         return;
       }
       if (action === "prepare") {
@@ -163,6 +167,7 @@ export function ExperienceForm({
         return;
       }
       setRecord({ revision: result.revision, files: result.files });
+      setExpires(result.draftExpiresAt ?? undefined);
       setDirty(false);
       setAttested(result.attested === true);
       setAnswers(visible);
@@ -204,6 +209,11 @@ export function ExperienceForm({
 
   return (
     <form noValidate onSubmit={(event) => event.preventDefault()} className="pb-8">
+      {!onTestSave && (expires || record.revision === 0) && (
+        <p className="mb-3 text-sm font-medium" aria-live="polite">
+          {expires ? draftDeadline(expires) : draftNotice}
+        </p>
+      )}
       <p className="text-sm text-muted">
         {stream === "short-term"
           ? "Up to one month at another institution. Travel and accommodation are included here, not in a separate application."

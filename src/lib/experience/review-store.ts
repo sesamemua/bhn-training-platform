@@ -28,7 +28,11 @@ export async function pipeline(user: Reviewer): Promise<Pipeline[]> {
     by: ["stream", "status"],
     where: {
       OR: [
-        { submittedAt: null, status: { in: ["draft", "signing"] } },
+        {
+          submittedAt: null,
+          status: { in: ["draft", "signing"] },
+          OR: [{ draftExpiresAt: null }, { draftExpiresAt: { gt: new Date() } }],
+        },
         { submittedAt: { not: null }, status: { in: Object.keys(queueStages) } },
       ],
     },
