@@ -19,6 +19,7 @@ import { intake } from "./intake";
 import { draftExpired, draftLifetime } from "./draft-policy";
 import { cleanAnswers, errorsFor } from "./validation";
 import { listingKey, listingSlot, type Capture } from "./listing";
+import { listingProof } from "./listing-proof";
 import { quotePdf } from "./listing-pdf";
 
 export class InvalidApplication extends Error {
@@ -38,7 +39,7 @@ const metadata = z
     answers: z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/), z.string().max(12000)),
     remove: z.array(z.string().max(40)).max(6),
     quotedAt: z.number().int().min(1e12).max(9999999999999).optional(),
-    capture: z.object({ source: z.enum(["tab","upload"]), at: z.number().int().positive() }).strict().optional(),
+    capture: z.object({ source: z.literal("web"), signature:z.string().regex(/^[a-f0-9]{64}$/), at: z.number().int().positive() }).strict().optional(),
   })
   .strict();
 const conflict = "This draft has changed. Reload before continuing.";
@@ -112,11 +113,12 @@ export async function persistApplication(stream: Stream, session: string, data: 
         // Decode and re-encode only a bounded JPEG, without EXIF or appended bytes.
         const sharp = (await import("sharp")).default;
         const data = Buffer.from(await value.arrayBuffer());
+        if (listingProof(userId, answers.listing, meta.at, data)!==meta.signature) throw new Error();
         if(data[0]!==255 || data[1]!==216) throw new Error();
         const image = await sharp(data,{limitInputPixels:16000000}).jpeg({quality:90}).toBuffer();
         capture = {...meta, jpeg:new Blob([Uint8Array.from(image)], {type:"image/jpeg"})};
       } catch {
-        throw new InvalidApplication("Choose a readable screenshot.");
+        throw new InvalidApplication("The listing image could not be verified. Retry capture.");
       }
       continue;
     }
@@ -125,7 +127,7 @@ export async function persistApplication(stream: Stream, session: string, data: 
     incoming.set(key, await readDocument(key, value));
   }
   const identity = { stream, cycle, userId };
-  if (parsed.capture && !capture) throw new InvalidApplication("Attach the screenshot again.");
+  if (parsed.capture && !capture) throw new InvalidApplication("Retry the listing capture.");
   const prepare = action === "prepare";
   return prisma
     .$transaction(async (tx) => {

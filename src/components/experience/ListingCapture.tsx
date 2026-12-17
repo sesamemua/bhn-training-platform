@@ -1,66 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Camera, ImagePlus, Trash2, Check, X } from "lucide-react";
-import { Button } from "@/components/ui/Button";
-import { type Capture, quoteTime, quoteInfo, type QuoteFile } from "@/lib/experience/listing";
+import { useEffect, useRef } from "react";
+import {
+  type Capture,
+  quoteInfo,
+  quoteTime,
+  type QuoteFile,
+} from "@/lib/experience/listing";
 import { ListingQuote } from "./ListingQuote";
-
-async function snapshot(frame: CanvasImageSource, width: number, height: number) {
-  const canvas = document.createElement("canvas");
-  if (!width || !height) throw new Error();
-  const scale = Math.min(1, 3200 / Math.max(width, height));
-  canvas.width = Math.round(width * scale);
-  canvas.height = Math.round(height * scale);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error();
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(frame, 0, 0, canvas.width, canvas.height);
-  return new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob(
-      (blob) => {
-        if (!blob || blob.size > 4 * 1024 * 1024) reject(new Error());
-        else resolve(blob);
-      },
-      "image/jpeg",
-      0.9,
-    ),
-  );
-}
-
-async function tabImage(): Promise<Capture> {
-  const media = await navigator.mediaDevices.getDisplayMedia({
-    audio: false,
-    video: { displaySurface: "browser" },
-  });
-  const video = document.createElement("video");
-  try {
-    const [track] = media.getVideoTracks();
-    if (track.getSettings().displaySurface !== "browser") throw new Error("tab");
-    video.muted = true;
-    video.srcObject = media;
-    await Promise.race([video.play(), new Promise((_, reject) => setTimeout(reject, 8000))]);
-    const at = Date.now();
-    const image = snapshot(video, video.videoWidth, video.videoHeight);
-    media.getTracks().forEach((track) => track.stop());
-    return { source: "tab", at, jpeg: await image };
-  } finally {
-    media.getTracks().forEach((track) => track.stop());
-    video.srcObject = null;
-  }
-}
-
-async function uploadedImage(file: File): Promise<Capture> {
-  if (file.size > 12 * 1024 * 1024 || !["image/png", "image/jpeg", "image/webp"].includes(file.type))
-    throw new Error();
-  const bitmap = await createImageBitmap(file);
-  try {
-    return { source: "upload", at: Date.now(), jpeg: await snapshot(bitmap, bitmap.width, bitmap.height) };
-  } finally {
-    bitmap.close();
-  }
-}
 
 function ImagePreview({ capture }: { capture: Capture }) {
   const ref = useRef<HTMLImageElement>(null);
@@ -72,123 +19,115 @@ function ImagePreview({ capture }: { capture: Capture }) {
   // Local blob only; never route a booking screenshot through an image service.
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img ref={ref} alt="Accommodation listing screenshot" className="max-h-64 max-w-full object-contain" />
+    <img
+      ref={ref}
+      alt="Accommodation listing screenshot"
+      className="max-h-64 max-w-full object-contain"
+    />
   );
 }
 
-type Props = {
-  capture?: Capture;
+export function ListingCapture({
+  saved,
+  id,
+  capture,
+  stream,
+  listing,
+  test,
+  failed,
+  onCapture,
+  onFailure,
+  retry,
+}: {
   saved?: QuoteFile;
   id?: string;
-  quotedAt?: number;
-  onChange: (next?: Capture) => void;
-  busy: (b: boolean) => void;
-};
-export function ListingCapture({ capture, saved, id, quotedAt, onChange, busy }: Props) {
-  const upload = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState("");
-  const [candidate, setCandidate] = useState<Capture>();
-  const canCapture = useSyncExternalStore(
-    () => () => {},
-    () => !!navigator.mediaDevices?.getDisplayMedia,
-    () => false,
-  );
-  async function select(file?: File) {
-    setError("");
-    busy(true);
-    try {
-      setCandidate(file ? await uploadedImage(file) : await tabImage());
-    } catch (e) {
-      if (!(e instanceof DOMException && e.name === "NotAllowedError"))
-        setError(
-          file
-            ? "Choose a PNG, JPEG or WebP screenshot up to 12 MB."
-            : "Choose a browser tab or attach a screenshot.",
+  capture?: Capture;
+  stream: string;
+  listing: string;
+  test: boolean;
+  failed: boolean;
+  onCapture: (capture: Capture) => void;
+  onFailure: (b: boolean) => void;
+  retry: () => void;
+}) {
+  useEffect(() => {
+    if (saved || capture || failed) return;
+    const controller = new AbortController();
+    async function run() {
+      try {
+        const response = await fetch(
+          "/api/experience-applications/" + stream + "/listing",
+          {
+            method: "POST",
+            headers: {
+              "x-bhn-application": "v7",
+              "Content-Type": "application/json",
+            },
+            signal: AbortSignal.any([
+              controller.signal,
+              AbortSignal.timeout(22000),
+            ]),
+            body: JSON.stringify({ listing, test }),
+            cache: "no-store",
+          },
         );
-    } finally {
-      busy(false);
+        const at = Number(response.headers.get("x-captured-at"));
+        const signature = response.headers.get("x-capture-proof");
+        if (
+          !response.ok ||
+          !at ||
+          !signature ||
+          response.headers.get("content-type") !== "image/jpeg"
+        )
+          throw new Error();
+        const jpeg = await response.blob();
+        if (!controller.signal.aborted)
+          onCapture({ source: "web", at, signature, jpeg });
+      } catch {
+        if (!controller.signal.aborted) onFailure(true);
+      }
     }
-  }
-  const showing = candidate ?? capture;
-  const hasImage = capture || (saved && quoteInfo(saved.name)?.source !== "quote");
+    const timer = setTimeout(run, 750);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [listing, saved, capture, failed, stream, test, onCapture, onFailure]);
   return (
-    <div className="space-y-2 bg-elevated p-3 text-sm sm:col-span-2">
-      <strong>Price snapshot</strong>
-      {!showing &&
-        (saved ? (
+    <div className="mt-3 space-y-2 text-sm" role="status">
+      {saved ? (
+        <>
           <ListingQuote file={saved} id={id} />
-        ) : (
-          <p className="text-xs text-muted">
-            {quotedAt && quoteTime(quotedAt) + " · "}Link and estimate included on save
-          </p>
-        ))}
-      {showing && (
-        <div className="space-y-2">
-          <ImagePreview capture={showing} />
-          <p className="text-xs">
-            {showing.source === "tab" ? "Tab captured" : "Screenshot attached"} · {quoteTime(showing.at)}
-          </p>
-        </div>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        {candidate ? (
-          <>
-            <Button
+          {quoteInfo(saved.name)?.source === "quote" && (
+            <button
               type="button"
-              size="sm"
-              onClick={() => {
-                onChange(candidate);
-                setCandidate(undefined);
-              }}
+              className="text-brand-700 underline"
+              onClick={retry}
             >
-              <Check size={15} />
-              Use screenshot
-            </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setCandidate(undefined)}>
-              <X size={15} />
-              Discard
-            </Button>
-          </>
-        ) : (
-          <>
-            {canCapture && (
-              <Button type="button" size="sm" variant="outline" onClick={() => select()}>
-                <Camera size={15} />
-                Capture booking tab
-              </Button>
-            )}
-            <Button type="button" size="sm" variant="outline" onClick={() => upload.current?.click()}>
-              <ImagePlus size={15} />
-              Attach screenshot
-            </Button>
-            <input
-              ref={upload}
-              aria-label="Booking screenshot"
-              type="file"
-              hidden
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (file) void select(file);
-              }}
-            />
-            {hasImage && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label="Remove screenshot"
-                title="Remove screenshot"
-                onClick={() => onChange()}
-              >
-                <Trash2 size={16} />
-              </Button>
-            )}
-          </>
-        )}
-      </div>
-      {error && <p role="alert">{error}</p>}
+              Retry capture
+            </button>
+          )}
+        </>
+      ) : capture ? (
+        <>
+          <p>Listing captured · {quoteTime(capture.at)} · Included on save</p>
+          <ImagePreview capture={capture} />
+        </>
+      ) : failed ? (
+        <p>
+          Could not capture the public page. The link and estimate will still be
+          saved.{" "}
+          <button
+            type="button"
+            className="text-brand-700 underline"
+            onClick={retry}
+          >
+            Retry capture
+          </button>
+        </p>
+      ) : (
+        <p>Capturing the public listing…</p>
+      )}
     </div>
   );
 }

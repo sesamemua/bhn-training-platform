@@ -1,0 +1,8 @@
+[Socket]
+ListenStream=/run/bhn-listing.sock
+SocketUser=portal
+SocketMode=0600
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

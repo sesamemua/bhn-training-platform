@@ -7,7 +7,7 @@ export function ListingQuote({ file, id }: { file?: QuoteFile; id?: string }) {
   const info = file && quoteInfo(file.name);
   if (!info) return null;
   const label =
-    info.source === "tab"
+    info.source === "web" ? "Listing captured" : info.source === "tab"
       ? "Tab captured"
       : info.source === "upload"
         ? "Screenshot attached"

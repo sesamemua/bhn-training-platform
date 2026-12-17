@@ -1,0 +1,26 @@
+[Unit]
+Description=Isolated public accommodation listing renderer
+Requires=bhn-listing.socket
+
+[Service]
+DynamicUser=yes
+WorkingDirectory=/opt/bhn-listing
+ExecStart=/usr/local/bin/node worker.mjs
+Environment=LD_LIBRARY_PATH=/opt/bhn-listing/libs/usr/lib/x86_64-linux-gnu
+Environment=FONTCONFIG_FILE=/opt/bhn-listing/fonts.conf
+Environment=HOME=/tmp
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+InaccessiblePaths=/srv/portal
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK
+IPAddressDeny=10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10 127.0.0.0/8
+IPAddressAllow=127.0.0.53/32
+MemoryMax=650M
+CPUQuota=90%
+TasksMax=192
+LimitCORE=0
+StandardOutput=null
+StandardError=null

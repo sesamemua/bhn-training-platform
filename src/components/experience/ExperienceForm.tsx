@@ -18,7 +18,7 @@ import {
   type FileInfo,
   type Answers,
 } from "@/lib/experience/applications";
-import { errorsFor, nights } from "@/lib/experience/validation";
+import { emailIssue, errorsFor, nights } from "@/lib/experience/validation";
 import { Funding } from "./ApplicationSummary";
 import { draftDeadline, draftNotice } from "@/lib/experience/draft-policy";
 import { Attestation } from "./Attestation";
@@ -73,6 +73,8 @@ export function ExperienceForm({
   const [busy, setBusy] = useState(false);
   const [ownerId, setOwnerId] = useState(applicationId);
   const [capture, setCapture] = useState<Capture>();
+  const [failed, setFailed] = useState(false);
+  const [touched,setTouched] = useState<Record<string,boolean>>({});
   const [quotedAt, setQuotedAt] = useState<number>();
   const [checking, setChecking] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -83,6 +85,11 @@ export function ExperienceForm({
   const quote = stored.find(file => file.slot === listingSlot);
   const attached = [...stored.map((f) => f.slot), ...Object.keys(uploads)];
   const errors = checking ? errorsFor(stream, answers, attached, expansion, attested) : {};
+  const capturing = !!listingKey(answers) && !!groups.some(g=>g.fields.some(f=>f.id==="listing")) && !quote && !capture && !failed;
+  const emailFields = groups.flatMap(g=>g.fields.filter(f=>f.type==="email"));
+  for (const f of emailFields) {
+    if (touched[f.id] && emailIssue(answers[f.id] ?? "")) errors[f.id] = emailIssue(answers[f.id] ?? "");
+  }
   const errorKeys = Object.keys(errors);
   const needsAttestation = requiresAttestation(stream, answers);
   const steps = [
@@ -95,7 +102,7 @@ export function ExperienceForm({
     0,
     steps.findIndex((s) => s.title === stepTitle),
   );
-  const filled = (f: Question) => !!f.optional || !!answers[f.id]?.trim();
+  const filled = (f: Question) => !!f.optional || (f.type==="email" ? !emailIssue(answers[f.id]??"") : !!answers[f.id]?.trim());
   const idsOf = (step: (typeof steps)[number]) =>
     step.title === "Documents"
       ? slots.map((d) => d.slot)
@@ -107,6 +114,16 @@ export function ExperienceForm({
   const doneCount = steps.filter(isDone).length;
 
   function go(title: string, focusId = "step-title") {
+    if (steps.findIndex(s=>s.title===title)>at) {
+      const destination=steps.findIndex(s=>s.title===title);
+      const invalid=emailFields.filter(f=>steps.slice(0,destination).some(s=>idsOf(s).includes(f.id)) && emailIssue(answers[f.id]??""));
+      if(invalid.length){
+        setTouched(t=>({...t,...Object.fromEntries(invalid.map(f=>[f.id,true]))}));
+        setStepTitle(steps.find(s=>idsOf(s).includes(invalid[0].id))!.title);
+        requestAnimationFrame(()=>document.getElementById(invalid[0].id)?.focus());
+        return;
+      }
+    }
     setStepTitle(title);
     requestAnimationFrame(() => document.getElementById(focusId)?.focus());
   }
@@ -114,7 +131,7 @@ export function ExperienceForm({
   function change(id: string, value: string) {
     if (["listing", "estimate", "housing", "mobility"].includes(id) && answers[id] !== value) {
       setQuotedAt(new Date().getTime());
-      if (id !== "estimate") setCapture(undefined);
+      if (id !== "estimate") {setCapture(undefined);setFailed(false);}
       if (quote) setRemove(previous => [...new Set([...previous, listingSlot])]);
     }
     setDirty(true);
@@ -128,7 +145,10 @@ export function ExperienceForm({
   }
 
   async function send(action: "save" | "prepare", beforeUpload = false): Promise<number | undefined> {
-    if (busy) return;
+    if (busy || capturing) {
+      if(capturing) setMessage("Finishing the listing capture. Please wait.");
+      return;
+    }
     if (action === "prepare") {
       setChecking(true);
       const invalid = Object.keys(errorsFor(stream, answers, attached, expansion, attested));
@@ -189,7 +209,7 @@ export function ExperienceForm({
         action,
         remove: [...new Set(remove)],
         quotedAt: hasQuote ? quotedAt : undefined,
-        capture: hasQuote && capture && !hold ? { source: capture.source, at: capture.at } : undefined,
+        capture: hasQuote && capture && !hold ? { source: capture.source, at: capture.at, signature:capture.signature } : undefined,
       }),
     );
     if (!hold) for (const { slot } of slots) if (uploads[slot]) form.set(slot, uploads[slot]);
@@ -221,7 +241,7 @@ export function ExperienceForm({
       setAnswers(visible);
       setUploads({});
       setRemove([]);
-      setMessage(hold && capture ? "Draft saved. Save the screenshot after meeting the security requirements." : "Draft saved");
+      setMessage(hold && capture ? "Draft saved. The listing image will be included once security requirements are met." : "Draft saved");
       return result.revision;
     } catch {
       setMessage("Could not confirm the save. Check your connection before retrying.");
@@ -274,7 +294,7 @@ export function ExperienceForm({
         <span className="text-sm font-medium" role="status">
           {message || (record.revision ? "Saved draft" : "New application")}
         </span>
-        <Button type="button" variant="outline" loading={busy} onClick={() => send("save")}>
+        <Button type="button" variant="outline" loading={busy} disabled={capturing} onClick={() => send("save")}>
           <Save size={16} /> Save draft
         </Button>
       </div>
@@ -364,11 +384,12 @@ export function ExperienceForm({
                         id: f.id,
                         disabled: busy || (!onTestSave && f.id === "email"),
                         required: !f.optional,
+                        onBlur:f.type==="email"?()=>setTouched(t=>({...t,[f.id]:true})):undefined,
                         "aria-invalid": !!errors[f.id],
                         "aria-describedby": errors[f.id] ? f.id + "-error" : undefined,
                         className: "scroll-mt-24",
                       };
-                      const error = errors[f.id] && <span id={f.id + "-error"}>{errors[f.id]}</span>;
+                      const error = errors[f.id] && <span role="alert" id={f.id + "-error"}>{errors[f.id]}</span>;
                       if (f.type === "check")
                         return (
                           <div key={f.id} className="sm:col-span-2">
@@ -437,11 +458,11 @@ export function ExperienceForm({
                   </div>
                   {title === "Proposed accommodation" && listingKey(answers) && (
                     <ListingCapture key={answers.listing} saved={quote} id={ownerId} capture={capture}
-                      quotedAt={quotedAt} busy={setBusy} onChange={nextCapture=>{
-                        setCapture(nextCapture);
-                        setConfirming(false);
-                        if (quote) setRemove(previous => [...new Set([...previous,listingSlot])]);
-                        setMessage("Unsaved changes");
+                      stream={stream} listing={answers.listing.trim()} test={!!onTestSave}
+                      failed={failed} onCapture={setCapture} onFailure={setFailed}
+                      retry={()=>{
+                        if(quote)setRemove(prev=>[...new Set([...prev,listingSlot])]);
+                        setFailed(false);setDirty(true);setConfirming(false);
                       }}/>
                   )}
                   {title === "Stay details" && nights(answers) > 0 && (
@@ -592,7 +613,7 @@ export function ExperienceForm({
                 Review a fixed copy before signing. This does not submit the application.
               </p>
             )}
-            <Button type="button" id="confirm" disabled={hold} onClick={() => send("prepare")}>
+            <Button type="button" id="confirm" disabled={hold || capturing} onClick={() => send("prepare")}>
               <Check size={16} />
               {confirming ? "Review and sign" : "Check application"}
             </Button>

@@ -31,7 +31,7 @@ export default async function ExperiencePreviewPage({ params }: { params: Promis
       {schedule && within(schedule, now) ? (
         <>
           <p className="mb-3 bg-elevated px-3 py-2 text-sm">
-            Test only. Answers and files stay in this tab until you refresh or reset.
+            Test only. Only the listing link is sent for automatic capture. Test drafts reset on refresh.
           </p>
           <ApplicantPreview key={stream + schedule.round} stream={stream} round={schedule.round} />
         </>

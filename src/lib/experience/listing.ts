@@ -14,7 +14,7 @@ export const listingUrl = z
     }),
   );
 
-export type Capture = { source: "tab" | "upload"; at: number; jpeg: Blob };
+export type Capture = { source: "web"; signature: string; at: number; jpeg: Blob };
 export type QuoteFile = FileInfo & { preview?: File };
 
 export function listingKey(a: Answers) {
@@ -23,7 +23,7 @@ export function listingKey(a: Answers) {
 }
 
 export function quoteInfo(name: string) {
-  const match = /^listing-(tab|upload|quote)-(\d{13})\.pdf$/.exec(name);
+  const match = /^listing-(web|tab|upload|quote)-(\d{13})\.pdf$/.exec(name);
   if (!match) return null;
   return { source: match[1], at: Number(match[2]) };
 }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, Mail, Pencil, Send } from "lucide-react";
+import { emailIssue } from "@/lib/experience/validation";
 import { Field, Input } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import type { Stream } from "@/lib/experience/applications";
@@ -14,6 +15,7 @@ export function MailboxActions({ stream, details }: { stream: Stream; details?: 
   const [sent, setSent] = useState(false);
   const [editing, setEditing] = useState(false);
   const [completed, setCompleted] = useState(false);
+  const [issue, setIssue] = useState("");
   async function act(kind: string, fields: Record<string, unknown> = {}) {
     if (busy) return;
     setBusy(true);
@@ -73,6 +75,12 @@ export function MailboxActions({ stream, details }: { stream: Stream; details?: 
         onSubmit={(e) => {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
+          const problem = emailIssue(String(data.get("email") ?? ""));
+          setIssue(problem);
+          if (problem) {
+            e.currentTarget.querySelector<HTMLInputElement>("[name=email]")?.focus();
+            return;
+          }
           act("start", { name: data.get("name"), email: data.get("email") });
         }}
       >
@@ -80,8 +88,11 @@ export function MailboxActions({ stream, details }: { stream: Stream; details?: 
         <Field label="Full name" required>
           <Input name="name" autoComplete="name" required maxLength={200} />
         </Field>
-        <Field label="Email" required>
-          <Input type="email" name="email" autoComplete="email" required maxLength={254} />
+        <Field label="Email" required error={issue && <span id="email-issue" role="alert">{issue}</span>}>
+          <Input aria-invalid={!!issue} aria-describedby={issue ? "email-issue" : undefined}
+            onBlur={e=>setIssue(emailIssue(e.currentTarget.value))}
+            onInvalid={e=>setIssue(emailIssue(e.currentTarget.value))}
+            onChange={e=>{if(issue) setIssue(emailIssue(e.currentTarget.value))}} type="email" name="email" autoComplete="email" required maxLength={254} />
         </Field>
         <Button loading={busy}>
           <Mail size={16} /> Email my private link

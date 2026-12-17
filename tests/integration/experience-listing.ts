@@ -6,7 +6,8 @@ import { PDFDocument } from "pdf-lib";
 import { prisma } from "@/lib/prisma";
 import { exampleDraft } from "@/lib/experience/example";
 import { windowFor } from "@/lib/experience/intake";
-import { issueLink, redeem } from "@/lib/experience/mailbox";
+import { listingProof } from "@/lib/experience/listing-proof";
+import { issueLink, redeem, ownerKey } from "@/lib/experience/mailbox";
 import { accessibleDocument, persistApplication } from "@/lib/experience/store";
 import { signingView } from "@/lib/experience/signing";
 import { listingSlot, quoteInfo } from "@/lib/experience/listing";
@@ -65,19 +66,19 @@ test("private listing PDF: authenticated capture, persistence, replacement, sign
         revision,
         answers,
         remove: [],
-        capture: jpeg ? { source: "tab", at: now } : undefined,
+        capture: jpeg ? { source: "web", at: now, signature:listingProof(ownerKey(stream,cycle,email),url,now,image) } : undefined,
       }),
     );
     if (jpeg) data.set(listingSlot, new Blob([Uint8Array.from(jpeg)], { type: "image/jpeg" }), "listing.jpg");
     return persistApplication(stream, session, data);
   };
-  await assert.rejects(save(0, Buffer.from("not a jpeg")), /readable screenshot/);
+  await assert.rejects(save(0, Buffer.from("not a jpeg")), /could not be verified/);
   const first = await save(0, image);
   const read = async () => accessibleDocument(first.id, listingSlot, session, false);
   const initial = await read();
   assert.ok(initial);
   assert.equal((await PDFDocument.load(initial.content)).getPageCount(), 3);
-  assert.deepEqual(quoteInfo(first.files[0].name), { source: "tab", at: now });
+  assert.deepEqual(quoteInfo(first.files[0].name), { source: "web", at: now });
   assert.equal(await accessibleDocument(first.id, listingSlot, undefined, false), null);
   assert.equal(await accessibleDocument(first.id, listingSlot, undefined, true), null);
   const second = await save(1);

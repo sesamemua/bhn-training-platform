@@ -14,7 +14,7 @@ export async function quotePdf(
   const font = await doc.embedFont(StandardFonts.Courier);
   const at = capture?.at ?? quotedAt;
   const label =
-    capture?.source === "tab" ? "Tab captured" : capture ? "Screenshot attached" : "Quote recorded";
+    capture ? "Listing captured by BioHubNet" : "Quote recorded";
   const stamp = new Date(at).toISOString();
   const amount = /^[1-9]\d{0,7}$/.test(answers.estimate?.trim())
     ? "CAD " + answers.estimate.trim()
@@ -34,7 +34,7 @@ export async function quotePdf(
   page.drawText(label + ": " + stamp, { x: 36, y: 679, size: 11 });
   page.drawText("Snapshot saved: " + new Date(now).toISOString(), { x: 36, y: 661, size: 11 });
   page.drawText("Listing URL", { x: 36, y: 627, size: 12 });
-  // No link previews or remote requests: the listing may carry private booking parameters.
+  // Retain the original link even if the public page could not be rendered.
   const url = answers.listing.trim().replace(/[^\x20-\x7e]+/gu, (s) => encodeURIComponent(s));
   let y = 607;
   for (let i = 0; i < url.length; i += 110) {

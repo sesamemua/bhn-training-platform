@@ -230,7 +230,7 @@ export const COMPLIANCE_ITEMS: ComplianceItem[] = [
       "A03 Injection: all DB writes use Prisma ORM parameterised queries — no string-concatenated SQL.",
       "A07 Auth failures: bcrypt passwords, TOTP MFA, account lockout, single-use e-mail codes.",
       "A01 Broken access control: per-route requireRole() guards, IDOR guard on course ownership.",
-      "A10 SSRF: no user-supplied URLs are fetched server-side.",
+      "A10 SSRF: public accommodation snapshots use an isolated renderer with restricted HTTPS hosts, checked redirects and pinned public IPv4 addresses.",
       "Internal pen-test review completed May 2026; findings tracked in docs/security/2026-05-25-owasp-phipa-pentest-review.md.",
     ],
     status: "partial",

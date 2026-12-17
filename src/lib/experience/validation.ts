@@ -35,6 +35,11 @@ function monthEnd(start: string, count: number) {
   return date.toISOString().slice(0, 10);
 }
 
+export function emailIssue(value: string) {
+  if (!value.trim()) return "Enter an email address.";
+  return z.email().max(254).safeParse(value.trim()).success ? "" : "Enter a valid email address, for example name@example.org.";
+}
+
 export function errorsFor(s: Stream, raw: Answers, files: string[], expansion: boolean, attested = false) {
   const a = cleanAnswers(s, raw, expansion);
   const errors: Answers = {};
@@ -54,7 +59,7 @@ export function errorsFor(s: Stream, raw: Answers, files: string[], expansion: b
       if (f.type === "check" && v !== "yes") errors[f.id] = "Confirm this statement.";
       if (f.options && !f.options.includes(v)) errors[f.id] = "Choose a listed option.";
       if (f.words && wordsIn(v) > f.words) errors[f.id] = "Maximum " + f.words + " words.";
-      if (f.type === "email" && !z.email().safeParse(v).success) errors[f.id] = "Check the email address.";
+      if (f.type === "email" && emailIssue(v)) errors[f.id] = emailIssue(v);
       if (f.type === "date" && !z.iso.date().safeParse(v).success) errors[f.id] = "Check the date.";
       if (f.type === "number" && !/^[1-9]\d{0,7}$/.test(v)) errors[f.id] = "Use a positive whole number.";
       if (f.type === "money" && !/^\d{1,8}(\.\d{1,2})?$/.test(v))

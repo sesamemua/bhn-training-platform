@@ -116,7 +116,7 @@ export function ExperienceSandbox({ standalone = false }: { standalone?: boolean
       <div className="flex flex-wrap items-center justify-between gap-2 border-y border-amber-300 bg-linear-to-r from-amber-50 to-transparent px-4 py-2 text-sm text-amber-950">
         <span>
           <FlaskConical className="mr-2 inline" size={16} />
-          <b>Test only.</b> Answers and files stay in this tab until you refresh or reset.
+          <b>Test only.</b> Only the listing link is sent for automatic capture. Test drafts reset on refresh.
         </span>
         <button
           type="button"
