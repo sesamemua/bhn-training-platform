@@ -10,6 +10,16 @@ import { testAttestation } from "@/lib/experience/test-attestation";
 import { requiresAttestation, attestationOnly, otherSecurityHold } from "@/lib/experience/applications";
 
 const formPath = "/templates/knowledge-exchange-attestation.pdf";
+
+test("a verified applicant can select an attestation on an unsaved draft", () => {
+  const html = renderToStaticMarkup(createElement(Attestation, {
+    stream: "short-term", scope: "fixture", revision: 0, dirty: true, received: false,
+    setBusy: () => {}, onUploaded: () => {}, ensureDraft: async () => 1,
+  }));
+  assert.match(html, /id="protected-pdf" type="file"/);
+  assert.match(html, /Upload signed attestation/);
+  assert.doesNotMatch(html, /Save your draft|on hold|sample attestation/i);
+});
 const asFile = (bytes: Uint8Array) =>
   new File([Uint8Array.from(bytes)], "private-name.pdf", { type: "application/pdf" });
 

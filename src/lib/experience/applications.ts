@@ -95,7 +95,7 @@ export const otherSecurityHold = (s: Stream, a: Answers) =>
 export const internationalHold = (s: Stream, a: Answers, received = false) =>
   otherSecurityHold(s, a) || (requiresAttestation(s, a) && !received);
 export const holdText =
-  "Submission is on hold. Use the dedicated upload only for the signed Protected B attestation. Do not email it or attach it with other documents.";
+  "Attach the completed Protected B attestation PDF under Research security attestation.";
 
 export function amounts(s: Stream, a: Answers) {
   const index = positions.indexOf(a.position);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, Download, ShieldCheck, Trash2, Upload } from "lucide-react";
 import type { Stream } from "@/lib/experience/applications";
 import { testAttestation } from "@/lib/experience/test-attestation";
@@ -65,6 +65,7 @@ type Props = Owner & {
   onTestFile?: (file: File | null) => void;
   received: boolean;
   dirty: boolean;
+  ensureDraft?: () => Promise<number | undefined>;
   onUploaded: (revision: number) => void;
   setBusy: (value: boolean) => void;
 };
@@ -75,14 +76,16 @@ export function Attestation({
   onTestFile,
   received,
   dirty,
+  ensureDraft,
   onUploaded,
   setBusy,
 }: Props) {
   const [pdf, setPdf] = useState<File>();
+  const picker = useRef<HTMLInputElement>(null);
   const [signed, setSigned] = useState(false);
   const [message, setMessage] = useState("");
   async function upload() {
-    if (!pdf || !signed || onTestFile || !scope || dirty || !revision) return;
+    if (!pdf || !signed || onTestFile || !scope) return;
     if (!/\.pdf$/i.test(pdf.name) || pdf.type !== "application/pdf" || !pdf.size || pdf.size > 5242880) {
       setMessage("Choose a PDF of up to 5 MB.");
       return;
@@ -90,6 +93,11 @@ export function Attestation({
     setBusy(true);
     setMessage("Uploading securely...");
     try {
+      const savedRevision = dirty || !revision ? await ensureDraft?.() : revision;
+      if (!savedRevision) {
+        setMessage("Draft not saved. Check your answers and retry the upload.");
+        return;
+      }
       // Send only bytes. No multipart file names, URL parameters, portal media or email.
       const res = await fetch("/api/experience-applications/" + stream + "/attestation", {
         method: "POST",
@@ -101,15 +109,19 @@ export function Attestation({
           "x-bhn-application": "v7",
           "x-bhn-confirm": "signed",
           "content-type": "application/pdf",
-          ...ownerHeaders({ scope, revision }),
+          ...ownerHeaders({ scope, revision: savedRevision }),
         },
       });
       const result = await res.json();
-      if (!res.ok || result.revision !== revision + 1) {
+      if (!res.ok || result.revision !== savedRevision + 1) {
         setMessage(result.error || "Could not confirm upload. Refresh the application.");
         return;
       }
       onUploaded(result.revision);
+      setPdf(undefined);
+      if (picker.current) picker.current.value = "";
+      setSigned(false);
+      setMessage("");
     } catch {
       setMessage("Could not confirm upload. Refresh before trying again.");
     } finally {
@@ -185,8 +197,6 @@ export function Attestation({
         </div>
       ) : !scope ? (
         <p role="alert">Secure upload is unavailable. Save your draft and return later.</p>
-      ) : dirty || !revision ? (
-        <p role="status">Save your draft before attaching the signed PDF.</p>
       ) : (
         <>
           {received && (
@@ -199,6 +209,7 @@ export function Attestation({
             {received ? "Replace signed PDF" : "Attach completed PDF"} (read-only, up to 5 MB)
           </label>
           <input
+            ref={picker}
             id="protected-pdf"
             type="file"
             autoComplete="off"

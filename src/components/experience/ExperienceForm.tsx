@@ -118,15 +118,16 @@ export function ExperienceForm({
       if (quote) setRemove(previous => [...new Set([...previous, listingSlot])]);
     }
     setDirty(true);
-    setTestPdf(null);
+    const updated = { ...answers, [id]: value };
+    if (!requiresAttestation(stream, updated)) setTestPdf(null);
     setAttested(false);
-    setAnswers({ ...answers, [id]: value });
-    if (internationalHold(stream, { ...answers, [id]: value })) setUploads({});
+    setAnswers(updated);
+    if (!onTestSave && internationalHold(stream, updated)) setUploads({});
     setMessage("Unsaved changes");
     setConfirming(false);
   }
 
-  async function send(action: "save" | "prepare") {
+  async function send(action: "save" | "prepare", beforeUpload = false): Promise<number | undefined> {
     if (busy) return;
     if (action === "prepare") {
       setChecking(true);
@@ -221,10 +222,11 @@ export function ExperienceForm({
       setUploads({});
       setRemove([]);
       setMessage(hold && capture ? "Draft saved. Save the screenshot after meeting the security requirements." : "Draft saved");
+      return result.revision;
     } catch {
       setMessage("Could not confirm the save. Check your connection before retrying.");
     } finally {
-      setBusy(false);
+      if (!beforeUpload) setBusy(false);
     }
   }
 
@@ -449,10 +451,10 @@ export function ExperienceForm({
               ))}
             </div>
           ))}
-          <div hidden={step.title !== "Documents"} className="space-y-6">
+          <div hidden={!["Placement","International placement","Documents","Review and sign"].includes(step.title)}>
             {needsAttestation && (
               <Attestation
-                key={record.revision}
+                ensureDraft={() => send("save", true)}
                 stream={stream}
                 revision={record.revision}
                 dirty={dirty}
@@ -465,13 +467,15 @@ export function ExperienceForm({
                 received={attested}
                 setBusy={setBusy}
                 onUploaded={(next) => {
-                  setRecord({ ...record, revision: next });
+                  setRecord(current => ({ ...current, revision: next }));
                   setAttested(true);
                   setConfirming(false);
                   setMessage("Signed PDF received");
                 }}
               />
             )}
+          </div>
+          <div hidden={step.title !== "Documents"} className="space-y-6">
             {slots.length > 0 && (
               <section className="space-y-4">
                 {otherSecurityHold(stream, answers) ? (
@@ -588,10 +592,9 @@ export function ExperienceForm({
                 Review a fixed copy before signing. This does not submit the application.
               </p>
             )}
-            <Button type="button" id="confirm" disabled={otherSecurityHold(stream, answers)}
-              onClick={() => hold ? go("Documents", "protected-pdf") : send("prepare")}>
+            <Button type="button" id="confirm" disabled={hold} onClick={() => send("prepare")}>
               <Check size={16} />
-              {hold && needsAttestation && !attested ? "Attach completed PDF" : confirming ? "Review and sign" : "Check application"}
+              {confirming ? "Review and sign" : "Check application"}
             </Button>
           </div>
           <div className="mt-6 flex flex-wrap justify-between gap-2 border-t border-line pt-4">
@@ -639,6 +642,17 @@ export function ExperienceForm({
                 </span>
               </h3>
               <ul className="space-y-1.5">
+                {needsAttestation && (
+                  <li>
+                    <button type="button" onClick={() => go("Documents","protected-pdf")}
+                      className="flex w-full items-center justify-between gap-2 text-left text-xs hover:underline">
+                      Attestation
+                      <span className={attested ? "font-semibold text-emerald-700" : "font-semibold text-brand-700"}>
+                        {attested ? "PDF attached" : "Attach PDF"}
+                      </span>
+                    </button>
+                  </li>
+                )}
                 {slots.map((d) => (
                   <li key={d.slot}>
                     <button
