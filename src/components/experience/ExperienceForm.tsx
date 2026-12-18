@@ -22,7 +22,7 @@ import { emailIssue, errorsFor, nights } from "@/lib/experience/validation";
 import { Funding } from "./ApplicationSummary";
 import { draftDeadline, draftNotice } from "@/lib/experience/draft-policy";
 import { Attestation } from "./Attestation";
-import { listingKey, listingSlot, maxListing, type Capture, type QuoteFile } from "@/lib/experience/listing";
+import { listingKey, listingSlot, maxListing, type Capture } from "@/lib/experience/listing";
 import { ListingCapture } from "./ListingCapture";
 
 type Props = {
@@ -36,14 +36,6 @@ type Props = {
   files: FileInfo[];
   protectedScope?: string;
   hasAttestation?: boolean;
-  initialTestPdf?: File | null;
-  onTestSave?: (
-    answers: Answers,
-    prepare: boolean,
-    revision: number,
-    files: FileInfo[],
-    attestation: File | null,
-  ) => void;
 };
 
 export function ExperienceForm({
@@ -55,14 +47,10 @@ export function ExperienceForm({
   revision,
   draftExpiresAt,
   files,
-  onTestSave,
   protectedScope = "",
   hasAttestation = false,
-  initialTestPdf = null,
 }: Props) {
-  const [received, setAttested] = useState(hasAttestation);
-  const [testPdf, setTestPdf] = useState(initialTestPdf);
-  const attested = onTestSave ? !!testPdf : received;
+  const [attested, setAttested] = useState(hasAttestation);
   const [dirty, setDirty] = useState(false);
   const [answers, setAnswers] = useState(initial);
   const [record, setRecord] = useState({ revision, files });
@@ -74,7 +62,7 @@ export function ExperienceForm({
   const [ownerId, setOwnerId] = useState(applicationId);
   const [capture, setCapture] = useState<Capture>();
   const [failed, setFailed] = useState(false);
-  const [touched,setTouched] = useState<Record<string,boolean>>({});
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [quotedAt, setQuotedAt] = useState<number>();
   const [checking, setChecking] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -82,11 +70,16 @@ export function ExperienceForm({
   const slots = documents(stream, answers);
   const hold = internationalHold(stream, answers, attested);
   const stored = record.files.filter((f) => !remove.includes(f.slot));
-  const quote = stored.find(file => file.slot === listingSlot);
+  const quote = stored.find((file) => file.slot === listingSlot);
   const attached = [...stored.map((f) => f.slot), ...Object.keys(uploads)];
   const errors = checking ? errorsFor(stream, answers, attached, expansion, attested) : {};
-  const capturing = !!listingKey(answers) && !!groups.some(g=>g.fields.some(f=>f.id==="listing")) && !quote && !capture && !failed;
-  const emailFields = groups.flatMap(g=>g.fields.filter(f=>f.type==="email"));
+  const capturing =
+    !!listingKey(answers) &&
+    !!groups.some((g) => g.fields.some((f) => f.id === "listing")) &&
+    !quote &&
+    !capture &&
+    !failed;
+  const emailFields = groups.flatMap((g) => g.fields.filter((f) => f.type === "email"));
   for (const f of emailFields) {
     if (touched[f.id] && emailIssue(answers[f.id] ?? "")) errors[f.id] = emailIssue(answers[f.id] ?? "");
   }
@@ -102,7 +95,8 @@ export function ExperienceForm({
     0,
     steps.findIndex((s) => s.title === stepTitle),
   );
-  const filled = (f: Question) => !!f.optional || (f.type==="email" ? !emailIssue(answers[f.id]??"") : !!answers[f.id]?.trim());
+  const filled = (f: Question) =>
+    !!f.optional || (f.type === "email" ? !emailIssue(answers[f.id] ?? "") : !!answers[f.id]?.trim());
   const idsOf = (step: (typeof steps)[number]) =>
     step.title === "Documents"
       ? slots.map((d) => d.slot)
@@ -114,13 +108,16 @@ export function ExperienceForm({
   const doneCount = steps.filter(isDone).length;
 
   function go(title: string, focusId = "step-title") {
-    if (steps.findIndex(s=>s.title===title)>at) {
-      const destination=steps.findIndex(s=>s.title===title);
-      const invalid=emailFields.filter(f=>steps.slice(0,destination).some(s=>idsOf(s).includes(f.id)) && emailIssue(answers[f.id]??""));
-      if(invalid.length){
-        setTouched(t=>({...t,...Object.fromEntries(invalid.map(f=>[f.id,true]))}));
-        setStepTitle(steps.find(s=>idsOf(s).includes(invalid[0].id))!.title);
-        requestAnimationFrame(()=>document.getElementById(invalid[0].id)?.focus());
+    if (steps.findIndex((s) => s.title === title) > at) {
+      const destination = steps.findIndex((s) => s.title === title);
+      const invalid = emailFields.filter(
+        (f) =>
+          steps.slice(0, destination).some((s) => idsOf(s).includes(f.id)) && emailIssue(answers[f.id] ?? ""),
+      );
+      if (invalid.length) {
+        setTouched((t) => ({ ...t, ...Object.fromEntries(invalid.map((f) => [f.id, true])) }));
+        setStepTitle(steps.find((s) => idsOf(s).includes(invalid[0].id))!.title);
+        requestAnimationFrame(() => document.getElementById(invalid[0].id)?.focus());
         return;
       }
     }
@@ -131,22 +128,24 @@ export function ExperienceForm({
   function change(id: string, value: string) {
     if (["listing", "estimate", "housing", "mobility"].includes(id) && answers[id] !== value) {
       setQuotedAt(new Date().getTime());
-      if (id !== "estimate") {setCapture(undefined);setFailed(false);}
-      if (quote) setRemove(previous => [...new Set([...previous, listingSlot])]);
+      if (id !== "estimate") {
+        setCapture(undefined);
+        setFailed(false);
+      }
+      if (quote) setRemove((previous) => [...new Set([...previous, listingSlot])]);
     }
     setDirty(true);
     const updated = { ...answers, [id]: value };
-    if (!requiresAttestation(stream, updated)) setTestPdf(null);
     setAttested(false);
     setAnswers(updated);
-    if (!onTestSave && internationalHold(stream, updated)) setUploads({});
+    if (internationalHold(stream, updated)) setUploads({});
     setMessage("Unsaved changes");
     setConfirming(false);
   }
 
   async function send(action: "save" | "prepare", beforeUpload = false): Promise<number | undefined> {
     if (busy || capturing) {
-      if(capturing) setMessage("Finishing the listing capture. Please wait.");
+      if (capturing) setMessage("Finishing the listing capture. Please wait.");
       return;
     }
     if (action === "prepare") {
@@ -171,35 +170,6 @@ export function ExperienceForm({
       return;
     }
     const hasQuote = !!listingKey(visible);
-    if (onTestSave) {
-      let snapshot: QuoteFile | undefined = quote;
-      if (hasQuote && (capture || !quote)) {
-        setBusy(true);
-        try {
-          const { quotePdf } = await import("@/lib/experience/listing-pdf");
-          const pdf = await quotePdf(stream, visible, capture, undefined, quotedAt);
-          snapshot = { slot: listingSlot, name: pdf.name, preview: new File([pdf.content], pdf.name, {type:"application/pdf"}) };
-        } catch {
-          setMessage("Could not save the price snapshot. Try again.");
-          return;
-        } finally {
-          setBusy(false);
-        }
-      }
-      const next = {
-        revision: record.revision + 1,
-        files: stored.filter((f) => slots.some((d) => d.slot === f.slot)),
-      };
-      if (hasQuote && snapshot) next.files.push(snapshot);
-      setCapture(undefined);
-      setQuotedAt(undefined);
-      setRecord(next);
-      setRemove([]);
-      setMessage("Test draft saved");
-      setDirty(false);
-      onTestSave(visible, action === "prepare", next.revision, next.files, testPdf);
-      return;
-    }
     form.set(
       "metadata",
       JSON.stringify({
@@ -209,7 +179,10 @@ export function ExperienceForm({
         action,
         remove: [...new Set(remove)],
         quotedAt: hasQuote ? quotedAt : undefined,
-        capture: hasQuote && capture && !hold ? { source: capture.source, at: capture.at, signature:capture.signature } : undefined,
+        capture:
+          hasQuote && capture && !hold
+            ? { source: capture.source, at: capture.at, signature: capture.signature }
+            : undefined,
       }),
     );
     if (!hold) for (const { slot } of slots) if (uploads[slot]) form.set(slot, uploads[slot]);
@@ -241,7 +214,11 @@ export function ExperienceForm({
       setAnswers(visible);
       setUploads({});
       setRemove([]);
-      setMessage(hold && capture ? "Draft saved. The listing image will be included once security requirements are met." : "Draft saved");
+      setMessage(
+        hold && capture
+          ? "Draft saved. The listing image will be included once security requirements are met."
+          : "Draft saved",
+      );
       return result.revision;
     } catch {
       setMessage("Could not confirm the save. Check your connection before retrying.");
@@ -278,7 +255,7 @@ export function ExperienceForm({
 
   return (
     <form noValidate onSubmit={(event) => event.preventDefault()} className="pb-8">
-      {!onTestSave && (expires || record.revision === 0) && (
+      {(expires || record.revision === 0) && (
         <p className="mb-3 text-sm font-medium" aria-live="polite">
           {expires ? draftDeadline(expires) : draftNotice}
         </p>
@@ -294,7 +271,13 @@ export function ExperienceForm({
         <span className="text-sm font-medium" role="status">
           {message || (record.revision ? "Saved draft" : "New application")}
         </span>
-        <Button type="button" variant="outline" loading={busy} disabled={capturing} onClick={() => send("save")}>
+        <Button
+          type="button"
+          variant="outline"
+          loading={busy}
+          disabled={capturing}
+          onClick={() => send("save")}
+        >
           <Save size={16} /> Save draft
         </Button>
       </div>
@@ -315,9 +298,18 @@ export function ExperienceForm({
               style={{ width: (doneCount / (steps.length - 1)) * 100 + "%" }}
             />
           </span>
-          <Select className="lg:hidden" aria-label="Application step" value={step.title}
-            onChange={e=>go(e.target.value)}>
-            {steps.map((s,i)=><option key={s.title} value={s.title}>{i+1}. {s.title}{isDone(s)?" (done)":""}</option>)}
+          <Select
+            className="lg:hidden"
+            aria-label="Application step"
+            value={step.title}
+            onChange={(e) => go(e.target.value)}
+          >
+            {steps.map((s, i) => (
+              <option key={s.title} value={s.title}>
+                {i + 1}. {s.title}
+                {isDone(s) ? " (done)" : ""}
+              </option>
+            ))}
           </Select>
           <ol className="hidden gap-1 lg:flex lg:flex-col">
             {steps.map((s, i) => {
@@ -382,14 +374,19 @@ export function ExperienceForm({
                       const value = answers[f.id] ?? "";
                       const common = {
                         id: f.id,
-                        disabled: busy || (!onTestSave && f.id === "email"),
+                        disabled: busy || f.id === "email",
                         required: !f.optional,
-                        onBlur:f.type==="email"?()=>setTouched(t=>({...t,[f.id]:true})):undefined,
+                        onBlur:
+                          f.type === "email" ? () => setTouched((t) => ({ ...t, [f.id]: true })) : undefined,
                         "aria-invalid": !!errors[f.id],
                         "aria-describedby": errors[f.id] ? f.id + "-error" : undefined,
                         className: "scroll-mt-24",
                       };
-                      const error = errors[f.id] && <span role="alert" id={f.id + "-error"}>{errors[f.id]}</span>;
+                      const error = errors[f.id] && (
+                        <span role="alert" id={f.id + "-error"}>
+                          {errors[f.id]}
+                        </span>
+                      );
                       if (f.type === "check")
                         return (
                           <div key={f.id} className="sm:col-span-2">
@@ -412,7 +409,9 @@ export function ExperienceForm({
                           required={!f.optional}
                           label={f.label}
                           error={error}
-                          className={f.type === "textarea" || f.type === "url" ? "min-w-0 sm:col-span-2" : "min-w-0"}
+                          className={
+                            f.type === "textarea" || f.type === "url" ? "min-w-0 sm:col-span-2" : "min-w-0"
+                          }
                           hint={
                             <>
                               {f.hint}{" "}
@@ -457,13 +456,23 @@ export function ExperienceForm({
                     })}
                   </div>
                   {title === "Proposed accommodation" && listingKey(answers) && (
-                    <ListingCapture key={answers.listing} saved={quote} id={ownerId} capture={capture}
-                      stream={stream} listing={answers.listing.trim()} test={!!onTestSave}
-                      failed={failed} onCapture={setCapture} onFailure={setFailed}
-                      retry={()=>{
-                        if(quote)setRemove(prev=>[...new Set([...prev,listingSlot])]);
-                        setFailed(false);setDirty(true);setConfirming(false);
-                      }}/>
+                    <ListingCapture
+                      key={answers.listing}
+                      saved={quote}
+                      id={ownerId}
+                      capture={capture}
+                      stream={stream}
+                      listing={answers.listing.trim()}
+                      failed={failed}
+                      onCapture={setCapture}
+                      onFailure={setFailed}
+                      retry={() => {
+                        if (quote) setRemove((prev) => [...new Set([...prev, listingSlot])]);
+                        setFailed(false);
+                        setDirty(true);
+                        setConfirming(false);
+                      }}
+                    />
                   )}
                   {title === "Stay details" && nights(answers) > 0 && (
                     <p className="mt-3 text-sm">{nights(answers)} nights requested</p>
@@ -472,23 +481,22 @@ export function ExperienceForm({
               ))}
             </div>
           ))}
-          <div hidden={!["Placement","International placement","Documents","Review and sign"].includes(step.title)}>
+          <div
+            hidden={
+              !["Placement", "International placement", "Documents", "Review and sign"].includes(step.title)
+            }
+          >
             {needsAttestation && (
               <Attestation
                 ensureDraft={() => send("save", true)}
                 stream={stream}
                 revision={record.revision}
                 dirty={dirty}
-                onTestFile={onTestSave ? file => {
-                  setTestPdf(file);
-                  setConfirming(false);
-                  setMessage("Unsaved changes");
-                } : undefined}
                 scope={protectedScope}
                 received={attested}
                 setBusy={setBusy}
                 onUploaded={(next) => {
-                  setRecord(current => ({ ...current, revision: next }));
+                  setRecord((current) => ({ ...current, revision: next }));
                   setAttested(true);
                   setConfirming(false);
                   setMessage("Signed PDF received");
@@ -501,14 +509,13 @@ export function ExperienceForm({
               <section className="space-y-4">
                 {otherSecurityHold(stream, answers) ? (
                   <p role="alert" className="font-medium">
-                    Submission is on hold. Confirm the research security requirements with BioHubNet. Risk assessments and mitigation plans cannot be uploaded here or emailed.
+                    Submission is on hold. Confirm the research security requirements with BioHubNet. Risk
+                    assessments and mitigation plans cannot be uploaded here or emailed.
                   </p>
                 ) : hold ? null : (
                   <>
                     <p className="text-sm text-muted">
-                      {onTestSave
-                        ? "Supporting documents (PDF, up to 5 MB each)"
-                        : "PDF only, up to 5 MB each. Do not include Protected B or research-security documents."}
+                      PDF only, up to 5 MB each. Do not include Protected B or research-security documents.
                     </p>
                     {slots.map((d) => {
                       const file = uploads[d.slot] ?? stored.find((f) => f.slot === d.slot);
@@ -559,18 +566,7 @@ export function ExperienceForm({
                             onChange={(e) => {
                               const selected = e.target.files?.[0];
                               if (!selected) return;
-                              if (onTestSave) {
-                                e.target.value = "";
-                                if (!/\.pdf$/i.test(selected.name)||selected.size===0||selected.size>5*1024*1024||
-                                   /attestation|\bstrac\b|risk[ _-]*assessment|mitigation[ _-]*plan/i.test(selected.name)) {
-                                  setMessage("Choose an ordinary test PDF up to 5 MB.");
-                                  return;
-                                }
-                                setRecord({...record,files:[...record.files.filter(f=>f.slot!==d.slot),{slot:d.slot,name:selected.name}]});
-                                setRemove(remove.filter(slot=>slot!==d.slot));
-                              } else {
-                                setUploads({ ...uploads, [d.slot]: selected });
-                              }
+                              setUploads({ ...uploads, [d.slot]: selected });
                               setConfirming(false);
                               setMessage("Unsaved changes");
                             }}
@@ -586,12 +582,8 @@ export function ExperienceForm({
           </div>
           <div hidden={step.title !== "Review and sign"} className="space-y-3">
             <p className="text-sm">
-              {doneCount} of {steps.length - 1} steps complete.{" "}
-              {onTestSave
-                ? "Test signatures are simulated. No emails will be sent."
-                : "You sign by typing your full name. "}
-              {!onTestSave &&
-                stream !== "mobility" &&
+              {doneCount} of {steps.length - 1} steps complete. You sign by typing your full name.{" "}
+              {stream !== "mobility" &&
                 "Use a separate work email for each supervisor. They will receive individual links after you sign."}
             </p>
             {errorKeys.length > 0 && (
@@ -665,10 +657,17 @@ export function ExperienceForm({
               <ul className="space-y-1.5">
                 {needsAttestation && (
                   <li>
-                    <button type="button" onClick={() => go("Documents","protected-pdf")}
-                      className="flex w-full items-center justify-between gap-2 text-left text-xs hover:underline">
+                    <button
+                      type="button"
+                      onClick={() => go("Documents", "protected-pdf")}
+                      className="flex w-full items-center justify-between gap-2 text-left text-xs hover:underline"
+                    >
                       Attestation
-                      <span className={attested ? "font-semibold text-emerald-700" : "font-semibold text-brand-700"}>
+                      <span
+                        className={
+                          attested ? "font-semibold text-emerald-700" : "font-semibold text-brand-700"
+                        }
+                      >
                         {attested ? "PDF attached" : "Attach PDF"}
                       </span>
                     </button>

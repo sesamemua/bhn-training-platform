@@ -21,11 +21,10 @@ import { listingSlot } from "@/lib/experience/listing";
 
 type Props = {
   id: string;
-  sample?: boolean;
   stream: Stream;
   cycle: string;
   stage: Stage;
-  access: "available" | "mine" | "unavailable" | "conflict";
+  access: "available" | "mine" | "unavailable";
   answers: Answers;
   files: FileInfo[];
   submittedAt: string;
@@ -50,7 +49,6 @@ const day = (iso: string | null) =>
 export function ReviewSheet(p: Props) {
   const [notes, setNotes] = useState<ReviewNote[]>(p.review.notes);
   const editing = p.access === "mine" && p.stage === "under_review";
-  const hidden = p.access === "conflict";
   const steps = stepsOf(sections(p.stream, p.answers, true));
   const order = steps.flatMap((s) => s.sections.flatMap((g) => g.fields.map((f) => f.id)));
   const numbered = order.filter((id) => notes.some((n) => n.field === id));
@@ -72,14 +70,7 @@ export function ReviewSheet(p: Props) {
         <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/70">
           {p.draft ? "In progress · " + p.draft : "Review · " + queueStages[p.stage]}
         </p>
-        <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold">
-          {p.answers.name}
-          {p.review.test && (
-            <span className="bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-950">
-              Test
-            </span>
-          )}
-        </h1>
+        <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold">{p.answers.name}</h1>
         <p className="text-sm text-white/80">
           {titles[p.stream]} · {p.cycle} · {p.answers.home || p.answers.site}
         </p>
@@ -97,7 +88,7 @@ export function ReviewSheet(p: Props) {
                   .filter((f) => p.answers[f.id])
                   .map((f) => {
                     const value = p.answers[f.id];
-                    const note = hidden ? undefined : notes.find((n) => n.field === f.id);
+                    const note = notes.find((n) => n.field === f.id);
                     const n = numbered.indexOf(f.id) + 1;
                     const long = f.type === "textarea" || f.type === "url";
                     return (
@@ -129,7 +120,7 @@ export function ReviewSheet(p: Props) {
                               <ListingValue value={value} />
                               <ListingQuote
                                 file={p.files.find((file) => file.slot === listingSlot)}
-                                id={p.sample ? undefined : p.id}
+                                id={p.id}
                               />
                             </>
                           ) : (
@@ -214,37 +205,9 @@ export function ReviewSheet(p: Props) {
                 </div>
               ))}
               <div className="flex justify-between gap-2">
-                <dt className="text-muted">Conflict of interest</dt>
-                <dd className={hidden ? "font-semibold text-rose-700" : "text-emerald-700"}>
-                  {hidden ? "You can't review" : "Clear"}
-                </dd>
+                <dt className="text-muted">Notes</dt>
+                <dd>{notes.length}</dd>
               </div>
-              {!p.draft && (
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-muted">Test application</dt>
-                  <dd>
-                    <form action={p.action} className="flex items-center gap-2">
-                      <input type="hidden" name="id" value={p.id} />
-                      <span className={p.review.test ? "font-semibold text-amber-700" : ""}>
-                        {p.review.test ? "Yes" : "No"}
-                      </span>
-                      <button
-                        name="action"
-                        value={p.review.test ? "real" : "test"}
-                        className="text-brand-700 underline underline-offset-2 hover:text-brand-900"
-                      >
-                        {p.review.test ? "Mark as real" : "Mark as test"}
-                      </button>
-                    </form>
-                  </dd>
-                </div>
-              )}
-              {!hidden && (
-                <div className="flex justify-between gap-2">
-                  <dt className="text-muted">Notes</dt>
-                  <dd>{notes.length}</dd>
-                </div>
-              )}
             </dl>
             {slots.length > 0 && (
               <ul className="space-y-1 border-t border-line pt-2">
@@ -252,7 +215,7 @@ export function ReviewSheet(p: Props) {
                   const name = p.files.find((f) => f.slot === slot)?.name;
                   return (
                     <li key={slot} className="flex items-center gap-2">
-                      {name && !p.sample ? (
+                      {name ? (
                         <a
                           className="min-w-0 flex-1 text-brand-700 hover:underline"
                           href={"/api/experience-applications/files/" + p.id + "/" + slot}
@@ -280,10 +243,6 @@ export function ReviewSheet(p: Props) {
           <section className="space-y-3">
             {p.draft ? (
               <p className="text-sm">Not submitted yet. Review opens once the applicant submits.</p>
-            ) : hidden ? (
-              <p className="text-sm">
-                You can&apos;t review this application: you are the applicant or one of its supervisors.
-              </p>
             ) : p.stage === "reviewed" ? (
               <>
                 <h3 className="flex items-center gap-1 text-xs font-semibold text-emerald-700">

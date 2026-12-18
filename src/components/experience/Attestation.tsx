@@ -1,9 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, Download, ShieldCheck, Trash2, Upload } from "lucide-react";
+import { Download, ShieldCheck, Upload } from "lucide-react";
 import type { Stream } from "@/lib/experience/applications";
-import { testAttestation } from "@/lib/experience/test-attestation";
 import { Button } from "@/components/ui/Button";
 
 type Owner = { scope: string; revision: number };
@@ -62,7 +61,6 @@ export function RestrictedDownload({
 
 type Props = Owner & {
   stream: Stream;
-  onTestFile?: (file: File | null) => void;
   received: boolean;
   dirty: boolean;
   ensureDraft?: () => Promise<number | undefined>;
@@ -73,7 +71,6 @@ export function Attestation({
   scope,
   revision,
   stream,
-  onTestFile,
   received,
   dirty,
   ensureDraft,
@@ -85,7 +82,7 @@ export function Attestation({
   const [signed, setSigned] = useState(false);
   const [message, setMessage] = useState("");
   async function upload() {
-    if (!pdf || !signed || onTestFile || !scope) return;
+    if (!pdf || !signed || !scope) return;
     if (!/\.pdf$/i.test(pdf.name) || pdf.type !== "application/pdf" || !pdf.size || pdf.size > 5242880) {
       setMessage("Choose a PDF of up to 5 MB.");
       return;
@@ -144,58 +141,7 @@ export function Attestation({
       >
         <Download size={16} /> Download form (PDF)
       </a>
-      {onTestFile ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="relative inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-line-strong bg-brand-50 px-2.5 py-2 font-semibold text-brand-800 focus-within:ring-2 focus-within:ring-brand-500">
-            <Upload size={16} />
-            {received ? "Replace PDF" : "Attach completed PDF"}
-            <input
-              id="protected-pdf"
-              type="file"
-              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-              autoComplete="off"
-              accept="application/pdf,.pdf"
-              onChange={async (event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (!file) return;
-                setBusy(true);
-                setMessage("");
-                try {
-                  const copy = await testAttestation(file);
-                  if (copy) onTestFile(copy);
-                  else setMessage("Complete the attestation before attaching it.");
-                } catch {
-                  setMessage("Choose a readable attestation PDF up to 5 MB.");
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            />
-          </label>
-          {received && (
-            <div className="inline-flex items-center">
-              <span role="status" className="inline-flex items-center gap-1">
-                <Check size={16} /> Attached
-              </span>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                title="Remove PDF"
-                aria-label="Remove PDF"
-                onClick={() => {
-                  setMessage("");
-                  onTestFile(null);
-                }}
-              >
-                <Trash2 size={16} />
-              </Button>
-            </div>
-          )}
-          {message && <p role="alert">{message}</p>}
-        </div>
-      ) : !scope ? (
+      {!scope ? (
         <p role="alert">Secure upload is unavailable. Save your draft and return later.</p>
       ) : (
         <>

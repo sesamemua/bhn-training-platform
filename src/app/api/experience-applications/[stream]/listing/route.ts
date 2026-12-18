@@ -3,15 +3,9 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { isStream } from "@/lib/experience/applications";
 import { intake } from "@/lib/experience/intake";
-import { within } from "@/lib/experience/rounds";
 import { listingUrl } from "@/lib/experience/listing";
 import { listingProof } from "@/lib/experience/listing-proof";
-import {
-  mailbox,
-  mailboxCookie,
-  ownerKey,
-  validExperienceOrigin,
-} from "@/lib/experience/mailbox";
+import { mailbox, mailboxCookie, ownerKey, validExperienceOrigin } from "@/lib/experience/mailbox";
 
 const attempts = new Map<string, number>();
 let reset = 0;
@@ -39,11 +33,7 @@ function capture(listing: string, signal: AbortSignal) {
           if (size > 4194304) res.destroy(new Error());
           else parts.push(b);
         });
-        res.on("end", () =>
-          res.statusCode === 200 && size > 0
-            ? resolve(Buffer.concat(parts))
-            : reject(),
-        );
+        res.on("end", () => (res.statusCode === 200 && size > 0 ? resolve(Buffer.concat(parts)) : reject()));
       },
     );
     req.on("error", reject);
@@ -51,40 +41,27 @@ function capture(listing: string, signal: AbortSignal) {
   });
 }
 
-export async function POST(
-  req: NextRequest,
-  ctx: { params: Promise<{ stream: string }> },
-) {
+export async function POST(req: NextRequest, ctx: { params: Promise<{ stream: string }> }) {
   const { stream } = await ctx.params;
   if (!isStream(stream) || !validExperienceOrigin(req)) return reject(403);
   const n = Number(req.headers.get("content-length"));
   if (!Number.isSafeInteger(n) || n < 1 || n > 50000) return reject(413);
   const parsed = z
-    .object({ listing: listingUrl, test: z.boolean() })
+    .object({ listing: listingUrl })
     .strict()
     .safeParse(await req.json().catch(() => null));
   if (!parsed.success) return reject(400);
-  const { listing, test } = parsed.data;
+  const { listing } = parsed.data;
   const gate = await intake(stream);
-  let owner = "";
-  if (test) {
-    if (!gate.schedule || !within(gate.schedule, gate.checkedAt))
-      return reject(403);
-  } else {
-    if (!gate.open) return reject(403);
-    const pass = await mailbox(
-      stream,
-      req.cookies.get(mailboxCookie(stream))?.value,
-    );
-    if (!pass || pass.scope !== "applicant" || pass.cycle !== gate.cycle)
-      return reject(403);
-    owner = ownerKey(stream, pass.cycle, pass.email);
-  }
+  if (!gate.open) return reject(403);
+  const pass = await mailbox(stream, req.cookies.get(mailboxCookie(stream))?.value);
+  if (!pass || pass.scope !== "applicant" || pass.cycle !== gate.cycle) return reject(403);
+  const owner = ownerKey(stream, pass.cycle, pass.email);
   if (Date.now() >= reset) {
     attempts.clear();
     reset = Date.now() + 60000;
   }
-  const key = owner || req.headers.get("x-real-ip") || "preview";
+  const key = owner;
   const count = attempts.get(key) ?? 0;
   if (count >= 6 || attempts.size > 256) return reject(429);
   attempts.set(key, count + 1);
@@ -96,9 +73,7 @@ export async function POST(
         ...headers,
         "Content-Type": "image/jpeg",
         "X-Captured-At": String(at),
-        "X-Capture-Proof": test
-          ? "preview"
-          : listingProof(owner, listing, at, image),
+        "X-Capture-Proof": listingProof(owner, listing, at, image),
       },
     });
   } catch {

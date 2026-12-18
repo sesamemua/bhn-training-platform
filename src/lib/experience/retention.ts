@@ -15,10 +15,18 @@ const due = (now: Date) => ({
 
 // Serialize with signing and final submission, and check eligibility again after waiting.
 // No existing draft has an expiry unless it was created under this policy.
-export async function removeExpiredDraft(tx: Tx, id: string, now: Date) {
+export const removeExpiredDraft = (tx: Tx, id: string, now: Date) => removeApplication(tx, id, due(now));
+
+// Removes an application with its signatures, private links and files. Staff delete any
+// application this way, drafts included, as on VentureConnect (R, 2026-12-18).
+export async function removeApplication(
+  tx: Tx,
+  id: string,
+  only: Prisma.ExperienceApplicationWhereInput = {},
+) {
   await tx.$queryRaw`SELECT "id" FROM "ExperienceApplication" WHERE "id"=${id} FOR UPDATE`;
   const draft = await tx.experienceApplication.findFirst({
-    where: { id, ...due(now) },
+    where: { id, ...only },
     select: { stream: true, cycle: true, answers: true, signoffs: { select: { id: true } } },
   });
   if (!draft) return false;
@@ -36,8 +44,8 @@ export async function removeExpiredDraft(tx: Tx, id: string, now: Date) {
   });
   await tx.experienceSignoff.deleteMany({ where: { applicationId: id } });
   // Both ordinary documents and the encrypted attestation cascade in PostgreSQL.
-  await tx.experienceApplication.delete({ where: { id, ...due(now) } });
-  return true;
+  await tx.experienceApplication.delete({ where: { id } });
+  return { stream, cycle };
 }
 
 export async function purgeExpiredExperienceDrafts() {

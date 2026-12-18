@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Field";
+import { ApplicationActions } from "./ApplicationActions";
 import { adminPath, titles, formatCAD } from "@/lib/experience/applications";
 import {
   initialFilters,
@@ -25,9 +26,10 @@ type Props = {
   pipelines: Pipeline[];
   initial: QueuePage;
   loadAction: (filters: Filters) => Promise<QueuePage>;
+  deleteAction: (id: string) => Promise<string>;
 };
 
-export function AdminDashboard({ pipelines, initial, loadAction }: Props) {
+export function AdminDashboard({ pipelines, initial, loadAction, deleteAction }: Props) {
   const [filters, setFilters] = useState(initialFilters);
   const [search, setSearch] = useState("");
   const [results, setResults] = useState(initial);
@@ -202,58 +204,73 @@ export function AdminDashboard({ pipelines, initial, loadAction }: Props) {
         )}
         {error && <p role="alert">Could not refresh the queue. Try again.</p>}
         <div aria-busy={pending} className="divide-y divide-line border-y border-line">
-          <div className="hidden grid-cols-[1.3fr_1.25fr_1fr_1fr_1fr] gap-3 bg-linear-to-r from-elevated to-transparent px-3 py-2 text-[10px] font-bold uppercase tracking-[0.22em] text-muted lg:grid">
-            <span>Applicant</span>
-            <span>Stream</span>
-            <span>Received</span>
-            <span>Requested</span>
-            <span>Status</span>
+          <div className="hidden grid-cols-[1fr_11rem] gap-3 bg-linear-to-r from-elevated to-transparent text-[10px] font-bold uppercase tracking-[0.22em] text-muted lg:grid">
+            <div className="grid grid-cols-[1.3fr_1.25fr_1fr_1fr_1fr] gap-3 px-3 py-2">
+              <span>Applicant</span>
+              <span>Stream</span>
+              <span>Received</span>
+              <span>Requested</span>
+              <span>Status</span>
+            </div>
+            <span className="px-3 py-2 text-right">Actions</span>
           </div>
           {results.rows.map((r) => (
-            <a
+            <div
               key={r.id}
-              href={adminPath + "?id=" + encodeURIComponent(r.id)}
-              className="grid grid-cols-2 items-center gap-2 px-3 py-3 text-sm [overflow-wrap:anywhere] hover:bg-raised lg:grid-cols-[1.3fr_1.25fr_1fr_1fr_1fr] lg:gap-3"
+              className="grid grid-cols-1 items-center hover:bg-raised lg:grid-cols-[1fr_11rem] lg:gap-3"
             >
-              <span className="min-w-0">
-                <strong className="text-brand-700">{r.name}</strong>
-                {r.test && (
-                  <span className="ml-2 bg-amber-100 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wider text-amber-900">
-                    Test
-                  </span>
-                )}
-                <span className="block text-xs text-muted">{r.institution}</span>
-              </span>
-              <span>
-                {titles[r.stream]}
-                <span className="block text-xs text-muted">{r.cycle}</span>
-              </span>
-              <time dateTime={r.submittedAt}>
-                {new Date(r.submittedAt).toLocaleDateString("en-CA", {
-                  timeZone: "America/Toronto",
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                })}
-              </time>
-              <span className="font-semibold tabular-nums">{formatCAD(r.requested)}</span>
-              <span className="col-span-2 flex items-center justify-between gap-2 lg:col-span-1">
-                <span
-                  className={
-                    "px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider " +
-                    (r.stage === "reviewed"
-                      ? "bg-emerald-100 text-emerald-900"
-                      : r.stage === "under_review"
-                        ? "bg-indigo-100 text-indigo-900"
-                        : "bg-amber-100 text-amber-900")
-                  }
-                >
-                  {queueStages[r.stage]}
-                  {r.mine && r.stage === "under_review" ? " · You" : ""}
+              <a
+                href={adminPath + "?id=" + encodeURIComponent(r.id)}
+                className="grid grid-cols-2 items-center gap-2 px-3 py-3 text-sm [overflow-wrap:anywhere] lg:grid-cols-[1.3fr_1.25fr_1fr_1fr_1fr] lg:gap-3"
+              >
+                <span className="min-w-0">
+                  <strong className="text-brand-700">{r.name}</strong>
+                  <span className="block text-xs text-muted">{r.institution}</span>
                 </span>
-                <ChevronRight size={16} aria-hidden />
+                <span>
+                  {titles[r.stream]}
+                  <span className="block text-xs text-muted">{r.cycle}</span>
+                </span>
+                <time dateTime={r.submittedAt}>
+                  {new Date(r.submittedAt).toLocaleDateString("en-CA", {
+                    timeZone: "America/Toronto",
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  })}
+                </time>
+                <span className="font-semibold tabular-nums">{formatCAD(r.requested)}</span>
+                <span className="col-span-2 flex items-center justify-between gap-2 lg:col-span-1">
+                  <span
+                    className={
+                      "px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider " +
+                      (r.stage === "reviewed"
+                        ? "bg-emerald-100 text-emerald-900"
+                        : r.stage === "under_review"
+                          ? "bg-indigo-100 text-indigo-900"
+                          : "bg-amber-100 text-amber-900")
+                    }
+                  >
+                    {queueStages[r.stage]}
+                    {r.mine && r.stage === "under_review" ? " · You" : ""}
+                  </span>
+                  <ChevronRight size={16} aria-hidden />
+                </span>
+              </a>
+              <span className="flex justify-end px-3 pb-3 lg:pb-0">
+                <ApplicationActions
+                  id={r.id}
+                  name={r.name}
+                  deleteAction={deleteAction}
+                  onDeleted={() =>
+                    setResults((now) => ({
+                      total: now.total - 1,
+                      rows: now.rows.filter((x) => x.id !== r.id),
+                    }))
+                  }
+                />
               </span>
-            </a>
+            </div>
           ))}
           {!results.rows.length && (
             <p className="py-8 text-center text-sm text-muted">

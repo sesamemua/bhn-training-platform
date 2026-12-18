@@ -10,7 +10,6 @@ import {
   reviewAccess,
   queueStages,
   encodeReview,
-  parseReview,
   type Stage,
   type Pipeline,
   type QueuePage,
@@ -125,7 +124,6 @@ export async function applicationsPage(user: Reviewer, filters: unknown): Promis
         submittedAt: true,
         answers: true,
         reviewedBy: true,
-        reviewNote: true,
       },
     }),
   ]);
@@ -142,7 +140,6 @@ export async function applicationsPage(user: Reviewer, filters: unknown): Promis
               r.submittedAt,
               r.answers as Answers,
               r.reviewedBy === user.id,
-              !!parseReview(r.reviewNote).test,
             ),
           ]
         : [],
@@ -154,8 +151,7 @@ export async function applicationsPage(user: Reviewer, filters: unknown): Promis
 export async function recordReview(user: Reviewer, form: FormData) {
   if (!user.admin) throw new Error("Forbidden");
   const id = String(form.get("id"));
-  const op = z.enum(["claim", "release", "save", "complete", "test", "real"]).parse(form.get("action"));
-  if (op === "test" || op === "real") return markTest(user, id, op === "test");
+  const op = z.enum(["claim", "release", "save", "complete"]).parse(form.get("action"));
   const assessment = String(form.get("note") ?? "").trim();
   if (assessment.length > 4000 || (op === "complete" && !assessment))
     throw new Error("Enter a review note of up to 4,000 characters.");
@@ -172,11 +168,11 @@ export async function recordReview(user: Reviewer, form: FormData) {
     };
     const item = await tx.experienceApplication.findFirst({
       where,
-      select: { userId: true, reviewedBy: true, status: true, answers: true, reviewNote: true },
+      select: { reviewedBy: true, status: true },
     });
     if (!item || reviewAccess(item, user) !== (op === "claim" ? "available" : "mine"))
       throw new Error("Review unavailable.");
-    const note = encodeReview({ assessment, notes, test: parseReview(item.reviewNote).test });
+    const note = encodeReview({ assessment, notes });
     const result = await tx.experienceApplication.updateMany({
       where,
       data:
@@ -196,31 +192,6 @@ export async function recordReview(user: Reviewer, form: FormData) {
         targetType: "ExperienceApplication",
         targetId: id,
         detail: JSON.stringify({ previous: item.status }),
-      },
-    });
-  });
-}
-
-// Any staff member may flag a submitted application as a test, their own included (it is not a review).
-async function markTest(user: Reviewer, id: string, test: boolean) {
-  await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "ExperienceApplication" WHERE "id"=${id} FOR UPDATE`;
-    const item = await tx.experienceApplication.findFirst({
-      where: { id, submittedAt: { not: null } },
-      select: { reviewNote: true },
-    });
-    if (!item) throw new Error("Application unavailable.");
-    await tx.experienceApplication.update({
-      where: { id },
-      data: { reviewNote: encodeReview({ ...parseReview(item.reviewNote), test }) },
-    });
-    await tx.auditLog.create({
-      data: {
-        actorId: user.id,
-        action: "experience.review." + (test ? "test" : "real"),
-        targetType: "ExperienceApplication",
-        targetId: id,
-        detail: "{}",
       },
     });
   });

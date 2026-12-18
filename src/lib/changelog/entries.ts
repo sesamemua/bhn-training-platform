@@ -23,6 +23,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    title: "EXPERIENCE: every application is real; delete and PDF package",
+    body: "Every application is treated as a real one. **Mark as test** and the Test tag are gone, and so is the conflict-of-interest block: any staff member can claim and review any submitted application. Each application, drafts included, now has a **PDF** link that downloads everything in one file (answers, funding, signatures and each uploaded PDF), and the same protected **DELETE** switch as VentureConnect, in the dashboard rows and on the application page.",
+    kind: "feature",
+    visibleTo: ADMINS,
+    daysAgo: 0,
+  },
+  {
     title: "EXPERIENCE: open a draft to see what's been entered",
     body: "Click any row in **Drafts** on the Application dashboard to read everything the applicant has entered so far, download their uploaded PDFs and see who has signed. It is read-only: claiming and reviewing open once the applicant submits.",
     kind: "feature",

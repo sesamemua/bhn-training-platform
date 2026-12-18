@@ -30,9 +30,7 @@ export function Funding({ stream, answers }: { stream: Stream; answers: Answers 
     >
       <div className="flex items-baseline justify-between gap-3">
         <h3>
-          <span className="text-[10px] font-bold uppercase text-muted">
-            Total requested (CAD)
-          </span>
+          <span className="text-[10px] font-bold uppercase text-muted">Total requested (CAD)</span>
         </h3>
         <p className="ml-2 shrink-0 whitespace-nowrap text-xl font-bold tabular-nums">{formatCAD(total)}</p>
       </div>
@@ -58,13 +56,11 @@ export function Funding({ stream, answers }: { stream: Stream; answers: Answers 
 
 export function ApplicationSummary({
   id,
-  sample,
   stream,
   answers,
   files,
 }: {
   id: string;
-  sample?: boolean;
   stream: Stream;
   answers: Answers;
   files: FileInfo[];
@@ -81,13 +77,23 @@ export function ApplicationSummary({
               .map((f) => (
                 <div
                   key={f.id}
-                  className={f.type === "textarea" || f.type === "check" || f.type === "url" ? "min-w-0 sm:col-span-2" : ""}
+                  className={
+                    f.type === "textarea" || f.type === "check" || f.type === "url"
+                      ? "min-w-0 sm:col-span-2"
+                      : ""
+                  }
                 >
                   <dt className="text-xs text-muted">{f.label}</dt>
-                  <dd className="whitespace-pre-line text-sm">{f.type === "url" ? <>
-                    <ListingValue value={answers[f.id]} />
-                    <ListingQuote file={files.find(file=>file.slot===listingSlot)} id={sample?undefined:id} />
-                  </> : answers[f.id]}</dd>
+                  <dd className="whitespace-pre-line text-sm">
+                    {f.type === "url" ? (
+                      <>
+                        <ListingValue value={answers[f.id]} />
+                        <ListingQuote file={files.find((file) => file.slot === listingSlot)} id={id} />
+                      </>
+                    ) : (
+                      answers[f.id]
+                    )}
+                  </dd>
                 </div>
               ))}
             {title === "Stay details" && (
@@ -99,22 +105,18 @@ export function ApplicationSummary({
           </dl>
         </section>
       ))}
-      {files.some(file=>file.slot!==listingSlot) && (
+      {files.some((file) => file.slot !== listingSlot) && (
         <section>
           <h3 className="font-bold">Documents</h3>
           {documents(stream, answers).map(({ slot, label }) => (
             <div key={slot} className="mt-2 text-sm">
               {label}:{" "}
-              {sample ? (
-                <span>{files.find((f) => f.slot === slot)?.name}</span>
-              ) : (
-                <a
-                  className="font-medium text-brand-700 underline"
-                  href={"/api/experience-applications/files/" + id + "/" + slot}
-                >
-                  <Download size={15} className="inline" /> {files.find((f) => f.slot === slot)?.name}
-                </a>
-              )}
+              <a
+                className="font-medium text-brand-700 underline"
+                href={"/api/experience-applications/files/" + id + "/" + slot}
+              >
+                <Download size={15} className="inline" /> {files.find((f) => f.slot === slot)?.name}
+              </a>
             </div>
           ))}
         </section>

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { applicationsPage, pipeline, recordReview } from "@/lib/experience/review-store";
 import { initialFilters, pageSize } from "@/lib/experience/queue";
 import { publicStatus } from "@/lib/experience/intake";
+import { removeApplication } from "@/lib/experience/retention";
 
 test("EXPERIENCE dashboard: submitted only, paginated, one independent reviewer and auditable transitions", async () => {
   assert.match(
@@ -75,11 +76,7 @@ test("EXPERIENCE dashboard: submitted only, paginated, one independent reviewer 
     const draft = await prisma.experienceApplication.findFirstOrThrow({ where: { cycle, status: "draft" } });
     await assert.rejects(recordReview(one, form(draft.id, "claim")), /unavailable/);
     await assert.rejects(recordReview(trainee, form(id, "claim")), /Forbidden/);
-    for (const user of users) await assert.rejects(recordReview(user, form(id, "claim")), /unavailable/);
-    await prisma.experienceApplication.update({
-      where: { id },
-      data: { answers: { name: run + " applicant", email: "independent@example.org" } },
-    });
+    // Staff named in an application may still review it: every application is real (R, 2026-12-18).
     const attempts = await Promise.allSettled(users.map((user) => recordReview(user, form(id, "claim"))));
     assert.equal(attempts.filter((a) => a.status === "fulfilled").length, 1);
     const [owner, other] = attempts[0].status === "fulfilled" ? users : [two, one];
@@ -94,6 +91,12 @@ test("EXPERIENCE dashboard: submitted only, paginated, one independent reviewer 
     assert.equal(reviewed.rows[0].mine, true);
     assert.equal(await prisma.auditLog.count({ where: { targetId: id } }), 4);
     assert.ok(Object.values((await publicStatus()).streams).every((s) => !s.open));
+    // Staff can delete any application, drafts and reviewed ones alike.
+    for (const target of [draft.id, id]) {
+      assert.ok(await prisma.$transaction((tx) => removeApplication(tx, target)));
+      assert.equal(await prisma.experienceApplication.count({ where: { id: target } }), 0);
+    }
+    assert.equal(await prisma.$transaction((tx) => removeApplication(tx, id)), false);
   } finally {
     await prisma.experienceApplication.deleteMany({ where: { cycle } });
     await prisma.user.deleteMany({ where: { id: { in: users.map((u) => u.id) } } });

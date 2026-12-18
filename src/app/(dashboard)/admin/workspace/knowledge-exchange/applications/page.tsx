@@ -12,7 +12,8 @@ import { prisma } from "@/lib/prisma";
 import { draftExpired } from "@/lib/experience/draft-policy";
 import { Calendar, PencilLine } from "lucide-react";
 import { ReviewSheet } from "@/components/experience/ReviewSheet";
-import { completeExperienceReview, loadExperiencePage } from "./actions";
+import { completeExperienceReview, deleteExperienceApplication, loadExperiencePage } from "./actions";
+import { ApplicationActions } from "@/components/experience/ApplicationActions";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,6 @@ export default async function ExperienceQueue({ searchParams }: { searchParams: 
     const restricted =
       !draft &&
       restrictedStaff(user) &&
-      access !== "conflict" &&
       item.stream !== "mobility" &&
       (await prisma.experienceAttestation.findFirst({
         where: { applicationId: item.id, revision: item.revision },
@@ -44,9 +44,17 @@ export default async function ExperienceQueue({ searchParams }: { searchParams: 
     const stage = item.status as Stage;
     return (
       <main className="flat-ui mx-auto max-w-6xl space-y-4 p-4 sm:p-5">
-        <Link className="text-sm text-brand-700 underline" href={adminPath}>
-          All applications
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link className="text-sm text-brand-700 underline" href={adminPath}>
+            All applications
+          </Link>
+          <ApplicationActions
+            id={item.id}
+            name={(item.answers as Answers).name || "this applicant"}
+            deleteAction={deleteExperienceApplication}
+            leave
+          />
+        </div>
         <ReviewSheet
           id={item.id}
           stream={item.stream}
@@ -110,7 +118,12 @@ export default async function ExperienceQueue({ searchParams }: { searchParams: 
           </Link>
         </div>
       </header>
-      <AdminDashboard pipelines={pipelines} initial={initial} loadAction={loadExperiencePage} />
+      <AdminDashboard
+        pipelines={pipelines}
+        initial={initial}
+        loadAction={loadExperiencePage}
+        deleteAction={deleteExperienceApplication}
+      />
       <section className="space-y-3">
         <h2 className="flex items-center gap-2 text-lg font-bold">
           <PencilLine size={16} className="text-amber-600" aria-hidden />
@@ -120,35 +133,45 @@ export default async function ExperienceQueue({ searchParams }: { searchParams: 
           </span>
         </h2>
         <div className="divide-y divide-line border-y border-line">
-          <div className="hidden grid-cols-[1.3fr_1.25fr_1fr_1fr_1fr] gap-3 bg-linear-to-r from-elevated to-transparent px-3 py-2 text-[10px] font-bold uppercase tracking-[0.22em] text-muted lg:grid">
-            <span>Applicant</span>
-            <span>Stream</span>
-            <span>Last changed</span>
-            <span>Removed</span>
-            <span>Status</span>
+          <div className="hidden grid-cols-[1fr_11rem] gap-3 bg-linear-to-r from-elevated to-transparent text-[10px] font-bold uppercase tracking-[0.22em] text-muted lg:grid">
+            <div className="grid grid-cols-[1.3fr_1.25fr_1fr_1fr_1fr] gap-3 px-3 py-2">
+              <span>Applicant</span>
+              <span>Stream</span>
+              <span>Last changed</span>
+              <span>Removed</span>
+              <span>Status</span>
+            </div>
+            <span className="px-3 py-2 text-right">Actions</span>
           </div>
           {drafts.map((d) => (
-            <Link
+            <div
               key={d.id}
-              href={adminPath + "?id=" + encodeURIComponent(d.id)}
-              className="grid grid-cols-2 items-center gap-2 px-3 py-3 text-sm [overflow-wrap:anywhere] lg:grid-cols-[1.3fr_1.25fr_1fr_1fr_1fr] lg:gap-3 hover:bg-raised"
+              className="grid grid-cols-1 items-center hover:bg-raised lg:grid-cols-[1fr_11rem] lg:gap-3"
             >
-              <span className="min-w-0">
-                <strong className="text-brand-700">{d.name}</strong>
-                <span className="block text-xs text-muted">{d.email}</span>
-              </span>
-              <span>{titles[d.stream]}</span>
-              <span className="text-xs">
-                {day(d.updatedAt)}
-                <span className="block text-muted">Started {day(d.createdAt)}</span>
-              </span>
-              <span className="text-xs text-muted">{d.expiresAt ? day(d.expiresAt) : "Kept"}</span>
-              <span>
-                <span className="bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-900">
-                  {d.signing ? "Signing " + d.signed + "/" + d.signers : "Draft"}
+              <Link
+                href={adminPath + "?id=" + encodeURIComponent(d.id)}
+                className="grid grid-cols-2 items-center gap-2 px-3 py-3 text-sm [overflow-wrap:anywhere] lg:grid-cols-[1.3fr_1.25fr_1fr_1fr_1fr] lg:gap-3"
+              >
+                <span className="min-w-0">
+                  <strong className="text-brand-700">{d.name}</strong>
+                  <span className="block text-xs text-muted">{d.email}</span>
                 </span>
+                <span>{titles[d.stream]}</span>
+                <span className="text-xs">
+                  {day(d.updatedAt)}
+                  <span className="block text-muted">Started {day(d.createdAt)}</span>
+                </span>
+                <span className="text-xs text-muted">{d.expiresAt ? day(d.expiresAt) : "Kept"}</span>
+                <span>
+                  <span className="bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-900">
+                    {d.signing ? "Signing " + d.signed + "/" + d.signers : "Draft"}
+                  </span>
+                </span>
+              </Link>
+              <span className="flex justify-end px-3 pb-3 lg:pb-0">
+                <ApplicationActions id={d.id} name={d.name} deleteAction={deleteExperienceApplication} />
               </span>
-            </Link>
+            </div>
           ))}
           {!drafts.length && <p className="py-6 text-center text-sm text-muted">No drafts in progress.</p>}
         </div>

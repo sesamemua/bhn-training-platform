@@ -7,6 +7,7 @@ import { adminPath, isStream, streams } from "@/lib/experience/applications";
 import { applicationsPage, recordReview } from "@/lib/experience/review-store";
 import { deliveryReady, intake } from "@/lib/experience/intake";
 import { roundSchema, ScheduleError, setRounds } from "@/lib/experience/rounds";
+import { removeApplication } from "@/lib/experience/retention";
 
 function refreshRounds() {
   revalidatePath(adminPath);
@@ -137,4 +138,28 @@ export async function loadExperiencePage(filters: unknown) {
   const user = await actor();
   if (!user?.admin) throw new Error("Forbidden");
   return applicationsPage(user, filters);
+}
+
+// Any admin may delete any application, drafts included, as on VentureConnect (R, 2026-12-18).
+export async function deleteExperienceApplication(id: string) {
+  const user = await actor();
+  if (!user?.admin) return "Only staff can delete applications.";
+  if (typeof id !== "string" || !id || id.length > 64) return "Application not found.";
+  const removed = await prisma.$transaction(async (tx) => {
+    const gone = await removeApplication(tx, id);
+    if (gone)
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: "experience.application.delete",
+          targetType: "ExperienceApplication",
+          targetId: id,
+          detail: JSON.stringify(gone),
+        },
+      });
+    return gone;
+  });
+  if (!removed) return "Application not found. It may already be deleted.";
+  revalidatePath(adminPath);
+  return "";
 }

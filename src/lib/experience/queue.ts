@@ -18,7 +18,6 @@ export function queueRow(
   submittedAt: Date,
   a: Answers,
   mine: boolean,
-  test = false,
 ) {
   return {
     id,
@@ -30,7 +29,6 @@ export function queueRow(
     institution: a.home || a.site,
     requested: amounts(stream, a).total,
     mine,
-    test,
   };
 }
 export type QueueRow = ReturnType<typeof queueRow>;
@@ -43,18 +41,8 @@ export type Pipeline = {
 };
 export const emptyCounts = () => ({ draft: 0, signing: 0, submitted: 0, under_review: 0, reviewed: 0 });
 
-export function reviewAccess(
-  item: { status: string; userId: string; reviewedBy: string | null; answers: unknown },
-  user: { id: string; email: string },
-) {
-  const a = item.answers as Answers;
-  if (
-    item.userId === user.id ||
-    [a.email, a.homeEmail, a.hostEmail].some(
-      (e) => e && e.trim().toLowerCase() === user.email.trim().toLowerCase(),
-    )
-  )
-    return "conflict";
+// Every application is treated as real and any staff member may review it (R, 2026-12-18).
+export function reviewAccess(item: { status: string; reviewedBy: string | null }, user: { id: string }) {
   if (item.status === "submitted" && !item.reviewedBy) return "available";
   if (item.status === "under_review" && item.reviewedBy === user.id) return "mine";
   return "unavailable";
@@ -63,8 +51,7 @@ export function reviewAccess(
 // Numbered notes live beside the assessment in reviewNote, so the schema stays unchanged.
 // Plain text from before review notes reads as an assessment with no notes.
 export type ReviewNote = { field: string; text: string };
-// test: staff marked it as a test application (R, 2026-12-18: real applications, staff decide what is a test).
-export type Review = { assessment: string; notes: ReviewNote[]; test?: boolean };
+export type Review = { assessment: string; notes: ReviewNote[] };
 export function parseReview(raw: string | null | undefined): Review {
   try {
     const value = JSON.parse(raw ?? "");
@@ -74,10 +61,8 @@ export function parseReview(raw: string | null | undefined): Review {
         notes: (Array.isArray(value.notes) ? value.notes : []).filter(
           (n: ReviewNote) => typeof n?.field === "string" && typeof n?.text === "string",
         ),
-        ...(value.test === true && { test: true }),
       };
   } catch {}
   return { assessment: raw ?? "", notes: [] };
 }
-export const encodeReview = ({ assessment, notes, test }: Review) =>
-  JSON.stringify({ v: 1, assessment, notes, ...(test && { test: true }) });
+export const encodeReview = ({ assessment, notes }: Review) => JSON.stringify({ v: 1, assessment, notes });

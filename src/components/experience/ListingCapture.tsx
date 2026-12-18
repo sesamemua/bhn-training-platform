@@ -1,12 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import {
-  type Capture,
-  quoteInfo,
-  quoteTime,
-  type QuoteFile,
-} from "@/lib/experience/listing";
+import { type Capture, quoteInfo, quoteTime, type QuoteFile } from "@/lib/experience/listing";
 import { ListingQuote } from "./ListingQuote";
 
 function ImagePreview({ capture }: { capture: Capture }) {
@@ -19,11 +14,7 @@ function ImagePreview({ capture }: { capture: Capture }) {
   // Local blob only; never route a booking screenshot through an image service.
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img
-      ref={ref}
-      alt="Accommodation listing screenshot"
-      className="max-h-64 max-w-full object-contain"
-    />
+    <img ref={ref} alt="Accommodation listing screenshot" className="max-h-64 max-w-full object-contain" />
   );
 }
 
@@ -33,7 +24,6 @@ export function ListingCapture({
   capture,
   stream,
   listing,
-  test,
   failed,
   onCapture,
   onFailure,
@@ -44,7 +34,6 @@ export function ListingCapture({
   capture?: Capture;
   stream: string;
   listing: string;
-  test: boolean;
   failed: boolean;
   onCapture: (capture: Capture) => void;
   onFailure: (b: boolean) => void;
@@ -55,34 +44,22 @@ export function ListingCapture({
     const controller = new AbortController();
     async function run() {
       try {
-        const response = await fetch(
-          "/api/experience-applications/" + stream + "/listing",
-          {
-            method: "POST",
-            headers: {
-              "x-bhn-application": "v7",
-              "Content-Type": "application/json",
-            },
-            signal: AbortSignal.any([
-              controller.signal,
-              AbortSignal.timeout(22000),
-            ]),
-            body: JSON.stringify({ listing, test }),
-            cache: "no-store",
+        const response = await fetch("/api/experience-applications/" + stream + "/listing", {
+          method: "POST",
+          headers: {
+            "x-bhn-application": "v7",
+            "Content-Type": "application/json",
           },
-        );
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(22000)]),
+          body: JSON.stringify({ listing }),
+          cache: "no-store",
+        });
         const at = Number(response.headers.get("x-captured-at"));
         const signature = response.headers.get("x-capture-proof");
-        if (
-          !response.ok ||
-          !at ||
-          !signature ||
-          response.headers.get("content-type") !== "image/jpeg"
-        )
+        if (!response.ok || !at || !signature || response.headers.get("content-type") !== "image/jpeg")
           throw new Error();
         const jpeg = await response.blob();
-        if (!controller.signal.aborted)
-          onCapture({ source: "web", at, signature, jpeg });
+        if (!controller.signal.aborted) onCapture({ source: "web", at, signature, jpeg });
       } catch {
         if (!controller.signal.aborted) onFailure(true);
       }
@@ -92,18 +69,14 @@ export function ListingCapture({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [listing, saved, capture, failed, stream, test, onCapture, onFailure]);
+  }, [listing, saved, capture, failed, stream, onCapture, onFailure]);
   return (
     <div className="mt-3 space-y-2 text-sm" role="status">
       {saved ? (
         <>
           <ListingQuote file={saved} id={id} />
           {quoteInfo(saved.name)?.source === "quote" && (
-            <button
-              type="button"
-              className="text-brand-700 underline"
-              onClick={retry}
-            >
+            <button type="button" className="text-brand-700 underline" onClick={retry}>
               Retry capture
             </button>
           )}
@@ -115,13 +88,8 @@ export function ListingCapture({
         </>
       ) : failed ? (
         <p>
-          Could not capture the public page. The link and estimate will still be
-          saved.{" "}
-          <button
-            type="button"
-            className="text-brand-700 underline"
-            onClick={retry}
-          >
+          Could not capture the public page. The link and estimate will still be saved.{" "}
+          <button type="button" className="text-brand-700 underline" onClick={retry}>
             Retry capture
           </button>
         </p>

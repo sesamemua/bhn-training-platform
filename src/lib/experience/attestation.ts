@@ -6,7 +6,6 @@ import type { ExperienceApplication, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isStream, requiresAttestation, type Answers, type Stream } from "./applications";
 import { AccessError, mailbox, openGate, ownerKey, keyed } from "./mailbox";
-import { reviewAccess } from "./queue";
 
 const config = z
   .object({
@@ -168,7 +167,10 @@ export async function uploadAttestation(req: OwnerRequest, data: Uint8Array) {
     const revision = app.revision + 1;
     const changed = await tx.experienceApplication.updateMany({
       where: {
-        id: app.id, status: "draft", submittedAt: null, revision: app.revision,
+        id: app.id,
+        status: "draft",
+        submittedAt: null,
+        revision: app.revision,
         OR: [{ draftExpiresAt: null }, { draftExpiresAt: { gt: new Date() } }],
       },
       data: { revision },
@@ -196,12 +198,7 @@ export async function restrictedDownload(user: { id: string; admin: boolean }, i
     const app = await tx.experienceApplication.findFirst({
       where: { id, stream, submittedAt: { not: null } },
     });
-    if (
-      !app ||
-      reviewAccess(app, current) === "conflict" ||
-      !isStream(app.stream) ||
-      !requiresAttestation(app.stream, app.answers as Answers)
-    )
+    if (!app || !isStream(app.stream) || !requiresAttestation(app.stream, app.answers as Answers))
       throw new AccessError("Unavailable.");
     const content = await readAttestation(tx, app);
     if (!content) throw new AccessError("Unavailable.");

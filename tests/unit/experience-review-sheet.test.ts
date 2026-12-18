@@ -6,9 +6,8 @@ import { encodeReview, parseReview } from "@/lib/experience/queue";
 test("review notes round-trip and old plain notes still read", () => {
   const review = { assessment: "Strong fit.", notes: [{ field: "gap", text: "Clear gap." }] };
   assert.deepEqual(parseReview(encodeReview(review)), review);
-  // Marking an application as a test keeps the review, and unmarking drops the flag.
-  assert.deepEqual(parseReview(encodeReview({ ...review, test: true })), { ...review, test: true });
-  assert.deepEqual(parseReview(encodeReview({ ...review, test: false })), review);
+  // A test flag stored before 2026-12-18 is ignored: every application is treated as real.
+  assert.deepEqual(parseReview(JSON.stringify({ v: 1, ...review, test: true })), review);
   assert.deepEqual(parseReview("Sample assessment completed."), {
     assessment: "Sample assessment completed.",
     notes: [],
