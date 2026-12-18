@@ -261,12 +261,10 @@ test("synthetic isolated KE vault: holds, revision binding, authorization, submi
             403,
           );
         }
-        await signingOperation(s, who, { kind: "code", revision, digest }, ip, send);
-        const code = messages.get(email)!.match(/code is (\d{8})/)![1];
         await signingOperation(
           s,
           who,
-          { kind: "sign", revision, digest, code, intent: true, printed: name },
+          { kind: "sign", revision, digest, intent: true, printed: name },
           ip,
           send,
         );

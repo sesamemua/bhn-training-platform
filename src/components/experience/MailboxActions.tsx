@@ -12,7 +12,6 @@ type Details = Omit<Awaited<ReturnType<typeof signingView>>, "placement" | "full
 export function MailboxActions({ stream, details }: { stream: Stream; details?: Details }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [sent, setSent] = useState(false);
   const [editing, setEditing] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [issue, setIssue] = useState("");
@@ -41,7 +40,6 @@ export function MailboxActions({ stream, details }: { stream: Stream; details?: 
         setCompleted(true);
         return;
       }
-      if (kind === "code") setSent(true);
       if (kind === "invite" && result.reload) {
         setMessage("Private link sent.");
         return;
@@ -135,7 +133,6 @@ export function MailboxActions({ stream, details }: { stream: Stream; details?: 
             e.preventDefault();
             const data = new FormData(e.currentTarget);
             act("sign", {
-              code: data.get("code"),
               intent: data.get("intent") === "yes",
               printed: data.get("printed"),
             });
@@ -143,33 +140,16 @@ export function MailboxActions({ stream, details }: { stream: Stream; details?: 
         >
           <p className="whitespace-pre-line text-sm">{details.declaration}</p>
           <p className="text-sm">Signing as {details.email}</p>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => act("code")}>
-            <Mail size={16} /> {sent ? "Resend code" : "Email signing code"}
+          <Field label="Type your full name to sign" required>
+            <Input name="printed" required maxLength={200} defaultValue={details.name} autoComplete="name" />
+          </Field>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="intent" value="yes" required />I accept the declaration above and
+            intend to sign revision {details.revision} electronically.
+          </label>
+          <Button loading={busy}>
+            <Check size={16} /> Sign revision {details.revision}
           </Button>
-          {sent && (
-            <>
-              <Field label="Full name of signer" required>
-                <Input name="printed" required maxLength={200} defaultValue={details.name} />
-              </Field>
-              <Field label="Eight-digit code" required hint="Expires in ten minutes.">
-                <Input
-                  name="code"
-                  inputMode="numeric"
-                  required
-                  pattern="[0-9]{8}"
-                  autoComplete="one-time-code"
-                  maxLength={8}
-                />
-              </Field>
-              <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" name="intent" value="yes" required />I accept the declaration above and
-                intend to sign revision {details.revision} electronically.
-              </label>
-              <Button loading={busy}>
-                <Check size={16} /> Sign revision {details.revision}
-              </Button>
-            </>
-          )}
         </form>
       ) : details.allSigned ? (
         <Button disabled={busy} onClick={() => act("submit")}>

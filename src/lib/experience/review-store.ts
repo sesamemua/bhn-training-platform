@@ -52,6 +52,51 @@ export async function pipeline(user: Reviewer): Promise<Pipeline[]> {
   );
 }
 
+// Drafts sit outside the review queue, last change first, as on VentureConnect (R, 2026-12-18).
+// ponytail: newest 200 only; page it if drafts ever pile up past that.
+export async function draftList(user: Reviewer) {
+  if (!user.admin) throw new Error("Forbidden");
+  const rows = await prisma.experienceApplication.findMany({
+    where: {
+      submittedAt: null,
+      status: { in: ["draft", "signing"] },
+      OR: [{ draftExpiresAt: null }, { draftExpiresAt: { gt: new Date() } }],
+    },
+    orderBy: { updatedAt: "desc" },
+    take: 200,
+    select: {
+      id: true,
+      stream: true,
+      status: true,
+      revision: true,
+      answers: true,
+      createdAt: true,
+      updatedAt: true,
+      draftExpiresAt: true,
+      signoffs: { select: { revision: true, signedAt: true } },
+    },
+  });
+  return rows.flatMap((r) => {
+    if (!isStream(r.stream)) return [];
+    const a = r.answers as Answers;
+    const current = r.signoffs.filter((x) => x.revision === r.revision);
+    return [
+      {
+        id: r.id,
+        stream: r.stream,
+        name: a.name || "—",
+        email: a.email || "",
+        signing: r.status === "signing",
+        signed: current.filter((x) => x.signedAt).length,
+        signers: r.stream === "mobility" ? 1 : 3,
+        createdAt: r.createdAt,
+        updatedAt: r.updatedAt,
+        expiresAt: r.draftExpiresAt,
+      },
+    ];
+  });
+}
+
 export async function applicationsPage(user: Reviewer, filters: unknown): Promise<QueuePage> {
   if (!user.admin) throw new Error("Forbidden");
   const { stream, stage, page, search } = query.parse(filters);

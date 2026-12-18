@@ -59,16 +59,12 @@ const schema = z.union([
     .strict(),
   z
     .object({
-      kind: z.enum(["code", "sign", "edit", "submit", "invite"]),
+      kind: z.enum(["sign", "edit", "submit", "invite"]),
       stream: z.enum(streams),
       digest: z.string().regex(/^[a-f0-9]{64}$/),
       revision: z.number().int().positive(),
       role: z.enum(["home", "host"]).optional(),
       intent: z.boolean().optional(),
-      code: z
-        .string()
-        .regex(/^\d{8}$/)
-        .optional(),
       printed: z.string().trim().max(200).optional(),
     })
     .strict(),

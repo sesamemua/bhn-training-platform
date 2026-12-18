@@ -23,6 +23,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    title: "EXPERIENCE: sign by typing your name, and drafts on the dashboard",
+    body: "Applicants and supervisors now sign by typing their full name and ticking the declaration. No signing code is emailed; the private link they opened already confirms their address. The **Application dashboard** lists every draft under the review queue, last change first, with who started it, the stream, when it last changed, when it will be removed, and how many signatures it has.",
+    kind: "feature",
+    visibleTo: ADMINS,
+    daysAgo: 0,
+  },
+  {
     title: "EXPERIENCE: staff testing through the hidden link",
     body: "Each application on **Intake windows** has a **Staff testing** switch. While it is on, the hidden test link on biohubnet.ca (Alt key) opens the real application form in that browser, while the public page and the biohubnet.ca buttons still read closed. Supervisors' emailed signing links keep working. Turn testing off when you're done.",
     kind: "feature",

@@ -1,22 +1,12 @@
-import { createHash, randomInt, timingSafeEqual } from "node:crypto";
-import type { Prisma, ExperiencePass, ExperienceSignoff } from "@prisma/client";
+import { createHash } from "node:crypto";
+import type { Prisma, ExperienceSignoff } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { amounts, documents, titles, requiresAttestation, type Stream, type Answers } from "./applications";
+import { amounts, documents, requiresAttestation, type Stream, type Answers } from "./applications";
 import { readAttestation, advanceAttestation } from "./attestation";
 import { listingKey, listingSlot } from "./listing";
 import { errorsFor } from "./validation";
 import { draftExpired } from "./draft-policy";
-import {
-  AccessError,
-  deliver,
-  emailOf,
-  issueLink,
-  keyed,
-  mailbox,
-  openGate,
-  ownerKey,
-  type Mail,
-} from "./mailbox";
+import { AccessError, deliver, emailOf, issueLink, mailbox, openGate, ownerKey, type Mail } from "./mailbox";
 
 const short =
   "By signing below, you acknowledge that the information provided in this form is accurate and that you will provide receipts and supporting documentation for all travel and housing expenditures following the EXPERIENCE placement.";
@@ -115,7 +105,7 @@ async function locked(tx: Tx, s: Stream, session: string) {
   const fileSlots = app.files.map((f) => f.slot);
   const protectedPdf = requiresAttestation(s, a) ? await readAttestation(tx, app) : null;
   if (
-    documents(s, a).length !== fileSlots.filter(slot=>slot!==listingSlot).length ||
+    documents(s, a).length !== fileSlots.filter((slot) => slot !== listingSlot).length ||
     (fileSlots.includes(listingSlot) && !listingKey(a)) ||
     Object.keys(errorsFor(s, a, fileSlots, gate.expansion, !!protectedPdf)).length
   )
@@ -188,16 +178,13 @@ export async function signingView(s: Stream, session: string) {
 }
 
 export type Operation = {
-  kind: "code" | "sign" | "edit" | "submit" | "invite";
+  kind: "sign" | "edit" | "submit" | "invite";
   digest: string;
   revision: number;
-  code?: string;
   intent?: boolean;
   printed?: string;
   role?: string;
 };
-const proof = (pass: ExperiencePass, digest: string, party: Party, code: string) =>
-  keyed("sign", pass.id, pass.email, party.role, digest, party.declaration, code);
 async function inviteSupervisors(
   rows: ExperienceSignoff[],
   s: Stream,
@@ -249,44 +236,12 @@ export async function signingOperation(
       if (!target) throw new AccessError(stale);
       return { invite: [target], cycle: app.cycle };
     }
-    if (mine?.signedAt || (op.kind !== "code" && op.kind !== "sign")) throw new AccessError(stale, 409);
-    // Re-read inside the application lock so two attempts cannot spend one code twice.
-    const grant = await mailbox(s, session, tx);
-    if (!grant) throw new AccessError(stale);
-    if (op.kind === "code") {
-      if (grant.codeCount >= 5 || (grant.codeSentAt && Date.now() - grant.codeSentAt.getTime() < 60000))
-        throw new AccessError("Please wait a minute. After five codes request a fresh private link.", 429);
-      const code = randomInt(10000000, 100000000).toString();
-      await tx.experiencePass.update({
-        where: { id: pass.id },
-        data: {
-          codeHash: proof(pass, digest, party, code),
-          codeUntil: new Date(Date.now() + 600000),
-          codeSentAt: new Date(),
-          codeCount: { increment: 1 },
-          attempts: 0,
-        },
-      });
-      return { code, email: party.email, role: party.role };
-    }
+    if (mine?.signedAt || op.kind !== "sign") throw new AccessError(stale, 409);
+    // The private emailed link already proves the signer's address; the typed name is the signature.
     const printed = op.printed?.trim();
-    if (
-      !op.intent ||
-      !printed ||
-      printed.length > 200 ||
-      !op.code ||
-      !grant.codeHash ||
-      !grant.codeUntil ||
-      grant.codeUntil <= new Date() ||
-      grant.attempts >= 5
-    )
-      throw new AccessError("Confirm your intent and request a current signing code.");
-    if (!timingSafeEqual(Buffer.from(grant.codeHash), Buffer.from(proof(pass, digest, party, op.code)))) {
-      await tx.experiencePass.update({ where: { id: pass.id }, data: { attempts: { increment: 1 } } });
-      return { wrong: true };
-    }
+    if (!op.intent || !printed || printed.length > 200)
+      throw new AccessError("Type your full name and accept the declaration to sign.", 422);
     const signedAt = new Date();
-    await tx.experiencePass.update({ where: { id: pass.id }, data: { codeHash: null, codeUntil: null } });
     if (owner) {
       await tx.experienceSignoff.createMany({ data: people.map((p) => ({ ...p, ...ref, digest })) });
     }
@@ -299,23 +254,6 @@ export async function signingOperation(
       return { invite: await tx.experienceSignoff.findMany({ where: ref }), cycle: app.cycle };
     return { reload: true };
   });
-  if (result.wrong) throw new AccessError("Incorrect signing code.", 422);
-  if (result.code) {
-    await mail(
-      result.email!,
-      titles[s] + " | Signing code",
-      "Your " +
-        result.role +
-        " code is " +
-        result.code +
-        ". It expires in 10 minutes. Revision " +
-        op.revision +
-        ", reference " +
-        op.digest.slice(0, 12) +
-        ". Do not share this code.",
-    );
-    return { message: "Code sent. Check your email." };
-  }
   if (result.invite) {
     try {
       await inviteSupervisors(result.invite, s, result.cycle!, ip, mail);

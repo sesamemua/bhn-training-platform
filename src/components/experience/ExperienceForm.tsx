@@ -589,7 +589,7 @@ export function ExperienceForm({
               {doneCount} of {steps.length - 1} steps complete.{" "}
               {onTestSave
                 ? "Test signatures are simulated. No emails will be sent."
-                : "You will receive a one-time code to sign. "}
+                : "You sign by typing your full name. "}
               {!onTestSave &&
                 stream !== "mobility" &&
                 "Use a separate work email for each supervisor. They will receive individual links after you sign."}

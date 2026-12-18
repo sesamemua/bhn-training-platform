@@ -81,7 +81,6 @@ test("isolated PostgreSQL: closed, draft, authorization, files, stale writes, su
       messages.set(to, text);
     };
     const token = (to: string) => messages.get(to)!.split("#")[1].split("\n")[0];
-    const code = (to: string) => messages.get(to)!.match(/code is (\d{8})/)![1];
     await assert.rejects(issueLink(s, cycle, answers.email, "Test", ip, send), /closed/);
     await prisma.platformSetting.create({ data: { key, value: "open" } });
     assert.equal((await publicStatus()).streams[s].open, true);
@@ -159,56 +158,32 @@ test("isolated PostgreSQL: closed, draft, authorization, files, stale writes, su
       kind: Operation["kind"],
       extra: Partial<Operation> = {},
     ) => signingOperation(s, who, { kind, revision: view.revision, digest: view.digest, ...extra }, ip, send);
-    const sign = (who: string, view: Awaited<ReturnType<typeof signingView>>, otp: string) =>
-      task(who, view, "sign", { code: otp, intent: true, printed: view.name });
+    const sign = (who: string, view: Awaited<ReturnType<typeof signingView>>) =>
+      task(who, view, "sign", { intent: true, printed: view.name });
     let view = await signingView(s, session);
     await assert.rejects(task(session, view, "submit"), /required/);
-    await assert.rejects(sign(session, view, "11111111"), /intent/);
-    await task(session, view, "code");
-    const firstCode = code(answers.email);
-    if (s === "mobility") {
-      const where = { email: answers.email };
-      await prisma.experiencePass.updateMany({ where, data: { codeUntil: new Date(0) } });
-      await assert.rejects(sign(session, view, firstCode), /current signing code/);
-      await prisma.experiencePass.updateMany({ where, data: { codeUntil: new Date(Date.now() + 60000) } });
-      for (let i = 0; i < 5; i++) await assert.rejects(sign(session, view, "not-the-code"), /Incorrect/);
-      await assert.rejects(sign(session, view, firstCode), /current signing code/);
-      await prisma.experiencePass.updateMany({ where, data: { attempts: 0 } });
-    }
-    await assert.rejects(task(session, view, "code"), /minute/);
-    await assert.rejects(task(session, view, "sign", { code: firstCode, printed: "Test" }), /intent/);
-    await assert.rejects(sign(session, view, "invalid"), /Incorrect/);
-    const simultaneous = await Promise.allSettled([
-      sign(session, view, firstCode),
-      sign(session, view, firstCode),
-    ]);
+    await assert.rejects(task(session, view, "sign", { printed: "Test" }), /declaration/);
+    await assert.rejects(task(session, view, "sign", { intent: true, printed: " " }), /full name/);
+    const simultaneous = await Promise.allSettled([sign(session, view), sign(session, view)]);
     assert.equal(simultaneous.filter((r) => r.status === "fulfilled").length, 1);
-    await assert.rejects(sign(session, view, firstCode));
+    await assert.rejects(sign(session, view));
     if (s !== "mobility") {
       await assert.rejects(task(session, view, "submit"), /required/);
       if (s === "long-term") {
         const old = (await redeem(token(answers.homeEmail))).session;
         const oldView = await signingView(s, old);
-        await task(old, oldView, "code");
-        const oldCode = code(answers.homeEmail);
         await task(session, view, "edit");
-        await assert.rejects(sign(old, oldView, oldCode));
+        await assert.rejects(sign(old, oldView));
         const changed = form(3, "prepare", { ...answers, title: "New version" });
         changed.set(slot, new File([new Uint8Array(longCV)], "new.pdf", { type: "application/pdf" }));
         await save(changed);
         const newView = await signingView(s, session);
         assert.notEqual(newView.digest, view.digest);
         await assert.rejects(task(session, view, "submit"));
-        await assert.rejects(sign(session, newView, firstCode));
-        await prisma.experiencePass.updateMany({
-          where: { email: answers.email },
-          data: { codeSentAt: null },
-        });
         view = newView;
-        await task(session, view, "code");
-        await sign(session, view, code(answers.email));
+        await sign(session, view);
       }
-      const counters: { who: string; v: Awaited<ReturnType<typeof signingView>>; otp: string }[] = [];
+      const counters: { who: string; v: Awaited<ReturnType<typeof signingView>> }[] = [];
       for (const email of [answers.homeEmail, answers.hostEmail]) {
         const who = (await redeem(token(email))).session;
         const v = await signingView(s, who);
@@ -219,11 +194,9 @@ test("isolated PostgreSQL: closed, draft, authorization, files, stale writes, su
         assert.equal(await accessibleDocument(app.id, slot, who, false), null);
         await assert.rejects(task(who, v, "submit"));
         await assert.rejects(persistApplication(s, who, form(v.revision)));
-        await task(who, v, "code");
-        counters.push({ who, v, otp: code(email) });
+        counters.push({ who, v });
       }
-      await assert.rejects(sign(counters[0].who, counters[0].v, "not-their-code"));
-      await Promise.all(counters.map(({ who, v, otp }) => sign(who, v, otp)));
+      await Promise.all(counters.map(({ who, v }) => sign(who, v)));
       await assert.rejects(signingView(s, counters[0].who));
       const file = await prisma.experienceDocument.findUniqueOrThrow({
         where: { applicationId_slot: { applicationId: app.id, slot } },

@@ -4,12 +4,12 @@ import { deniedRedirect } from "@/lib/auth";
 import { actor } from "@/lib/experience/access";
 import { restrictedStaff } from "@/lib/experience/attestation";
 import { RestrictedDownload } from "@/components/experience/Attestation";
-import { adminPath, isStream, type Answers } from "@/lib/experience/applications";
+import { adminPath, isStream, titles, type Answers } from "@/lib/experience/applications";
 import { initialFilters, parseReview, queueStages, reviewAccess, type Stage } from "@/lib/experience/queue";
-import { applicationsPage, pipeline } from "@/lib/experience/review-store";
+import { applicationsPage, draftList, pipeline } from "@/lib/experience/review-store";
 import { AdminDashboard } from "@/components/experience/AdminDashboard";
 import { prisma } from "@/lib/prisma";
-import { Calendar } from "lucide-react";
+import { Calendar, PencilLine } from "lucide-react";
 import { ReviewSheet } from "@/components/experience/ReviewSheet";
 import { completeExperienceReview, loadExperiencePage } from "./actions";
 
@@ -73,7 +73,7 @@ export default async function ExperienceQueue({ searchParams }: { searchParams: 
                   · {row.email} · {row.signedAt?.toISOString()}
                 </summary>
                 <p className="my-2 text-sm whitespace-pre-line">{row.declaration}</p>
-                <p className="text-xs">Private mailbox link + one-time code · SHA-256 {row.digest}</p>
+                <p className="text-xs">Private mailbox link + typed name · SHA-256 {row.digest}</p>
               </details>
             ))}
           </section>
@@ -81,7 +81,11 @@ export default async function ExperienceQueue({ searchParams }: { searchParams: 
       </main>
     );
   }
-  const [pipelines, initial] = await Promise.all([pipeline(user), applicationsPage(user, initialFilters)]);
+  const [pipelines, initial, drafts] = await Promise.all([
+    pipeline(user),
+    applicationsPage(user, initialFilters),
+    draftList(user),
+  ]);
   return (
     <main className="flat-ui mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -100,6 +104,55 @@ export default async function ExperienceQueue({ searchParams }: { searchParams: 
         </div>
       </header>
       <AdminDashboard pipelines={pipelines} initial={initial} loadAction={loadExperiencePage} />
+      <section className="space-y-3">
+        <h2 className="flex items-center gap-2 text-lg font-bold">
+          <PencilLine size={16} className="text-amber-600" aria-hidden />
+          Drafts <span className="text-muted">({drafts.length})</span>
+          <span className="bg-elevated px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted">
+            Started, not submitted · last change first
+          </span>
+        </h2>
+        <div className="divide-y divide-line border-y border-line">
+          <div className="hidden grid-cols-[1.3fr_1.25fr_1fr_1fr_1fr] gap-3 bg-linear-to-r from-elevated to-transparent px-3 py-2 text-[10px] font-bold uppercase tracking-[0.22em] text-muted lg:grid">
+            <span>Applicant</span>
+            <span>Stream</span>
+            <span>Last changed</span>
+            <span>Removed</span>
+            <span>Status</span>
+          </div>
+          {drafts.map((d) => (
+            <div
+              key={d.id}
+              className="grid grid-cols-2 items-center gap-2 px-3 py-3 text-sm [overflow-wrap:anywhere] lg:grid-cols-[1.3fr_1.25fr_1fr_1fr_1fr] lg:gap-3"
+            >
+              <span className="min-w-0">
+                <strong>{d.name}</strong>
+                <span className="block text-xs text-muted">{d.email}</span>
+              </span>
+              <span>{titles[d.stream]}</span>
+              <span className="text-xs">
+                {day(d.updatedAt)}
+                <span className="block text-muted">Started {day(d.createdAt)}</span>
+              </span>
+              <span className="text-xs text-muted">{d.expiresAt ? day(d.expiresAt) : "Kept"}</span>
+              <span>
+                <span className="bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-900">
+                  {d.signing ? "Signing " + d.signed + "/" + d.signers : "Draft"}
+                </span>
+              </span>
+            </div>
+          ))}
+          {!drafts.length && <p className="py-6 text-center text-sm text-muted">No drafts in progress.</p>}
+        </div>
+      </section>
     </main>
   );
 }
+
+const day = (d: Date) =>
+  d.toLocaleDateString("en-CA", {
+    timeZone: "America/Toronto",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
