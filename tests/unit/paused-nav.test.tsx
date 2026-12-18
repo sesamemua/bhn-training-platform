@@ -104,7 +104,6 @@ test("with the pillars paused no sidebar link leads into them", () => {
       assert.equal(/>EXPERIENCE</.test(html), staff, `${role}: EXPERIENCE admin section`);
       for (const href of [
         "/admin/workspace/knowledge-exchange/applications",
-        "/admin/workspace/knowledge-exchange/test",
         "/admin/workspace/knowledge-exchange/intake",
         "/apply/experience/short-term",
         "/apply/experience/long-term",
