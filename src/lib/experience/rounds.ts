@@ -10,6 +10,9 @@ export const roundSchema = z
     startsAt: z.iso.datetime(),
     endsAt: z.iso.datetime(),
     enabled: z.boolean(),
+    // Staff testing (R, 2026-12-18): accepts applications through the hidden test link only;
+    // the public form and biohubnet.ca still read as closed.
+    testing: z.boolean().optional(),
   })
   .strict()
   .refine((w) => Date.parse(w.startsAt) < Date.parse(w.endsAt));
@@ -104,6 +107,7 @@ export async function setRounds(
       startsAt,
       endsAt,
       enabled: prior?.round === round && prior.enabled,
+      ...(prior?.round === round && prior.testing && { testing: true }),
     });
     const value = JSON.stringify(record);
     const updatedAt = new Date(Math.max(now.getTime(), prior ? Date.parse(prior.version) + 1 : 0));

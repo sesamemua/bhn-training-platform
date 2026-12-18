@@ -23,6 +23,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    title: "EXPERIENCE: staff testing through the hidden link",
+    body: "Each application on **Intake windows** has a **Staff testing** switch. While it is on, the hidden test link on biohubnet.ca (Alt key) opens the real application form in that browser, while the public page and the biohubnet.ca buttons still read closed. Supervisors' emailed signing links keep working. Turn testing off when you're done.",
+    kind: "feature",
+    visibleTo: ADMINS,
+    daysAgo: 0,
+  },
+  {
     title: "EXPERIENCE: real applications only, and a clearer Intake windows page",
     body: "The test sandbox is gone: the hidden test link on biohubnet.ca now opens the real application, where everyone signs by typing their name and the application lands on the dashboard. Staff can **Mark as test** on any submitted application, and it shows a Test tag in the list. **Intake windows** now shows the three applications side by side, each with its status, its dates on one line with today marked, and an Open or Close switch that asks once before opening to the public. One set of dates covers any of the three.",
     kind: "improvement",

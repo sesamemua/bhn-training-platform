@@ -45,6 +45,9 @@ export async function intake(stream: Stream, db: Prisma.TransactionClient = pris
     cycle: "",
     key: "",
     open: false,
+    /** Listed as open to the public. `open` also covers staff testing. */
+    listed: false,
+    testing: false,
     ready: false,
     enabled: false,
     expansion: false,
@@ -66,7 +69,9 @@ export async function intake(stream: Stream, db: Prisma.TransactionClient = pris
       key: scheduleKey(stream),
       ready,
       enabled: schedule.enabled,
-      open: ready && schedule.enabled,
+      testing: !!schedule.testing,
+      open: ready && (schedule.enabled || !!schedule.testing),
+      listed: ready && schedule.enabled,
     };
   }
   const w = windowFor(stream);
@@ -80,6 +85,7 @@ export async function intake(stream: Stream, db: Prisma.TransactionClient = pris
     key: w.key,
     ready,
     open: ready && row?.value === "open",
+    listed: ready && row?.value === "open",
     expansion: stream === "short-term" && w.expansion,
   };
 }
@@ -91,7 +97,7 @@ export async function publicStatus() {
         [
           stream,
           {
-            open: (await intake(stream)).open,
+            open: (await intake(stream)).listed,
             url: "https://portal.biohubnet.ca" + pathFor(stream),
           },
         ] as const,
@@ -99,3 +105,6 @@ export async function publicStatus() {
   );
   return { version: 1, streams: Object.fromEntries(entries) };
 }
+
+/** Set by the hidden test entrance; only lets this browser see the form while staff testing is on. */
+export const testerCookie = "__Host-exp-tester";

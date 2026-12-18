@@ -73,6 +73,7 @@ export async function toggleExperienceIntake(form: FormData) {
             startsAt: gate.schedule.startsAt,
             endsAt: gate.schedule.endsAt,
             enabled,
+            ...(gate.schedule.testing && { testing: true }),
           }),
         )
       : enabled
@@ -90,6 +91,35 @@ export async function toggleExperienceIntake(form: FormData) {
         targetType: "PlatformSetting",
         targetId: gate.key,
         detail: JSON.stringify({ stream, cycle: gate.cycle, action }),
+      },
+    });
+  });
+  refreshRounds();
+}
+
+/** Staff testing: open through the hidden test link only, while the public form stays closed. */
+export async function toggleExperienceTesting(form: FormData) {
+  const user = await actor();
+  const stream = String(form.get("stream"));
+  if (!user?.superadmin || !isStream(stream)) throw new Error("Forbidden");
+  const testing = form.get("action") === "on";
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1::int FROM pg_advisory_xact_lock(hashtextextended('experience.round.v1',0))`;
+    const gate = await intake(stream, tx);
+    if (!gate.schedule || gate.schedule.version !== form.get("version") || gate.testing === testing)
+      throw new Error("Intake is unavailable. Refresh to check the configured window.");
+    const { round, startsAt, endsAt, enabled } = gate.schedule;
+    const value = JSON.stringify(
+      roundSchema.parse({ round, startsAt, endsAt, enabled, ...(testing && { testing: true }) }),
+    );
+    await tx.platformSetting.update({ where: { key: gate.key }, data: { value } });
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: "experience.intake.testing",
+        targetType: "PlatformSetting",
+        targetId: gate.key,
+        detail: JSON.stringify({ stream, cycle: gate.cycle, testing }),
       },
     });
   });

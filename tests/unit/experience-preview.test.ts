@@ -1,18 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import OldTestEntrance from "@/app/apply/experience/test/[stream]/page";
+import { GET } from "@/app/apply/experience/test/[stream]/route";
+import { intake, testerCookie } from "@/lib/experience/intake";
 import { exampleDraft } from "@/lib/experience/example";
 import { streams } from "@/lib/experience/applications";
 import { draftDeadline, draftLifetime, draftExpired } from "@/lib/experience/draft-policy";
 import { errorsFor } from "@/lib/experience/validation";
 import { torontoInput, utcFromInput, within, roundSchema } from "@/lib/experience/rounds";
 
-test("the old hidden test entrance opens the real application", async () => {
-  const page = (stream: string) => OldTestEntrance({ params: Promise.resolve({ stream }) });
+test("the hidden test entrance marks the browser as a tester and opens the real form", async () => {
+  const hit = (stream: string) =>
+    GET(new Request("http://127.0.0.1/x"), { params: Promise.resolve({ stream }) });
   for (const stream of streams) {
-    await assert.rejects(page(stream), (e: Error & { digest?: string }) =>
-      String(e.digest).includes("/apply/experience/" + stream),
-    );
+    const res = await hit(stream);
+    assert.equal(res.status, 307);
+    assert.equal(res.headers.get("location"), "/apply/experience/" + stream);
+    assert.match(res.headers.get("set-cookie") ?? "", new RegExp(testerCookie + "=1.*HttpOnly", "i"));
     const { answers, files } = exampleDraft(stream);
     assert.deepEqual(
       errorsFor(
@@ -24,7 +27,42 @@ test("the old hidden test entrance opens the real application", async () => {
       {},
     );
   }
-  await assert.rejects(page("venture-lift"), /NEXT_HTTP_ERROR_FALLBACK;404/);
+  assert.equal((await hit("venture-lift")).status, 404);
+});
+
+test("staff testing opens the gate without listing the application publicly", async () => {
+  Object.assign(process.env, {
+    BHN_EXPERIENCE_DELIVERY: "fixture",
+    BHN_EXPERIENCE_MAIL_SECRET: "x".repeat(32),
+  });
+  const now = Date.parse("2026-12-18T12:00:00Z");
+  const round = (extra: object) => ({
+    platformSetting: {
+      findUnique: async () => ({
+        value: JSON.stringify({
+          round: 7,
+          startsAt: "2026-12-17T21:56:00.000Z",
+          endsAt: "2027-01-31T04:59:00.000Z",
+          enabled: false,
+          ...extra,
+        }),
+        updatedAt: new Date(now),
+      }),
+    },
+  });
+  const gate = (extra: object) => intake("long-term", round(extra) as never, now);
+  assert.deepEqual(
+    (({ open, listed, testing }) => ({ open, listed, testing }))(await gate({ testing: true })),
+    { open: true, listed: false, testing: true },
+  );
+  assert.deepEqual((({ open, listed }) => ({ open, listed }))(await gate({})), {
+    open: false,
+    listed: false,
+  });
+  assert.deepEqual((({ open, listed }) => ({ open, listed }))(await gate({ enabled: true })), {
+    open: true,
+    listed: true,
+  });
 });
 
 test("Toronto schedule boundaries, DST and round safeguards", () => {

@@ -8,7 +8,11 @@ import { deliveryReady, intake, windowFor } from "@/lib/experience/intake";
 import { torontoInput } from "@/lib/experience/rounds";
 import { IntakeWindows, type WindowRow } from "@/components/experience/IntakeWindows";
 import { RoundEditor } from "@/components/experience/RoundEditor";
-import { saveExperienceRounds, toggleExperienceIntake } from "../applications/actions";
+import {
+  saveExperienceRounds,
+  toggleExperienceIntake,
+  toggleExperienceTesting,
+} from "../applications/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -28,11 +32,13 @@ export default async function IntakeWindowsPage() {
         ? "none"
         : now >= Date.parse(range.endsAt)
           ? "ended"
-          : w.open
+          : w.listed
             ? "open"
-            : w.enabled && delivery
-              ? "scheduled"
-              : "off";
+            : w.open
+              ? "testing"
+              : w.enabled && delivery
+                ? "scheduled"
+                : "off";
     const canToggle =
       user.superadmin &&
       !w.unavailable &&
@@ -47,6 +53,10 @@ export default async function IntakeWindowsPage() {
       now,
       publicPath: pathFor(w.stream),
       toggle: canToggle ? { key: w.key, version: w.schedule?.version ?? "", enabled: w.enabled } : null,
+      testing:
+        user.superadmin && w.schedule && !w.enabled && delivery && now < Date.parse(w.schedule.endsAt)
+          ? { version: w.schedule.version, on: w.testing }
+          : null,
     };
   });
 
@@ -78,7 +88,11 @@ export default async function IntakeWindowsPage() {
           developer to turn on EXPERIENCE email delivery.
         </p>
       )}
-      <IntakeWindows rows={rows} toggleAction={toggleExperienceIntake} />
+      <IntakeWindows
+        rows={rows}
+        toggleAction={toggleExperienceIntake}
+        testingAction={toggleExperienceTesting}
+      />
       {user.superadmin && editable.length > 0 && (
         <section className="space-y-3 border-b border-line-strong pb-5">
           <h2 className="border-t border-line-strong bg-linear-to-r from-elevated to-transparent px-2 py-1.5 text-sm font-bold">

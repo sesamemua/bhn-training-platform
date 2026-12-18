@@ -42,7 +42,7 @@ export async function pipeline(user: Reviewer): Promise<Pipeline[]> {
   });
   return Promise.all(
     streams.map(async (stream) => {
-      const { open, cycle } = await intake(stream);
+      const { listed: open, cycle } = await intake(stream);
       const counts = emptyCounts();
       for (const g of groups)
         if (g.stream === stream && Object.hasOwn(counts, g.status))

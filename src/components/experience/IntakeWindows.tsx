@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 export type WindowRow = {
   stream: string;
   title: string;
-  state: "open" | "scheduled" | "off" | "ended" | "none" | "unavailable";
+  state: "open" | "testing" | "scheduled" | "off" | "ended" | "none" | "unavailable";
   round: number | null;
   startsAt: string | null;
   endsAt: string | null;
@@ -15,6 +15,8 @@ export type WindowRow = {
   publicPath: string;
   /** Present when this person may switch public applications on or off now. */
   toggle: { key: string; version: string; enabled: boolean } | null;
+  /** Staff testing through the hidden link; present when this person may switch it. */
+  testing: { version: string; on: boolean } | null;
 };
 
 const zone = "America/Toronto";
@@ -35,6 +37,7 @@ const time = (iso: string) =>
 
 const tag: Record<WindowRow["state"], [string, string]> = {
   open: ["Open", "bg-emerald-100 text-emerald-900"],
+  testing: ["Testing", "bg-amber-100 text-amber-900"],
   scheduled: ["Scheduled", "bg-sky-100 text-sky-900"],
   off: ["Closed", "bg-elevated text-fg"],
   ended: ["Ended", "bg-elevated text-muted"],
@@ -44,6 +47,7 @@ const tag: Record<WindowRow["state"], [string, string]> = {
 
 function reason(w: WindowRow) {
   if (w.state === "open") return "Taking applications until " + day(w.endsAt!) + ".";
+  if (w.state === "testing") return "Closed to the public. Open only through the hidden test link.";
   if (w.state === "scheduled") return "Switched on. Opens by itself on " + day(w.startsAt!) + ".";
   if (w.state === "off") return "Switched off. Nobody can apply until you open it.";
   if (w.state === "ended") return "The closing date has passed. Set new dates below.";
@@ -63,7 +67,12 @@ function Timeline({ w }: { w: WindowRow }) {
       <div className="relative h-1.5 bg-elevated" aria-hidden>
         <div
           className={
-            "absolute inset-y-0 left-0 " + (w.state === "open" ? "bg-emerald-600" : "bg-line-strong")
+            "absolute inset-y-0 left-0 " +
+            (w.state === "open"
+              ? "bg-emerald-600"
+              : w.state === "testing"
+                ? "bg-amber-500"
+                : "bg-line-strong")
           }
           style={{ width: at * 100 + "%" }}
         />
@@ -123,9 +132,11 @@ function Switch({ w, action }: { w: WindowRow; action: (form: FormData) => void 
 export function IntakeWindows({
   rows,
   toggleAction,
+  testingAction,
 }: {
   rows: WindowRow[];
   toggleAction: (form: FormData) => void | Promise<void>;
+  testingAction: (form: FormData) => void | Promise<void>;
 }) {
   return (
     <div className="grid border-y border-line-strong md:grid-cols-3 md:divide-x md:divide-line-strong">
@@ -136,7 +147,11 @@ export function IntakeWindows({
             key={w.stream}
             className={
               "flex flex-col gap-4 border-b border-line p-4 last:border-b-0 md:border-b-0 " +
-              (w.state === "open" ? "bg-linear-to-b from-emerald-50 to-transparent" : "")
+              (w.state === "open"
+                ? "bg-linear-to-b from-emerald-50 to-transparent"
+                : w.state === "testing"
+                  ? "bg-linear-to-b from-amber-50 to-transparent"
+                  : "")
             }
           >
             <div className="space-y-1">
@@ -150,7 +165,30 @@ export function IntakeWindows({
               <p className="text-xs text-muted">{reason(w)}</p>
             </div>
             <Timeline w={w} />
-            <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+            {w.testing && (
+              <form
+                action={testingAction}
+                className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs"
+              >
+                <input type="hidden" name="stream" value={w.stream} />
+                <input type="hidden" name="version" value={w.testing.version} />
+                <span>
+                  <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-muted">
+                    Staff testing
+                  </span>
+                  {w.testing.on ? "On: the hidden test link opens the form" : "Off"}
+                </span>
+                <Button size="sm" variant="outline" name="action" value={w.testing.on ? "off" : "on"}>
+                  {w.testing.on ? "Turn off testing" : "Turn on testing"}
+                </Button>
+              </form>
+            )}
+            <div
+              className={
+                "flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 " +
+                (w.testing ? "" : "mt-auto")
+              }
+            >
               <Switch w={w} action={toggleAction} />
               <a
                 href={w.publicPath}

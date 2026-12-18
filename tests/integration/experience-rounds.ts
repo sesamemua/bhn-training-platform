@@ -6,7 +6,7 @@ import { streams, type Stream } from "@/lib/experience/applications";
 import { readRound, scheduleKey, setRounds, torontoInput } from "@/lib/experience/rounds";
 import { intake, publicStatus } from "@/lib/experience/intake";
 import { GET } from "@/app/api/public/experience/preview/[stream]/route";
-import ExperiencePreviewPage from "@/app/apply/experience/test/[stream]/page";
+import { GET as testEntrance } from "@/app/apply/experience/test/[stream]/route";
 import { openGate } from "@/lib/experience/mailbox";
 
 test("staff schedules and anonymous test forms do not enable applicant writes", async () => {
@@ -61,7 +61,11 @@ test("staff schedules and anonymous test forms do not enable applicant writes", 
       /closed/,
     );
     assert.deepEqual(await status(stream), { round: 7, active: true });
-    await assert.rejects(ExperiencePreviewPage({ params: Promise.resolve({ stream }) }), /NEXT_REDIRECT/);
+    assert.equal(
+      (await testEntrance(new Request("https://example.org/"), { params: Promise.resolve({ stream }) }))
+        .status,
+      307,
+    );
   }
   assert.equal(await prisma.experienceApplication.count(), before);
   await assert.rejects(save(request), /administrator/);

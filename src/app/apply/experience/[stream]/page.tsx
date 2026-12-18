@@ -9,7 +9,7 @@ import { mailbox, mailboxCookie, ownerKey, AccessError } from "@/lib/experience/
 import { signingView } from "@/lib/experience/signing";
 import { MailboxActions } from "@/components/experience/MailboxActions";
 import { isStream, titles, type Answers } from "@/lib/experience/applications";
-import { intake } from "@/lib/experience/intake";
+import { intake, testerCookie } from "@/lib/experience/intake";
 import { displayDate } from "@/lib/experience/rounds";
 import { draftDeadline, draftExpired, draftNotice } from "@/lib/experience/draft-policy";
 import { prisma } from "@/lib/prisma";
@@ -20,8 +20,13 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
   const { stream } = await params;
   if (!isStream(stream)) notFound();
   const gate = await intake(stream);
-  const session = gate.open ? (await cookies()).get(mailboxCookie(stream))?.value : undefined;
-  const pass = gate.open ? await mailbox(stream, session) : null;
+  // A closed page reads no cookies, so it stays static and cacheable.
+  const jar = gate.open ? await cookies() : null;
+  // While staff testing is on, the form shows only to browsers that came through the hidden test link,
+  // and to signers who already hold a private session (supervisors arrive by emailed link).
+  const allowed = gate.listed || (gate.open && !!(jar?.has(testerCookie) || jar?.has(mailboxCookie(stream))));
+  const session = allowed ? jar?.get(mailboxCookie(stream))?.value : undefined;
+  const pass = allowed ? await mailbox(stream, session) : null;
   const user =
     pass?.scope === "applicant"
       ? { id: ownerKey(stream, gate.cycle, pass.email), name: pass.name, email: pass.email }
@@ -42,7 +47,11 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
       })
     : null;
   if (application && draftExpired(application)) {
-    return <main className="flat-ui mx-auto max-w-xl p-8">This draft has expired. Request a new private link.</main>;
+    return (
+      <main className="flat-ui mx-auto max-w-xl p-8">
+        This draft has expired. Request a new private link.
+      </main>
+    );
   }
   const expires = application?.draftExpiresAt?.toISOString();
   const hasAttestation =
@@ -94,9 +103,18 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
       <Logo />
       <p className="mb-1 mt-10 text-sm font-semibold text-brand-700">EXPERIENCE</p>
       <h1 className="mb-6 text-3xl font-bold">{titles[stream]}</h1>
-      {gate.schedule && gate.enabled && <p className="mb-4 text-sm font-medium">
-        Round {gate.schedule.round} · {displayDate(gate.schedule.startsAt)} to {displayDate(gate.schedule.endsAt)}
-      </p>}
+      {allowed && !gate.listed && (
+        <p className="mb-4 border-y border-amber-300 bg-linear-to-r from-amber-50 to-transparent px-3 py-2 text-sm text-amber-950">
+          Staff testing. This application is closed to the public; it is a real application, so staff can mark
+          it as a test on the dashboard.
+        </p>
+      )}
+      {gate.schedule && allowed && (
+        <p className="mb-4 text-sm font-medium">
+          Round {gate.schedule.round} · {displayDate(gate.schedule.startsAt)} to{" "}
+          {displayDate(gate.schedule.endsAt)}
+        </p>
+      )}
       {application?.submittedAt ? (
         <>
           <p className="mb-6 font-medium">
@@ -110,7 +128,7 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
           />
           {download}
         </>
-      ) : !gate.open ? (
+      ) : !allowed ? (
         <>
           <h2 className="text-lg font-semibold">Applications are closed</h2>
           <a href="https://biohubnet.ca/experience/" className="mt-4 inline-block text-brand-700 underline">
