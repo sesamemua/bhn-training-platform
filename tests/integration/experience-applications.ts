@@ -147,7 +147,7 @@ test("isolated PostgreSQL: closed, draft, authorization, files, stale writes, su
     await assert.rejects(save(form(0)), /changed/);
     await assert.rejects(save(form(1, "submit")), /fields/);
     if (slot) {
-      assert.equal(await accessibleDocument(app.id, slot, undefined, true), null);
+      assert.deepEqual((await accessibleDocument(app.id, slot, undefined, true))?.content, bytes);
       assert.deepEqual((await accessibleDocument(app.id, slot, session, false))?.content, bytes);
       await assert.rejects(save(form(1, "prepare", { ...answers, homeEmail: answers.email })), /different/);
     }

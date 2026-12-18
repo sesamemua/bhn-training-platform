@@ -9,6 +9,7 @@ import { initialFilters, parseReview, queueStages, reviewAccess, type Stage } fr
 import { applicationsPage, draftList, pipeline } from "@/lib/experience/review-store";
 import { AdminDashboard } from "@/components/experience/AdminDashboard";
 import { prisma } from "@/lib/prisma";
+import { draftExpired } from "@/lib/experience/draft-policy";
 import { Calendar, PencilLine } from "lucide-react";
 import { ReviewSheet } from "@/components/experience/ReviewSheet";
 import { completeExperienceReview, loadExperiencePage } from "./actions";
@@ -21,12 +22,17 @@ export default async function ExperienceQueue({ searchParams }: { searchParams: 
   const query = await searchParams;
   if (query.id) {
     const item = await prisma.experienceApplication.findFirst({
-      where: { id: query.id, submittedAt: { not: null } },
+      where: {
+        id: query.id,
+        OR: [{ submittedAt: { not: null } }, { submittedAt: null, status: { in: ["draft", "signing"] } }],
+      },
       include: { files: { select: { slot: true, name: true } }, signoffs: { orderBy: { signedAt: "asc" } } },
     });
-    if (!item || !isStream(item.stream)) redirect(adminPath);
+    if (!item || !isStream(item.stream) || draftExpired(item)) redirect(adminPath);
+    const draft = item.submittedAt ? undefined : item.status === "signing" ? "Signing" : "Draft";
     const access = reviewAccess(item, user);
     const restricted =
+      !draft &&
       restrictedStaff(user) &&
       access !== "conflict" &&
       item.stream !== "mobility" &&
@@ -49,7 +55,8 @@ export default async function ExperienceQueue({ searchParams }: { searchParams: 
           access={access}
           answers={item.answers as Answers}
           files={item.files}
-          submittedAt={item.submittedAt!.toISOString()}
+          submittedAt={(item.submittedAt ?? item.updatedAt).toISOString()}
+          draft={draft}
           signed={(item.stream === "mobility" ? ["applicant"] : ["applicant", "home", "host"]).map((role) => {
             const row = current.find((r) => r.role === role);
             return {
@@ -121,12 +128,13 @@ export default async function ExperienceQueue({ searchParams }: { searchParams: 
             <span>Status</span>
           </div>
           {drafts.map((d) => (
-            <div
+            <Link
               key={d.id}
-              className="grid grid-cols-2 items-center gap-2 px-3 py-3 text-sm [overflow-wrap:anywhere] lg:grid-cols-[1.3fr_1.25fr_1fr_1fr_1fr] lg:gap-3"
+              href={adminPath + "?id=" + encodeURIComponent(d.id)}
+              className="grid grid-cols-2 items-center gap-2 px-3 py-3 text-sm [overflow-wrap:anywhere] lg:grid-cols-[1.3fr_1.25fr_1fr_1fr_1fr] lg:gap-3 hover:bg-raised"
             >
               <span className="min-w-0">
-                <strong>{d.name}</strong>
+                <strong className="text-brand-700">{d.name}</strong>
                 <span className="block text-xs text-muted">{d.email}</span>
               </span>
               <span>{titles[d.stream]}</span>
@@ -140,7 +148,7 @@ export default async function ExperienceQueue({ searchParams }: { searchParams: 
                   {d.signing ? "Signing " + d.signed + "/" + d.signers : "Draft"}
                 </span>
               </span>
-            </div>
+            </Link>
           ))}
           {!drafts.length && <p className="py-6 text-center text-sm text-muted">No drafts in progress.</p>}
         </div>

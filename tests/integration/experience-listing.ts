@@ -66,7 +66,13 @@ test("private listing PDF: authenticated capture, persistence, replacement, sign
         revision,
         answers,
         remove: [],
-        capture: jpeg ? { source: "web", at: now, signature:listingProof(ownerKey(stream,cycle,email),url,now,image) } : undefined,
+        capture: jpeg
+          ? {
+              source: "web",
+              at: now,
+              signature: listingProof(ownerKey(stream, cycle, email), url, now, image),
+            }
+          : undefined,
       }),
     );
     if (jpeg) data.set(listingSlot, new Blob([Uint8Array.from(jpeg)], { type: "image/jpeg" }), "listing.jpg");
@@ -80,7 +86,7 @@ test("private listing PDF: authenticated capture, persistence, replacement, sign
   assert.equal((await PDFDocument.load(initial.content)).getPageCount(), 3);
   assert.deepEqual(quoteInfo(first.files[0].name), { source: "web", at: now });
   assert.equal(await accessibleDocument(first.id, listingSlot, undefined, false), null);
-  assert.equal(await accessibleDocument(first.id, listingSlot, undefined, true), null);
+  assert.ok(await accessibleDocument(first.id, listingSlot, undefined, true));
   const second = await save(1);
   assert.equal(second.files[0].name, first.files[0].name);
   assert.deepEqual(await read(), initial);

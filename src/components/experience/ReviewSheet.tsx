@@ -29,6 +29,8 @@ type Props = {
   answers: Answers;
   files: FileInfo[];
   submittedAt: string;
+  // Set while the applicant is still working on it: read-only, no review actions.
+  draft?: "Draft" | "Signing";
   signed: { role: string; at: string | null }[];
   review: Review;
   action: (form: FormData) => void | Promise<void>;
@@ -68,7 +70,7 @@ export function ReviewSheet(p: Props) {
     <div className="space-y-4">
       <header className="bg-brand-600 bg-linear-to-r from-black/25 to-transparent px-5 py-4 text-white">
         <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/70">
-          Review · {queueStages[p.stage]}
+          {p.draft ? "In progress · " + p.draft : "Review · " + queueStages[p.stage]}
         </p>
         <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold">
           {p.answers.name}
@@ -196,7 +198,7 @@ export function ReviewSheet(p: Props) {
             </h3>
             <dl className="space-y-1.5">
               <div className="flex justify-between gap-2">
-                <dt className="text-muted">Submitted</dt>
+                <dt className="text-muted">{p.draft ? "Last changed" : "Submitted"}</dt>
                 <dd>{day(p.submittedAt)}</dd>
               </div>
               <div className="flex justify-between gap-2">
@@ -217,24 +219,26 @@ export function ReviewSheet(p: Props) {
                   {hidden ? "You can't review" : "Clear"}
                 </dd>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-muted">Test application</dt>
-                <dd>
-                  <form action={p.action} className="flex items-center gap-2">
-                    <input type="hidden" name="id" value={p.id} />
-                    <span className={p.review.test ? "font-semibold text-amber-700" : ""}>
-                      {p.review.test ? "Yes" : "No"}
-                    </span>
-                    <button
-                      name="action"
-                      value={p.review.test ? "real" : "test"}
-                      className="text-brand-700 underline underline-offset-2 hover:text-brand-900"
-                    >
-                      {p.review.test ? "Mark as real" : "Mark as test"}
-                    </button>
-                  </form>
-                </dd>
-              </div>
+              {!p.draft && (
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted">Test application</dt>
+                  <dd>
+                    <form action={p.action} className="flex items-center gap-2">
+                      <input type="hidden" name="id" value={p.id} />
+                      <span className={p.review.test ? "font-semibold text-amber-700" : ""}>
+                        {p.review.test ? "Yes" : "No"}
+                      </span>
+                      <button
+                        name="action"
+                        value={p.review.test ? "real" : "test"}
+                        className="text-brand-700 underline underline-offset-2 hover:text-brand-900"
+                      >
+                        {p.review.test ? "Mark as real" : "Mark as test"}
+                      </button>
+                    </form>
+                  </dd>
+                </div>
+              )}
               {!hidden && (
                 <div className="flex justify-between gap-2">
                   <dt className="text-muted">Notes</dt>
@@ -274,7 +278,9 @@ export function ReviewSheet(p: Props) {
             )}
           </section>
           <section className="space-y-3">
-            {hidden ? (
+            {p.draft ? (
+              <p className="text-sm">Not submitted yet. Review opens once the applicant submits.</p>
+            ) : hidden ? (
               <p className="text-sm">
                 You can&apos;t review this application: you are the applicant or one of its supervisors.
               </p>

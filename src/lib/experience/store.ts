@@ -39,7 +39,14 @@ const metadata = z
     answers: z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/), z.string().max(12000)),
     remove: z.array(z.string().max(40)).max(6),
     quotedAt: z.number().int().min(1e12).max(9999999999999).optional(),
-    capture: z.object({ source: z.literal("web"), signature:z.string().regex(/^[a-f0-9]{64}$/), at: z.number().int().positive() }).strict().optional(),
+    capture: z
+      .object({
+        source: z.literal("web"),
+        signature: z.string().regex(/^[a-f0-9]{64}$/),
+        at: z.number().int().positive(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 const conflict = "This draft has changed. Reload before continuing.";
@@ -106,17 +113,25 @@ export async function persistApplication(stream: Stream, session: string, data: 
     if (internationalHold(stream, answers, true)) throw new InvalidApplication(holdText);
     if (key === listingSlot) {
       const meta = parsed.capture;
-      if (!quote || !meta || capture || typeof value === "string" || value.type !== "image/jpeg" ||
-          value.size > 4*1024*1024 || meta.at > Date.now()+300000 || meta.at < 1e12)
+      if (
+        !quote ||
+        !meta ||
+        capture ||
+        typeof value === "string" ||
+        value.type !== "image/jpeg" ||
+        value.size > 4 * 1024 * 1024 ||
+        meta.at > Date.now() + 300000 ||
+        meta.at < 1e12
+      )
         throw new InvalidApplication("Check the listing and screenshot.");
       try {
         // Decode and re-encode only a bounded JPEG, without EXIF or appended bytes.
         const sharp = (await import("sharp")).default;
         const data = Buffer.from(await value.arrayBuffer());
-        if (listingProof(userId, answers.listing, meta.at, data)!==meta.signature) throw new Error();
-        if(data[0]!==255 || data[1]!==216) throw new Error();
-        const image = await sharp(data,{limitInputPixels:16000000}).jpeg({quality:90}).toBuffer();
-        capture = {...meta, jpeg:new Blob([Uint8Array.from(image)], {type:"image/jpeg"})};
+        if (listingProof(userId, answers.listing, meta.at, data) !== meta.signature) throw new Error();
+        if (data[0] !== 255 || data[1] !== 216) throw new Error();
+        const image = await sharp(data, { limitInputPixels: 16000000 }).jpeg({ quality: 90 }).toBuffer();
+        capture = { ...meta, jpeg: new Blob([Uint8Array.from(image)], { type: "image/jpeg" }) };
       } catch {
         throw new InvalidApplication("The listing image could not be verified. Retry capture.");
       }
@@ -140,8 +155,13 @@ export async function persistApplication(stream: Stream, session: string, data: 
       const current = await tx.experienceApplication.findUnique({
         where: { userId_stream_cycle: identity },
         select: {
-          id: true, status: true, revision: true, answers: true,
-          submittedAt: true, draftExpiresAt: true, files: { select: { slot: true } },
+          id: true,
+          status: true,
+          revision: true,
+          answers: true,
+          submittedAt: true,
+          draftExpiresAt: true,
+          files: { select: { slot: true } },
         },
       });
       if (current && (current.submittedAt || draftExpired(current)))
@@ -165,12 +185,20 @@ export async function persistApplication(stream: Stream, session: string, data: 
         .map((f) => f.slot)
         .filter((slot) => slots.includes(slot) && !remove.includes(slot));
       if (quote) {
-        if (!capture && !remove.includes(listingSlot) && previousAnswers &&
-            listingKey(previousAnswers) === quote && current?.files.some(f=>f.slot===listingSlot))
+        if (
+          !capture &&
+          !remove.includes(listingSlot) &&
+          previousAnswers &&
+          listingKey(previousAnswers) === quote &&
+          current?.files.some((f) => f.slot === listingSlot)
+        )
           keep.push(listingSlot);
         else {
-          const now=Date.now();
-          incoming.set(listingSlot, await quotePdf(stream, answers, capture, now, Math.min(now, parsed.quotedAt ?? now)));
+          const now = Date.now();
+          incoming.set(
+            listingSlot,
+            await quotePdf(stream, answers, capture, now, Math.min(now, parsed.quotedAt ?? now)),
+          );
         }
       }
       if (prepare) {
@@ -200,7 +228,10 @@ export async function persistApplication(stream: Stream, session: string, data: 
       if (current) {
         const update = await tx.experienceApplication.updateMany({
           where: {
-            id: current.id, revision, status: "draft", submittedAt: null,
+            id: current.id,
+            revision,
+            status: "draft",
+            submittedAt: null,
             OR: [{ draftExpiresAt: null }, { draftExpiresAt: { gt: new Date() } }],
           },
           data: { ...values, revision: { increment: 1 } },
@@ -214,9 +245,11 @@ export async function persistApplication(stream: Stream, session: string, data: 
         });
       } else {
         const createdAt = new Date();
-        id = (await tx.experienceApplication.create({
-          data: { ...identity, ...values, createdAt, draftExpiresAt: new Date(+createdAt + draftLifetime) },
-        })).id;
+        id = (
+          await tx.experienceApplication.create({
+            data: { ...identity, ...values, createdAt, draftExpiresAt: new Date(+createdAt + draftLifetime) },
+          })
+        ).id;
       }
       if (incoming.size)
         await tx.experienceDocument.createMany({
@@ -225,7 +258,10 @@ export async function persistApplication(stream: Stream, session: string, data: 
       const saved = await tx.experienceApplication.findUniqueOrThrow({
         where: { id },
         select: {
-          id: true, revision: true, status: true, draftExpiresAt: true,
+          id: true,
+          revision: true,
+          status: true,
+          draftExpiresAt: true,
           files: { select: { slot: true, name: true } },
         },
       });
@@ -250,7 +286,8 @@ export async function accessibleDocument(
     select: { stream: true, userId: true, cycle: true, submittedAt: true, draftExpiresAt: true },
   });
   if (!app || !isStream(app.stream) || draftExpired(app)) return null;
-  if (!(admin && app.submittedAt)) {
+  // Staff may open drafts too (R, 2026-12-18: "I need to see whatever people put in").
+  if (!admin) {
     const pass = await mailbox(app.stream, session);
     if (
       !pass ||
