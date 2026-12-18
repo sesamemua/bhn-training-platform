@@ -70,7 +70,14 @@ export function ReviewSheet(p: Props) {
         <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/70">
           Review · {queueStages[p.stage]}
         </p>
-        <h1 className="text-xl font-bold">{p.answers.name}</h1>
+        <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold">
+          {p.answers.name}
+          {p.review.test && (
+            <span className="bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-950">
+              Test
+            </span>
+          )}
+        </h1>
         <p className="text-sm text-white/80">
           {titles[p.stream]} · {p.cycle} · {p.answers.home || p.answers.site}
         </p>
@@ -115,12 +122,19 @@ export function ReviewSheet(p: Props) {
                               </span>
                             )}
                           </p>
-                          {f.type==="url"?<>
-                            <ListingValue value={value} />
-                            <ListingQuote file={p.files.find(file=>file.slot===listingSlot)} id={p.sample?undefined:p.id} />
-                          </>:<p className="whitespace-pre-line text-sm">
-                            {f.type === "check" && value === "yes" ? "Confirmed" : value}
-                          </p>}
+                          {f.type === "url" ? (
+                            <>
+                              <ListingValue value={value} />
+                              <ListingQuote
+                                file={p.files.find((file) => file.slot === listingSlot)}
+                                id={p.sample ? undefined : p.id}
+                              />
+                            </>
+                          ) : (
+                            <p className="whitespace-pre-line text-sm">
+                              {f.type === "check" && value === "yes" ? "Confirmed" : value}
+                            </p>
+                          )}
                         </div>
                         <div className="pb-1.5 pl-2 lg:border-l lg:border-line-strong lg:pl-4 lg:pt-1.5">
                           {note ? (
@@ -201,6 +215,24 @@ export function ReviewSheet(p: Props) {
                 <dt className="text-muted">Conflict of interest</dt>
                 <dd className={hidden ? "font-semibold text-rose-700" : "text-emerald-700"}>
                   {hidden ? "You can't review" : "Clear"}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-muted">Test application</dt>
+                <dd>
+                  <form action={p.action} className="flex items-center gap-2">
+                    <input type="hidden" name="id" value={p.id} />
+                    <span className={p.review.test ? "font-semibold text-amber-700" : ""}>
+                      {p.review.test ? "Yes" : "No"}
+                    </span>
+                    <button
+                      name="action"
+                      value={p.review.test ? "real" : "test"}
+                      className="text-brand-700 underline underline-offset-2 hover:text-brand-900"
+                    >
+                      {p.review.test ? "Mark as real" : "Mark as test"}
+                    </button>
+                  </form>
                 </dd>
               </div>
               {!hidden && (

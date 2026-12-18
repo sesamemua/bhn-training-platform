@@ -23,6 +23,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    title: "EXPERIENCE: real applications only, and a clearer Intake windows page",
+    body: "The test sandbox is gone: the hidden test link on biohubnet.ca now opens the real application, where everyone signs by typing their name and the application lands on the dashboard. Staff can **Mark as test** on any submitted application, and it shows a Test tag in the list. **Intake windows** now shows the three applications side by side, each with its status, its dates on one line with today marked, and an Open or Close switch that asks once before opening to the public. One set of dates covers any of the three.",
+    kind: "improvement",
+    visibleTo: ADMINS,
+    daysAgo: 0,
+  },
+  {
     title: "EXPERIENCE applications: guided steps and a review sheet",
     body: "Knowledge Exchange and Mobility applicants now fill in one step at a time, with a numbered step list that ticks off as they go, a word meter under every essay and their funding request drawn as one bar beside the form. Staff review on a **review sheet**: the whole application as numbered sections, numbered notes pinned beside the passages they're about, and a file card with signatures, documents and conflict status next to the assessment. Every EXPERIENCE screen now uses square corners, with areas set off by straight lines and soft gradients and underlined fields instead of rounded boxes.",
     kind: "improvement",

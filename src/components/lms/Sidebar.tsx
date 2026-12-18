@@ -2358,7 +2358,6 @@ export function Sidebar({
           <SectionGroup title="EXPERIENCE" tone="experience" description="Knowledge Exchange and Mobility Award applications.">
             {([
               { label: "Admin dashboard", href: experienceDashboard, icon: LayoutDashboard },
-              { label: "Test applications", href: "/admin/workspace/knowledge-exchange/test", icon: FlaskConical },
               { label: "Intake windows", href: "/admin/workspace/knowledge-exchange/intake", icon: Calendar },
               { label: "Short-term exchange", href: experienceFormPath("short-term"), icon: FileText },
               { label: "Long-term exchange", href: experienceFormPath("long-term"), icon: ClipboardList },

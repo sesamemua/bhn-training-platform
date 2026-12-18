@@ -18,6 +18,7 @@ export function queueRow(
   submittedAt: Date,
   a: Answers,
   mine: boolean,
+  test = false,
 ) {
   return {
     id,
@@ -29,6 +30,7 @@ export function queueRow(
     institution: a.home || a.site,
     requested: amounts(stream, a).total,
     mine,
+    test,
   };
 }
 export type QueueRow = ReturnType<typeof queueRow>;
@@ -61,7 +63,8 @@ export function reviewAccess(
 // Numbered notes live beside the assessment in reviewNote, so the schema stays unchanged.
 // Plain text from before review notes reads as an assessment with no notes.
 export type ReviewNote = { field: string; text: string };
-export type Review = { assessment: string; notes: ReviewNote[] };
+// test: staff marked it as a test application (R, 2026-12-18: real applications, staff decide what is a test).
+export type Review = { assessment: string; notes: ReviewNote[]; test?: boolean };
 export function parseReview(raw: string | null | undefined): Review {
   try {
     const value = JSON.parse(raw ?? "");
@@ -71,8 +74,10 @@ export function parseReview(raw: string | null | undefined): Review {
         notes: (Array.isArray(value.notes) ? value.notes : []).filter(
           (n: ReviewNote) => typeof n?.field === "string" && typeof n?.text === "string",
         ),
+        ...(value.test === true && { test: true }),
       };
   } catch {}
   return { assessment: raw ?? "", notes: [] };
 }
-export const encodeReview = ({ assessment, notes }: Review) => JSON.stringify({ v: 1, assessment, notes });
+export const encodeReview = ({ assessment, notes, test }: Review) =>
+  JSON.stringify({ v: 1, assessment, notes, ...(test && { test: true }) });

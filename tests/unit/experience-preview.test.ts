@@ -1,28 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { renderToStaticMarkup } from "react-dom/server";
-import ExperiencePreviewPage, { metadata } from "@/app/apply/experience/test/[stream]/page";
+import OldTestEntrance from "@/app/apply/experience/test/[stream]/page";
 import { exampleDraft } from "@/lib/experience/example";
 import { streams } from "@/lib/experience/applications";
 import { draftDeadline, draftLifetime, draftExpired } from "@/lib/experience/draft-policy";
 import { errorsFor } from "@/lib/experience/validation";
-import { ApplicantPreview } from "@/components/experience/ApplicantPreview";
-import { createElement } from "react";
 import { torontoInput, utcFromInput, within, roundSchema } from "@/lib/experience/rounds";
 
-test("public previews are applicant only, even with no request, intake or staff session", async () => {
-  assert.equal(metadata.robots.index, false);
-  const page = (stream: string) => ExperiencePreviewPage({ params: Promise.resolve({ stream }) });
+test("the old hidden test entrance opens the real application", async () => {
+  const page = (stream: string) => OldTestEntrance({ params: Promise.resolve({ stream }) });
   for (const stream of streams) {
-    const closed = renderToStaticMarkup(await page(stream));
-    assert.match(closed, /Test applications are closed/);
-    const html = renderToStaticMarkup(createElement(ApplicantPreview, { stream, round: 7 }));
-    assert.match(html, /New application/);
-    assert.match(html, /id="name"/);
-    assert.match(html, /id="email"/);
-    assert.doesNotMatch(html, /example.org|readOnly|Simulated inbox|Request test link|Sample-/i);
-    assert.doesNotMatch(html, /\/admin\/|\/login|\/api\/experience-applications|mailto:|formaction=/i);
-    assert.doesNotMatch(html, /<input[^>]+type="file"[^>]+name=/);
+    await assert.rejects(page(stream), (e: Error & { digest?: string }) =>
+      String(e.digest).includes("/apply/experience/" + stream),
+    );
     const { answers, files } = exampleDraft(stream);
     assert.deepEqual(
       errorsFor(

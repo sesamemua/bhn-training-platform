@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { renderToStaticMarkup } from "react-dom/server";
 import { prisma } from "@/lib/prisma";
 import { streams, type Stream } from "@/lib/experience/applications";
 import { readRound, scheduleKey, setRounds, torontoInput } from "@/lib/experience/rounds";
@@ -62,10 +61,7 @@ test("staff schedules and anonymous test forms do not enable applicant writes", 
       /closed/,
     );
     assert.deepEqual(await status(stream), { round: 7, active: true });
-    const html = renderToStaticMarkup(await ExperiencePreviewPage({ params: Promise.resolve({ stream }) }));
-    assert.match(html, /Round 7/);
-    assert.match(html, /New application/);
-    assert.doesNotMatch(html, /example.org|Request test link|readOnly|Sample-/i);
+    await assert.rejects(ExperiencePreviewPage({ params: Promise.resolve({ stream }) }), /NEXT_REDIRECT/);
   }
   assert.equal(await prisma.experienceApplication.count(), before);
   await assert.rejects(save(request), /administrator/);

@@ -1,127 +1,105 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, ExternalLink, FlaskConical } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { deniedRedirect } from "@/lib/auth";
 import { actor } from "@/lib/experience/access";
 import { adminPath, streams, titles, pathFor } from "@/lib/experience/applications";
 import { deliveryReady, intake, windowFor } from "@/lib/experience/intake";
-import { displayDate, torontoInput, within } from "@/lib/experience/rounds";
-import { Button } from "@/components/ui/Button";
+import { torontoInput } from "@/lib/experience/rounds";
+import { IntakeWindows, type WindowRow } from "@/components/experience/IntakeWindows";
 import { RoundEditor } from "@/components/experience/RoundEditor";
 import { saveExperienceRounds, toggleExperienceIntake } from "../applications/actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function IntakeWindows() {
+export default async function IntakeWindowsPage() {
   const user = await actor();
   if (!user?.admin) redirect(await deniedRedirect("/admin/workspace/knowledge-exchange/intake"));
   const windows = await Promise.all(streams.map(async (stream) => ({ stream, ...(await intake(stream)) })));
   const versions = Object.fromEntries(windows.map((w) => [w.stream, w.schedule?.version ?? ""]));
   const delivery = deliveryReady();
+
+  const rows: WindowRow[] = windows.map((w) => {
+    const range = w.schedule ?? windowFor(w.stream);
+    const now = w.checkedAt;
+    const state: WindowRow["state"] = w.unavailable
+      ? "unavailable"
+      : !range
+        ? "none"
+        : now >= Date.parse(range.endsAt)
+          ? "ended"
+          : w.open
+            ? "open"
+            : w.enabled && delivery
+              ? "scheduled"
+              : "off";
+    const canToggle =
+      user.superadmin &&
+      !w.unavailable &&
+      (w.enabled || (delivery && (w.schedule ? now < Date.parse(w.schedule.endsAt) : w.ready)));
+    return {
+      stream: w.stream,
+      title: titles[w.stream],
+      state,
+      round: w.schedule?.round ?? null,
+      startsAt: range?.startsAt ?? null,
+      endsAt: range?.endsAt ?? null,
+      now,
+      publicPath: pathFor(w.stream),
+      toggle: canToggle ? { key: w.key, version: w.schedule?.version ?? "", enabled: w.enabled } : null,
+    };
+  });
+
+  // The editor starts from the first saved round; applications on the same dates start ticked.
+  const first = windows.find((w) => w.schedule)?.schedule;
+  const same = (w: (typeof windows)[number]) =>
+    !w.schedule ||
+    (!!first &&
+      w.schedule.round === first.round &&
+      w.schedule.startsAt === first.startsAt &&
+      w.schedule.endsAt === first.endsAt);
+  const editable = windows.filter((w) => !w.unavailable && (w.schedule || !w.enabled));
+
   return (
-    <main className="flat-ui mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+    <main className="flat-ui mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6">
       <Link href={adminPath} className="inline-flex items-center gap-2 text-sm text-brand-700">
         <ArrowLeft size={15} /> Application dashboard
       </Link>
-      <header className="space-y-1">
-        <p className="text-xs font-semibold text-brand-700">EXPERIENCE</p>
-        <h1 className="text-2xl font-bold">Application rounds</h1>
-        <p className="text-sm text-muted">
-          Dates use Toronto time. Saving a test schedule does not open public registration.
-        </p>
-        {!delivery && (
-          <p className="text-sm font-medium">
-            Public intake unavailable: secure email delivery is not configured.
-          </p>
-        )}
+      <header className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <p className="text-xs font-semibold text-brand-700">EXPERIENCE</p>
+          <h1 className="text-2xl font-bold">Intake windows</h1>
+        </div>
+        <p className="text-xs text-muted">All times are Toronto time.</p>
       </header>
-      <div className="divide-y divide-line-strong border-y border-line-strong">
-        {windows.map((w) => {
-          const schedule = w.schedule,
-            range = schedule ?? windowFor(w.stream);
-          const disabled = w.unavailable || (!schedule && w.enabled);
-          const now = w.checkedAt;
-          const test = range && within(range, now);
-          return (
-            <section key={w.stream} className="space-y-4 py-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold">{titles[w.stream]}</h2>
-                <div className="flex flex-wrap gap-3 text-sm">
-                  <Link
-                    className="inline-flex items-center gap-1.5 font-semibold text-brand-700"
-                    target="_blank"
-                    href={"/apply/experience/test/" + w.stream}
-                  >
-                    <FlaskConical size={15} /> Test application
-                  </Link>
-                  <Link
-                    className="inline-flex items-center gap-1.5 text-brand-700"
-                    target="_blank"
-                    href={pathFor(w.stream)}
-                  >
-                    Public page <ExternalLink size={14} />
-                  </Link>
-                </div>
-              </div>
-              <p className="text-sm">
-                {w.unavailable ? (
-                  "Schedule unavailable"
-                ) : range ? (
-                  <>
-                    <b>{schedule ? "Round " + schedule.round : w.cycle}</b> · {displayDate(range.startsAt)} to{" "}
-                    {displayDate(range.endsAt)} ·{" "}
-                    {test ? "In progress" : now < Date.parse(range.startsAt) ? "Upcoming" : "Ended"}
-                  </>
-                ) : (
-                  "Not scheduled"
-                )}
-              </p>
-              {user.superadmin && !disabled && (
-                <RoundEditor
-                  key={w.schedule?.version ?? "new"}
-                  stream={w.stream}
-                  round={schedule?.round ?? 7}
-                  start={range ? torontoInput(range.startsAt) : torontoInput(new Date(now).toISOString())}
-                  end={range ? torontoInput(range.endsAt) : ""}
-                  versions={versions}
-                  action={saveExperienceRounds}
-                />
-              )}
-              <div className="flex flex-wrap items-center gap-3 text-sm">
-                <strong className={w.open ? "text-emerald-700" : "text-muted"}>
-                  Public intake:{" "}
-                  {w.open
-                    ? "Open"
-                    : w.enabled && delivery && range && now < Date.parse(range.startsAt)
-                      ? "Scheduled"
-                      : "Closed"}
-                </strong>
-                {user.superadmin &&
-                  (w.enabled || (delivery && (schedule ? now < Date.parse(schedule.endsAt) : w.ready))) && (
-                    <form className="flex flex-wrap items-center gap-3" action={toggleExperienceIntake}>
-                      <input type="hidden" name="stream" value={w.stream} />
-                      <input type="hidden" name="key" value={w.key} />
-                      <input type="hidden" name="version" value={schedule?.version ?? ""} />
-                      {!w.enabled && (
-                        <label>
-                          <input type="checkbox" name="confirm" value="yes" required /> Confirm public
-                          applications
-                        </label>
-                      )}
-                      <Button size="sm" name="action" value={w.enabled ? "closed" : "open"}>
-                        {w.enabled
-                          ? "Disable public intake"
-                          : test
-                            ? "Open public intake"
-                            : "Schedule public intake"}
-                      </Button>
-                    </form>
-                  )}
-              </div>
-            </section>
-          );
-        })}
-      </div>
+      {!delivery && (
+        <p className="border-y border-rose-300 bg-linear-to-r from-rose-50 to-transparent px-3 py-2 text-sm text-rose-950">
+          Applications can&apos;t open yet: the portal can&apos;t send the sign-in and signing emails. Ask a
+          developer to turn on EXPERIENCE email delivery.
+        </p>
+      )}
+      <IntakeWindows rows={rows} toggleAction={toggleExperienceIntake} />
+      {user.superadmin && editable.length > 0 && (
+        <section className="space-y-3 border-b border-line-strong pb-5">
+          <h2 className="border-t border-line-strong bg-linear-to-r from-elevated to-transparent px-2 py-1.5 text-sm font-bold">
+            Dates
+          </h2>
+          <RoundEditor
+            key={Object.values(versions).join()}
+            options={editable.map((w) => ({
+              stream: w.stream,
+              title: titles[w.stream],
+              round: w.schedule?.round ?? null,
+              checked: same(w),
+            }))}
+            round={first?.round ?? 7}
+            start={torontoInput(first?.startsAt ?? new Date(windows[0].checkedAt).toISOString())}
+            end={first ? torontoInput(first.endsAt) : ""}
+            versions={versions}
+            action={saveExperienceRounds}
+          />
+        </section>
+      )}
     </main>
   );
 }

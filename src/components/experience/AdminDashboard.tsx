@@ -25,10 +25,9 @@ type Props = {
   pipelines: Pipeline[];
   initial: QueuePage;
   loadAction: (filters: Filters) => Promise<QueuePage>;
-  preview?: boolean;
 };
 
-export function AdminDashboard({ pipelines, initial, loadAction, preview }: Props) {
+export function AdminDashboard({ pipelines, initial, loadAction }: Props) {
   const [filters, setFilters] = useState(initialFilters);
   const [search, setSearch] = useState("");
   const [results, setResults] = useState(initial);
@@ -122,7 +121,7 @@ export function AdminDashboard({ pipelines, initial, loadAction, preview }: Prop
                     (open ? "bg-emerald-100 text-emerald-900" : "bg-raised text-muted")
                   }
                 >
-                  {preview ? "Test" : open ? "Open" : "Closed"}
+                  {open ? "Open" : "Closed"}
                 </span>
               </span>
               <span className="mt-auto text-xs [overflow-wrap:anywhere]">{cycle || "No active intake"}</span>
@@ -213,11 +212,16 @@ export function AdminDashboard({ pipelines, initial, loadAction, preview }: Prop
           {results.rows.map((r) => (
             <a
               key={r.id}
-              href={preview ? "#review/" + r.id : adminPath + "?id=" + encodeURIComponent(r.id)}
+              href={adminPath + "?id=" + encodeURIComponent(r.id)}
               className="grid grid-cols-2 items-center gap-2 px-3 py-3 text-sm [overflow-wrap:anywhere] hover:bg-raised lg:grid-cols-[1.3fr_1.25fr_1fr_1fr_1fr] lg:gap-3"
             >
               <span className="min-w-0">
                 <strong className="text-brand-700">{r.name}</strong>
+                {r.test && (
+                  <span className="ml-2 bg-amber-100 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wider text-amber-900">
+                    Test
+                  </span>
+                )}
                 <span className="block text-xs text-muted">{r.institution}</span>
               </span>
               <span>

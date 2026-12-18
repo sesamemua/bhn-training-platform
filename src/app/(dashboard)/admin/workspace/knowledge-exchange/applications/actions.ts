@@ -11,18 +11,14 @@ import { roundSchema, ScheduleError, setRounds } from "@/lib/experience/rounds";
 function refreshRounds() {
   revalidatePath(adminPath);
   revalidatePath("/admin/workspace/knowledge-exchange/intake");
-  for (const stream of streams) {
-    revalidatePath("/apply/experience/" + stream);
-    revalidatePath("/apply/experience/test/" + stream);
-  }
+  for (const stream of streams) revalidatePath("/apply/experience/" + stream);
 }
 
 export async function saveExperienceRounds(_: string, form: FormData) {
   const user = await actor();
   if (!user?.superadmin) return "Only a superadmin can change rounds.";
-  const stream = String(form.get("stream"));
-  if (!isStream(stream)) return "Select a stream.";
-  const chosen = form.get("all") === "yes" ? streams : [stream];
+  const chosen = form.getAll("streams").map(String).filter(isStream);
+  if (!chosen.length) return "Choose at least one application.";
   try {
     await prisma.$transaction(async (tx) => {
       for (const s of chosen) {

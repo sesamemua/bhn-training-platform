@@ -9,7 +9,7 @@ import { initialFilters, parseReview, queueStages, reviewAccess, type Stage } fr
 import { applicationsPage, pipeline } from "@/lib/experience/review-store";
 import { AdminDashboard } from "@/components/experience/AdminDashboard";
 import { prisma } from "@/lib/prisma";
-import { Calendar, FlaskConical } from "lucide-react";
+import { Calendar } from "lucide-react";
 import { ReviewSheet } from "@/components/experience/ReviewSheet";
 import { completeExperienceReview, loadExperiencePage } from "./actions";
 
@@ -95,14 +95,7 @@ export default async function ExperienceQueue({ searchParams }: { searchParams: 
             className="inline-flex items-center gap-2 text-brand-700"
           >
             <Calendar size={16} />
-            Application rounds
-          </Link>
-          <Link
-            href="/admin/workspace/knowledge-exchange/test"
-            className="inline-flex items-center gap-2 bg-brand-600 px-4 py-2 text-white"
-          >
-            <FlaskConical size={16} />
-            Test applications
+            Intake windows
           </Link>
         </div>
       </header>
