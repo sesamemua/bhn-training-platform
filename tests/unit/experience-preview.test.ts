@@ -30,8 +30,13 @@ test("the hidden test entrance marks the browser as a tester and opens the real 
   assert.equal((await hit("venture-lift")).status, 404);
 });
 
-test("staff testing opens the gate without listing the application publicly", async () => {
+test("staff testing opens the gate without listing the application publicly", async (t) => {
+  const saved = { ...process.env };
+  t.after(() => {
+    process.env = saved;
+  });
   Object.assign(process.env, {
+    NODE_ENV: "test",
     BHN_EXPERIENCE_DELIVERY: "fixture",
     BHN_EXPERIENCE_MAIL_SECRET: "x".repeat(32),
   });
