@@ -1,5 +1,6 @@
 "use client";
 
+import { nativeSource } from "@/lib/social/native-source";
 import { dateBounds } from "@/lib/calendar-input";
 import { useEffect, useState } from "react";
 import { CalendarClock, ExternalLink, Repeat2, RefreshCw, Send, X } from "lucide-react";
@@ -36,6 +37,19 @@ export function SocialPublishControls({ post, connection, pending, onResult }: {
   const [day, setDay] = useState(""), [time, setTime] = useState("");
   const [clock, setClock] = useState(0);
   const [clipboard, setClipboard] = useState<"copied" | "failed" | null>(null);
+  const source = post.stream === "linkedin" && !post.assetUrl && !post.requiresPhoto && !socialPhotos(post.assetSpec).length
+    ? nativeSource(post.body ?? "") : null;
+  const [nativeReady, setNativeReady] = useState<boolean | null>(null);
+  const checkAccess = !!source && post.status === "approved";
+  useEffect(() => {
+    if (!checkAccess) return;
+    const controller = new AbortController();
+    fetch("/api/admin/social/repost", { signal: controller.signal, cache: "no-store" })
+      .then(async response => response.ok && (await response.json()).ready === true)
+      .catch(() => false)
+      .then(value => { if (!controller.signal.aborted) setNativeReady(value); });
+    return () => controller.abort();
+  }, [checkAccess]);
   const { confirmDialog, node } = useConfirmDialog();
   useEffect(() => {
     if (!scheduling) return;
@@ -72,6 +86,25 @@ export function SocialPublishControls({ post, connection, pending, onResult }: {
     finally { setBusy(false); }
   }
 
+  async function repost() {
+    if (!source || !nativeReady || !manualReady) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (!await confirmDialog({ title: "Repost publicly as BioHubNet?",
+        description: source.caption + "\n\nOriginal: " + source.href,
+        confirmLabel: "Repost now", tone: "warning" })) return;
+      const response = await fetch("/api/admin/social/repost", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "repost", id: post.id, expectedVersion: post.editVersion, parent: source.parent }),
+      });
+      const result = await response.json();
+      if (result.post) onResult(result.post, result.error ?? "Reposted as BioHubNet.");
+      if (!response.ok) setError(result.error ?? "Check LinkedIn before retrying.");
+    } catch { setError("Delivery unknown. Check BioHubNet on LinkedIn and refresh before retrying."); }
+    finally { setBusy(false); }
+  }
+
   const locked = post.status === "publishing" || post.status === "scheduled";
   const reason = busy || pending ? "Wait for changes to finish saving."
     : post.stale ? "Review the updated post first."
@@ -91,6 +124,14 @@ export function SocialPublishControls({ post, connection, pending, onResult }: {
   return <div className="space-y-2">
     {node}
     {original && manualReady && <div className="space-y-1">
+      {source && <div className="flex flex-wrap items-center gap-2">
+        <button type="button" disabled={!nativeReady} onClick={() => void repost()}
+          className="inline-flex items-center gap-2 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+          <Repeat2 size={16}/>Repost as BioHubNet
+        </button>
+        {!nativeReady && <span className="text-xs text-muted" role="status">{nativeReady === null
+          ? "Checking LinkedIn access…" : "Direct LinkedIn publishing not connected. Repost manually below."}</span>}
+      </div>}
       <a href={original.href} target="_blank" rel="noopener noreferrer"
         className="inline-flex items-center gap-2 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
         title="Copy the approved caption and open the original post. Finish on LinkedIn as BioHubNet."
@@ -99,7 +140,7 @@ export function SocialPublishControls({ post, connection, pending, onResult }: {
           if (!navigator.clipboard) { setClipboard("failed"); return; }
           void navigator.clipboard.writeText(original.caption).then(() => setClipboard("copied"), () => setClipboard("failed"));
         }}>
-        <Repeat2 size={16}/>Repost on LinkedIn<ExternalLink size={14}/>
+        <Repeat2 size={16}/>{source ? "Repost manually on LinkedIn" : "Repost on LinkedIn"}<ExternalLink size={14}/>
       </a>
       {clipboard === "copied" && <p role="status" className="text-xs">Caption copied. Choose BioHubNet, then Repost with your thoughts. Nothing was posted automatically.</p>}
       {clipboard === "failed" && <label className="block text-xs">Copy the caption manually
