@@ -59,6 +59,13 @@ export async function POST(req: NextRequest) {
   if (post.status !== "approved" || !post.approvedAt || !post.approvedById || post.bufferPostId || post.editVersion !== input.data.expectedVersion) {
     return NextResponse.json({ error: "Refresh and approve the latest version before posting." }, { status: 409 });
   }
+  const photos = socialPhotos(post.assetSpec);
+  const spec = post.assetSpec as { photos?: unknown; photoBrief?: unknown } | null;
+  if (spec?.photos != null && !photos.length && !(Array.isArray(spec.photos) && !spec.photos.length))
+    return NextResponse.json({ error: "Check the attached photos before publishing." }, { status: 502 });
+  if (!post.assetUrl && !photos.length && spec?.photoBrief)
+    return NextResponse.json({ error: "This event post requires photos." }, { status: 400 });
+  if (!post.body.trim()) return NextResponse.json({ error: "Add post text first." }, { status: 400 });
   const text = withSocialTags(post.body, post.stream);
   if (!text.trim() || text.length > 3000) return NextResponse.json({ error: "LinkedIn allows up to 3,000 characters, including tags. Shorten this post and approve it again." }, { status: 400 });
   const speaker = post.stream === "symposium_2026" && post.kind === "speaker"
@@ -97,9 +104,7 @@ export async function POST(req: NextRequest) {
       const latest = await prisma.speaker.findUnique({ where: { id: post.deadlineId }, select: { updatedAt: true } });
       if (!latest || latest.updatedAt.getTime() !== speaker.updatedAt.getTime()) throw new Error("Speaker details changed while preparing the graphic. Review the post again.");
     }
-    const photos = socialPhotos(post.assetSpec);
-    const images = photos.length ? photos.map(photo => photo.url) : image ? [image] : [];
-    if (!images.length) throw new Error("Upload a graphic or photos to the platform before publishing.");
+    const images = photos.length ? photos.map(photo => photo.url) : image !== null ? [image] : [];
     for (const image of images) {
       if (!URL.canParse(image)) throw new Error("Upload a graphic or photos to the platform before publishing.");
       const url = new URL(image);
@@ -110,7 +115,7 @@ export async function POST(req: NextRequest) {
     }
     await prisma.auditLog.create({ data: { actorId, action: dueAt ? "social.post.schedule" : "social.post.publish", targetType: "socialPost", targetId: post.id, detail: JSON.stringify({ version: post.editVersion, destination: "BioHubNet LinkedIn Page", assetUrl: images[0], ...(photos.length ? { assetUrls: images } : {}), ...(dueAt ? { dueAt } : {}) }) } });
     attempted = true;
-    remote = await createBufferPost(text, photos.length ? images : images[0], (post.assetSpec as { title?: string } | null)?.title ?? "BioHubNet social graphic", dueAt);
+    remote = await createBufferPost(text, images, (post.assetSpec as { title?: string } | null)?.title ?? "BioHubNet social graphic", dueAt);
     const saved = await prisma.socialPost.update({ where: { id: post.id }, data: { ...(dueAt ? { scheduledFor: new Date(dueAt) } : {}), ...delivered(remote) }, select });
     return NextResponse.json({ post: saved });
   } catch (error) {

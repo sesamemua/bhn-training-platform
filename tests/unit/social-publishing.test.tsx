@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
 import ts from "typescript";
 import { BUFFER_CHANNEL_ID, BufferRejected, connectedBufferPage, createBufferPost, readBufferPost } from "../../src/lib/social/buffer";
-import { SocialPublishControls } from "../../src/components/workspace/SocialPublishControls";
+import { SocialPublishControls, repostDetails } from "../../src/components/workspace/SocialPublishControls";
 import type { QueuePost } from "../../src/components/workspace/SocialQueue";
 import { editSocialPost } from "../../src/lib/social/edit";
 import { socialPhotos } from "../../src/lib/social/photos";
@@ -122,8 +122,10 @@ test("Buffer API sends the saved text and public image only to the verified comp
     assert.deepEqual(calls[5].variables.input.assets, calls[4].variables.input.assets);
     assert.equal(calls[5].variables.input.mode, "customScheduled");
     assert.equal(calls[5].variables.input.dueAt, "2030-10-23T13:00:00.000Z");
+    await createBufferPost("Text only", [], "");
+    assert.deepEqual(calls[6].variables.input.assets, []);
     const beforeInvalid = calls.length;
-    await assert.rejects(createBufferPost("Empty", [], "alt"), BufferRejected);
+    await assert.rejects(createBufferPost(" ", [], "alt"), BufferRejected);
     await assert.rejects(createBufferPost("Too many", Array(21).fill(photos[0]), "alt"), BufferRejected);
     assert.equal(calls.length, beforeInvalid);
     for (const change of [{ type: "profile" }, { isDisconnected: true }, { isLocked: true }, { id: "personal" }, { name: "Someone else", displayName: "Someone else" }]) {
@@ -316,7 +318,26 @@ test("only ready, approved, saved posts offer publishing; sending posts offer a 
   const album = render({ assetUrl: null, assetSpec: { photos: [1, 2, 3, 4].map(n => ({ name: `photo-${n}.jpg`, url: `https://images.example/social/photo-${n}.jpg` })) } });
   assert.match(album, /Post 4 photos to LinkedIn/);
   assert.doesNotMatch(album, /disabled=""/);
-  assert.match(render({ assetUrl: null, assetSpec: {} }), /disabled=""/);
+  assert.doesNotMatch(render({ assetUrl: null, assetSpec: {} }), /disabled=""/);
+  assert.match(render({ assetUrl: null, requiresPhoto: true }), /disabled=""/);
+  const link="https://www.linkedin.com/posts/example-123/";
+  const body="Approved copy\n\nOriginal LinkedIn post: "+link;
+  assert.deepEqual(repostDetails(body),{href:link,caption:"Approved copy"});
+  assert.equal(repostDetails("https://linkedin.com.fake.org/posts/123"),null);
+  assert.match(render({body,assetUrl:null},false), /Repost on LinkedIn/);
+  assert.doesNotMatch(render({body,status:"draft"}), /Repost on LinkedIn/);
+});
+
+test("approved text and link posts publish and schedule without photos",async()=>{
+  for(const action of ["publish","schedule"]){
+    const {state,send}=harness();
+    state.post.assetUrl=null;
+    state.post.body+=" https://example.org";
+    const at=new Date(Date.now()+86400000).toISOString();
+    assert.equal((await send({action,...(action==="schedule"?{at}:{})})).status,200);
+    assert.deepEqual(state.images,[]);
+    assert.equal(state.creates,1);
+  }
 });
 
 test("all four approved photos are sent together once, in gallery order, for publishing and scheduling", async () => {

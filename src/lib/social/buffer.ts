@@ -42,7 +42,7 @@ export type BufferPost = z.infer<typeof BufferPostSchema>;
 
 export async function createBufferPost(text: string, image: string | string[], alt: string, dueAt?: string): Promise<BufferPost> {
   const images = typeof image === "string" ? [image] : image;
-  if (!images.length || images.length > 20) throw new BufferRejected("Choose between one and 20 photos.");
+  if (!text.trim() || images.length > 20) throw new BufferRejected("Provide post text and up to 20 photos.");
   const data = await bufferRequest(`mutation Publish($input: CreatePostInput!) {
     createPost(input: $input) { ... on PostActionSuccess { post { id channelId status sentAt dueAt } }
       ... on MutationError { message } }

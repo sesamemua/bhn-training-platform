@@ -2,7 +2,7 @@
 
 import { dateBounds } from "@/lib/calendar-input";
 import { useEffect, useState } from "react";
-import { CalendarClock, ExternalLink, RefreshCw, Send, X } from "lucide-react";
+import { CalendarClock, ExternalLink, Repeat2, RefreshCw, Send, X } from "lucide-react";
 import { useConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { POSTING_TIME_SOURCE, SOCIAL_TIME_ZONE, recommendedPostingTimes, socialDate, socialScheduledInstant } from "@/lib/social/scheduling";
 import { socialPhotos } from "@/lib/social/photos";
@@ -10,6 +10,21 @@ import type { QueuePost } from "./SocialQueue";
 
 export type PublishingConnection = { ready: boolean; error?: string; url?: string };
 export type PublicationState = Pick<QueuePost, "id" | "status" | "bufferPostId" | "publishError" | "scheduledFor">;
+
+export function repostDetails(body: string) {
+  const match = body.match(/https:\/\/(?:(?:www\.)?linkedin\.com\/(?:posts\/|feed\/update\/urn:li:(?:activity|share|ugcPost):)|lnkd\.in\/p\/)[^\s<>"']+/i);
+  if (!match) return null;
+  const link = match[0].replace(/[.,;!?)]+$/, "");
+  const url = URL.parse(link);
+  if (!url || !["www.linkedin.com","linkedin.com","lnkd.in"].includes(url.hostname)) return null;
+  url.search = "";
+  url.hash = "";
+  const caption = body.split("\n").filter(line => {
+    const value = line.trim().replace(/^Original LinkedIn post:\s*/i, "");
+    return value !== link;
+  }).join("\n").trim();
+  return { href: url.href, caption };
+}
 
 export function SocialPublishControls({ post, connection, pending, onResult }: {
   post: QueuePost; connection: PublishingConnection | null; pending: boolean;
@@ -20,6 +35,7 @@ export function SocialPublishControls({ post, connection, pending, onResult }: {
   const [scheduling, setScheduling] = useState(false);
   const [day, setDay] = useState(""), [time, setTime] = useState("");
   const [clock, setClock] = useState(0);
+  const [clipboard, setClipboard] = useState<"copied" | "failed" | null>(null);
   const { confirmDialog, node } = useConfirmDialog();
   useEffect(() => {
     if (!scheduling) return;
@@ -28,6 +44,9 @@ export function SocialPublishControls({ post, connection, pending, onResult }: {
   }, [scheduling]);
   if (!['draft', 'approved', 'publishing', 'scheduled', 'published'].includes(post.status)) return null;
   const photos = socialPhotos(post.assetSpec);
+  const original = repostDetails(post.body ?? "");
+  const hasMedia = Boolean(post.assetUrl || photos.length);
+  const manualReady = post.status === "approved" && !post.stale && !pending && !busy && !post.bufferPostId;
 
   async function act(action: "publish" | "schedule" | "refresh") {
     if (busy || pending) return;
@@ -37,7 +56,7 @@ export function SocialPublishControls({ post, connection, pending, onResult }: {
       const scheduled = action === "schedule" ? socialScheduledInstant(day, time) : null;
       if (scheduled && (!Number.isFinite(scheduled.getTime()) || scheduled.getTime() < Date.now() + 60_000)) throw new Error("Choose a time at least one minute in the future.");
       if (action !== "refresh" && !await confirmDialog({ title: scheduled ? "Schedule this post on BioHubNet's LinkedIn Page?" : "Post to BioHubNet's LinkedIn Page now?",
-        description: `This publishes the approved text and ${photos.length ? `${photos.length} photo${photos.length === 1 ? "" : "s"} together in one post` : "graphic"} for "${post.cycleLabel}" publicly as BioHubNet${scheduled ? " on " + scheduled.toLocaleString("en-CA", { timeZone: SOCIAL_TIME_ZONE, dateStyle: "full", timeStyle: "long" }) + " (Toronto)" : " now"}.`,
+        description: `${original ? "This creates a new post with a link, not a native repost. " : ""}This publishes the approved text${photos.length ? ` and ${photos.length} photo${photos.length === 1 ? "" : "s"}` : post.assetUrl ? " and graphic" : ""} for "${post.cycleLabel}" publicly as BioHubNet${scheduled ? " on " + scheduled.toLocaleString("en-CA", { timeZone: SOCIAL_TIME_ZONE, dateStyle: "full", timeStyle: "long" }) + " (Toronto)" : " now"}.`,
         confirmLabel: scheduled ? "Schedule post" : "Post now", tone: "warning",
       })) return;
       const response = await fetch("/api/admin/social/publish", {
@@ -54,7 +73,15 @@ export function SocialPublishControls({ post, connection, pending, onResult }: {
   }
 
   const locked = post.status === "publishing" || post.status === "scheduled";
-  const disabled = busy || pending || post.stale || (!post.assetUrl && !photos.length) || !connection?.ready || post.status !== "approved";
+  const reason = busy || pending ? "Wait for changes to finish saving."
+    : post.stale ? "Review the updated post first."
+    : post.status !== "approved" ? "Approve the latest version before scheduling"
+    : post.bufferPostId ? "Already sent to Buffer."
+    : !post.body?.trim() ? "Add post text first."
+    : post.requiresPhoto && !hasMedia ? "This event requires photos."
+    : !connection ? "Checking Buffer…"
+    : !connection.ready ? connection.error || "Connect Buffer to publish directly." : "";
+  const disabled = Boolean(reason);
   let selected: Date | null = null, timeError: string | null = null;
   if (day && time) {
     try { selected = socialScheduledInstant(day, time); }
@@ -63,14 +90,31 @@ export function SocialPublishControls({ post, connection, pending, onResult }: {
   const past = !!selected && selected.getTime() < clock + 60_000;
   return <div className="space-y-2">
     {node}
+    {original && manualReady && <div className="space-y-1">
+      <a href={original.href} target="_blank" rel="noopener noreferrer"
+        className="inline-flex items-center gap-2 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+        title="Copy the approved caption and open the original post. Finish on LinkedIn as BioHubNet."
+        onClick={() => {
+          if (!original.caption) return;
+          if (!navigator.clipboard) { setClipboard("failed"); return; }
+          void navigator.clipboard.writeText(original.caption).then(() => setClipboard("copied"), () => setClipboard("failed"));
+        }}>
+        <Repeat2 size={16}/>Repost on LinkedIn<ExternalLink size={14}/>
+      </a>
+      {clipboard === "copied" && <p role="status" className="text-xs">Caption copied. Choose BioHubNet, then Repost with your thoughts. Nothing was posted automatically.</p>}
+      {clipboard === "failed" && <label className="block text-xs">Copy the caption manually
+        <textarea readOnly onFocus={e=>e.target.select()} className="w-full bg-card-solid p-2" value={original.caption}/>
+      </label>}
+    </div>}
+    {post.status === "approved" && reason && <p className="text-xs text-muted" role="status">{reason}</p>}
     <div className="flex flex-wrap items-center justify-start gap-2">
       {post.status === "approved" && <button type="button" disabled={disabled}
-        onClick={() => void act("publish")} aria-label={`Post ${post.cycleLabel} to LinkedIn`}
+        title={reason || "Publish a new LinkedIn post"} onClick={() => void act("publish")} aria-label={`Post ${post.cycleLabel} to LinkedIn`}
         className="inline-flex items-center gap-2 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-40">
-        <Send size={16} />{busy ? "Posting..." : photos.length > 1 ? `Post ${photos.length} photos to LinkedIn` : "Post to LinkedIn"}
+        <Send size={16} />{busy ? "Posting..." : photos.length > 1 ? `Post ${photos.length} photos to LinkedIn` : original ? "Publish as new post" : "Post to LinkedIn"}
       </button>}
       {["draft", "approved"].includes(post.status) && <button type="button" disabled={disabled}
-        title={post.status === "draft" ? "Approve the latest version before scheduling" : "Schedule publication"}
+        title={reason || "Schedule publication"}
         aria-label={`Schedule ${post.cycleLabel}`} aria-expanded={scheduling} onClick={() => {
           setClock(Date.now());
           if (!day) setDay([socialDate(new Date()), socialDate(new Date(post.scheduledFor))].sort().at(-1)!);

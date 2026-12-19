@@ -572,7 +572,7 @@ export function SocialQueue({ initial, initialFolders = emptyFolders, initialOrd
             const approvedLike = ["approved", "publishing", "scheduled", "published"].includes(p.status);
             const done = [
               !!(drafts[p.id]?.body ?? p.body).trim(),
-              !!p.assetUrl || photos.length > 0,
+              !!p.assetUrl || photos.length > 0 || (!p.requiresPhoto && !seriesReview),
               approvedLike || ((p.comments ?? []).some((c) => c.reviewerName) && !waiting),
               approvedLike,
               p.status === "published" || (p.status === "scheduled" && !!p.bufferPostId),
@@ -603,7 +603,7 @@ export function SocialQueue({ initial, initialFolders = emptyFolders, initialOrd
                   </article>
                 </Step>
 
-                <Step n={2} title="Picture" state={state(1)} hint={p.assetUrl || photos.length ? "Shown in the preview above" : p.requiresPhoto ? "Awaiting event photos" : "Graphic needed"}>
+                <Step n={2} title="Picture" state={state(1)} hint={p.assetUrl || photos.length ? "Shown in the preview above" : p.requiresPhoto ? "Awaiting event photos" : seriesReview ? "Graphic needed" : "Optional"}>
                   {editable && !!options?.graphicOptions?.length && !photos.length && (
                     <div className="grid grid-cols-2 gap-2" role="group" aria-label="Graphic options">
                       {options.graphicOptions.map(option => <button type="button" key={option.assetId}
