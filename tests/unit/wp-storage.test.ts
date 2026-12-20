@@ -57,6 +57,19 @@ test("server signature, no credentials in results, single refresh across callers
     assert.equal(mock.mock.callCount(),2);
   }finally{await rm(dir,{recursive:true,force:true})}
 });
+test("a lock abandoned by a prior worker cannot block fresh reads after restart",async t=>{
+  const dir=await mkdtemp(join(tmpdir(),"wp-restart-test-"));
+  try{
+    await writeFile(dir+"/bhn-storage-v1.key","cd".repeat(32),{mode:0o600});
+    await writeFile(dir+"/bhn-storage-v1.cache.lock","",{mode:0o600});
+    const mock=t.mock.method(globalThis,"fetch",async()=>Response.json(sample));
+    const results=await Promise.all([readStorage(dir),readStorage(dir),readStorage(dir)]);
+    assert.ok(results.every(r=>!r.failed && r.sample?.sampledAt===sample.sampledAt));
+    assert.equal(mock.mock.callCount(),1);
+    assert.deepEqual(await readStorage(dir),results[0]);
+    assert.equal(mock.mock.callCount(),1);
+  }finally{await rm(dir,{recursive:true,force:true})}
+});
 test("route refuses anonymous, instructor, inactive and impersonated sessions before reading metrics",async()=>{
   const code=ts.transpileModule(await readFile("src/app/api/admin/wp-storage/route.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   const require=createRequire(import.meta.url);

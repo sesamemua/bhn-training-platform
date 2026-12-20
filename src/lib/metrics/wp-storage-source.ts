@@ -1,6 +1,6 @@
 import { createHmac,randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { open,readFile,rename,writeFile,unlink } from "node:fs/promises";
+import { open,readFile,rename,writeFile } from "node:fs/promises";
 import { storageSample,type Sample } from "./wp-storage";
 
 type Cached={checked:number;sample:Sample|null;failed:boolean};
@@ -28,8 +28,17 @@ async function getMetrics(key:string){
   return sample;
 }
 
-// Private shared cache for all rollout workers. Only staff GETs trigger a refresh.
-export async function readStorage(dir=directory):Promise<Cached>{
+// Share work within a worker, never a persistent lock across restarts.
+const inFlight=new Map<string,Promise<Cached>>();
+export function readStorage(dir=directory):Promise<Cached>{
+  const pending=inFlight.get(dir);
+  if(pending)return pending;
+  const reading=readOrRefresh(dir).finally(()=>{inFlight.delete(dir)});
+  inFlight.set(dir,reading);
+  return reading;
+}
+
+async function readOrRefresh(dir:string):Promise<Cached>{
   const keyFile=await open(dir+"/bhn-storage-v1.key",constants.O_RDONLY|constants.O_NOFOLLOW);
   let key:string;
   try{
@@ -38,7 +47,6 @@ export async function readStorage(dir=directory):Promise<Cached>{
     key=(await keyFile.readFile("utf8")).replace(/\n$/,"");
   }finally{await keyFile.close()}
   const file=dir+"/bhn-storage-v1.cache";
-  const lock=file+".lock";
   async function cached():Promise<Cached|null>{
     try{
       const entry=JSON.parse(await readFile(file,"utf8"));
@@ -48,23 +56,14 @@ export async function readStorage(dir=directory):Promise<Cached>{
   }
   const current=await cached();
   if(current && Date.now()-current.checked<ttl)return current;
-  try{await writeFile(lock,"",{flag:"wx",mode:0o600})}
-  catch{
-    for(let i=0;i<32;i++){
-      await new Promise(resolve=>setTimeout(resolve,200));
-      const latest=await cached();
-      if(latest && Date.now()-latest.checked<ttl)return latest;
-    }
-    throw Error("Refresh unavailable");
-  }
-  try{
-    const previous=await cached();
-    if(previous && Date.now()-previous.checked<ttl)return previous;
-    const sample=await getMetrics(key).catch(()=>null);
-    const result={checked:Date.now(),sample:sample??previous?.sample??null,failed:!sample};
-    const temp=file+"."+randomUUID();
-    await writeFile(temp,JSON.stringify(result),{mode:0o600,flag:"wx"});
-    await rename(temp,file);
-    return result;
-  }finally{await unlink(lock)}
+  const sample=await getMetrics(key).catch(()=>null);
+  // A different rollout slot may have refreshed while this GET was in progress.
+  const latest=await cached();
+  if(latest && !latest.failed && Date.now()-latest.checked<ttl &&
+     (latest.sample?.sampledAt??0)>=(sample?.sampledAt??0))return latest;
+  const result={checked:Date.now(),sample:sample??latest?.sample??current?.sample??null,failed:!sample};
+  const temp=file+"."+randomUUID();
+  await writeFile(temp,JSON.stringify(result),{mode:0o600,flag:"wx"});
+  await rename(temp,file);
+  return result;
 }
