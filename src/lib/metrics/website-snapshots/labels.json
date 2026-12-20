@@ -1,0 +1,82 @@
+{
+  "home-desktop": [
+    "Other areas",
+    "Explore programs",
+    "Hire an intern",
+    "Sign up as a mentor",
+    "Training platform",
+    "Main navigation",
+    "BioHubNet logo",
+    "Video control"
+  ],
+  "programs-desktop": [
+    "Other areas",
+    "ENGAGE",
+    "EXPERIENCE",
+    "EQUIP"
+  ],
+  "film-desktop": [
+    "Other areas",
+    "Meet BioHubNet",
+    "Download report"
+  ],
+  "engage-desktop": [
+    "Other areas",
+    "Explore training",
+    "Enter platform",
+    "Training platform",
+    "Main navigation",
+    "BioHubNet logo"
+  ],
+  "pathways-desktop": [
+    "Other areas",
+    "Advisory support",
+    "Platform dates",
+    "Biomanufacturing",
+    "QA/QC",
+    "Regulatory Affairs",
+    "Medical Affairs",
+    "Entrepreneurship",
+    "R&D"
+  ],
+  "home-mobile": [
+    "Other areas",
+    "Explore programs",
+    "Hire an intern",
+    "Sign up as a mentor",
+    "Training platform",
+    "Main navigation",
+    "BioHubNet logo",
+    "Video control"
+  ],
+  "programs-mobile": [
+    "Other areas",
+    "ENGAGE",
+    "EXPERIENCE",
+    "EQUIP"
+  ],
+  "film-mobile": [
+    "Other areas",
+    "Meet BioHubNet",
+    "Download report"
+  ],
+  "engage-mobile": [
+    "Other areas",
+    "Explore training",
+    "Enter platform",
+    "Training platform",
+    "Main navigation",
+    "BioHubNet logo"
+  ],
+  "pathways-mobile": [
+    "Other areas",
+    "Advisory support",
+    "Platform dates",
+    "Biomanufacturing",
+    "QA/QC",
+    "Regulatory Affairs",
+    "Medical Affairs",
+    "Entrepreneurship",
+    "R&D"
+  ]
+}

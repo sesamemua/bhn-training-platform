@@ -21,6 +21,7 @@ import { PreferredNameEditor } from "@/components/profile/PreferredNameEditor";
 import { isPausedPath, withoutPaused } from "@/lib/deploy/paused";
 import { PageHero } from "@/components/ui/PageHero";
 import { NewsletterReviewCard } from "@/components/dashboards/NewsletterReviewCard";
+import { WebsiteHeatmap } from "@/components/dashboards/WebsiteHeatmap";
 import { loadNewsletterDashboardReview } from "@/lib/newsletter/dashboard-review";
 
 interface EnrollmentWithCourse {
@@ -111,6 +112,7 @@ export default async function DashboardPage() {
           description="Your shortcuts, and the pages you and the team use most." />
         <NewsletterReviewCard initial={newsletter} />
         <ShortcutBar userId={userId} />
+        {(role === "admin" || role === "superadmin") && !Object.hasOwn(session!.user!, "actingAs") && <WebsiteHeatmap />}
         <PageUsageCard userId={userId} team />
       </div>
     );

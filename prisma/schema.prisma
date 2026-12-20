@@ -8,6 +8,24 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+/// Aggregate counters only. Mutations use atomic PostgreSQL array updates.
+model WebsiteHeatDay {
+  day     DateTime @db.Date
+  layout  String
+  cells   Int[]
+  targets Int[]
+  total   Int
+  minute  BigInt
+  burst   Int
+
+  @@id([day, layout])
+}
+
+model WebsiteHeatMaintenance {
+  id      Int      @id
+  cleaned DateTime @db.Date
+}
+
 // Roles: user | admin | superadmin | evaluating
 model User {
   reviewTextCheckpoints PageReviewTextCheckpoint[]
