@@ -6,6 +6,7 @@
  * and requires a separate, explicit publishing confirmation.
  */
 import { notFound, redirect } from "next/navigation";
+import Link from "next/link";
 import { Megaphone } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -201,6 +202,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
         title={seriesReview ? "Series review" : postId ? "Post review" : "Social"}
         icon={<Megaphone />}
       />
+      {!seriesReview && !postId && <Link className="mt-3 inline-block font-semibold text-brand-700 underline" href="/admin/workspace/marketing/social/learning">Performance &amp; next experiment</Link>}
       <div className="mt-6">
         <SocialQueue key={series ?? postId ?? tab ?? "social"} initial={posts} initialFolders={folders} initialOrder={socialOrder} initialDayOrder={dayOrder} reviewMode={!!postId} seriesReview={seriesReview} team={team} initialGroup={isSocialPillar(tab) || tab === "symposium_sessions" || tab === "symposium_day" || tab === "events" || tab === "venture_connect" || tab === "symposium_2026" || (tab && folders.folders.some(f => f.id === tab)) ? tab : "linkedin"} me={me} />
       </div>
