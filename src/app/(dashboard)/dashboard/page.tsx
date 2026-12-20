@@ -23,6 +23,7 @@ import { PageHero } from "@/components/ui/PageHero";
 import { NewsletterReviewCard } from "@/components/dashboards/NewsletterReviewCard";
 import { WebsiteHeatmap } from "@/components/dashboards/WebsiteHeatmap";
 import { WordPressStorage } from "@/components/dashboards/WordPressStorage";
+import { SystemHealth } from "@/components/dashboards/SystemHealth";
 import { loadNewsletterDashboardReview } from "@/lib/newsletter/dashboard-review";
 
 interface EnrollmentWithCourse {
@@ -114,10 +115,14 @@ export default async function DashboardPage() {
         <NewsletterReviewCard initial={newsletter} />
         <ShortcutBar userId={userId} />
         {(role === "admin" || role === "superadmin") && !Object.hasOwn(session!.user!, "actingAs") && <>
-          <WordPressStorage />
           <WebsiteHeatmap />
         </>}
         <PageUsageCard userId={userId} team />
+        {(role === "admin" || role === "superadmin") && !Object.hasOwn(session!.user!, "actingAs") &&
+          <div className="grid items-start gap-3 lg:grid-cols-2">
+            <WordPressStorage />
+            <SystemHealth />
+          </div>}
       </div>
     );
   }

@@ -35,25 +35,26 @@ export function WordPressStorage(){
   const info=s&&assessStorage(s,now);
   const level=check?.failed?"Check failed":info?.level??"Checking…";
   const tone=info?.level==="Critical"||check?.failed?"text-red-700 dark:text-red-300":info?.stale||level==="Warning"?"text-amber-800 dark:text-amber-300":level==="Healthy"?"text-emerald-700 dark:text-emerald-300":"text-fg";
-  return <section className="space-y-3 rounded-lg border border-line bg-card p-4 text-sm text-fg sm:p-5" aria-label="WordPress storage">
+  return <section className="min-w-0 space-y-2 rounded-lg border border-line bg-card p-4 text-sm text-fg" aria-label="WordPress storage">
     <header className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="inline-flex items-center gap-2 text-base font-semibold"><HardDrive size={18}/> WordPress storage</h2>
       <strong role="status" className={tone}>{level}{info?.stale&&level!=="Stale"?" · Stale":""}</strong>
     </header>
     {check?.failed&&<p>{s?"Last known reading only.":"No reading available. Check the website monitor connection."}</p>}
-    {s&&info&&<div className="grid gap-5 lg:grid-cols-2">
+    {s&&info&&<div className="space-y-1">
       <div className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><strong className="text-xl">{space(s.availableBytes)} free</strong><span>{info.used}% used · {space(s.totalBytes)} total</span></div>
         <div role="meter" aria-label="Disk usage" aria-valuenow={info.used} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-line">
           <div style={{width:info.used+"%"}} className={"h-full "+(check.failed||info.stale?"bg-gray-500":info.level==="Critical"?"bg-red-600":info.level==="Warning"?"bg-amber-500":"bg-emerald-600")}/>
         </div>
-        <p>Inodes {info.inodes}% used · {info.fit===null?"Backup capacity unknown":"Approx. "+info.fit+" more backups at the latest size"}</p>
-        {!!info.reasons.length&&<strong className={tone}>{info.reasons.join(" · ")}</strong>}
+        <p className={tone}>{info.fit===null?"Backup capacity unknown":"Approx. "+info.fit+" more backups at the latest size"}</p>
       </div>
+      <details><summary className="cursor-pointer text-xs font-semibold">Backup details · {s.archiveCount??"Unknown"} archives</summary>
+      <p>{info.reasons.join(" · ")} · Inodes {info.inodes}% used</p>
       <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 tabular-nums">
         {([["BackWPup",space(s.backwpupBytes)],["Rollback copies",space(s.rollbackBytes)],["Other backups",space(s.otherBackupBytes)],["Archives",s.archiveCount??"Unavailable"],["Latest archive",space(s.newestArchiveBytes)]] as const).map(([label,value])=>
           <div key={label} className="contents"><dt>{label}</dt><dd className="text-right">{value}</dd></div>)}
-      </dl>
+      </dl></details>
     </div>}
     {check&&<p className="text-xs">Checked {date(check.checked)}{s?" · Sampled "+date(s.sampledAt*1000):""}{s?.newestArchiveAt?" · Last archive "+date(s.newestArchiveAt*1000):""}</p>}
   </section>;

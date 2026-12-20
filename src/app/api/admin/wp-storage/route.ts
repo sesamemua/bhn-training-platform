@@ -4,7 +4,7 @@ import {readStorage} from "@/lib/metrics/wp-storage-source";
 
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
-export async function GET(){
+export async function GET(request: Request){
   const headers={"Cache-Control":"private, no-store",Vary:"Cookie","Cross-Origin-Resource-Policy":"same-origin"};
   const denied=()=>Response.json({error:"Forbidden"},{status:403,headers});
   const session=await requireRole("admin").catch(()=>null);
@@ -13,6 +13,10 @@ export async function GET(){
   try{
     const staff=await prisma.user.findUnique({where:{id:user.id},select:{role:true,isActive:true}});
     if(!staff?.isActive||staff.role!==user.role)return denied();
+    if(request && new URL(request.url).searchParams.get("view")==="systems"){
+      const {readSystems}=await import("@/lib/metrics/system-health");
+      return Response.json(await readSystems(prisma),{headers});
+    }
     return Response.json(await readStorage(),{headers});
   }catch{return Response.json({error:"Storage check unavailable"},{status:503,headers})}
 }
