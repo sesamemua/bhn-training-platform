@@ -142,6 +142,28 @@ test("Buffer API sends the saved text and public image only to the verified comp
   }
 });
 
+test("production publishing behind the portal proxy accepts only the canonical browser origin", async () => {
+  const old = process.env.NODE_ENV;
+  try {
+    Object.assign(process.env, { NODE_ENV: "production" });
+    const { route, state } = harness();
+    const send = (origin?: string) => route.POST(new NextRequest("https://127.0.0.1:3003/api/admin/social/publish", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-host": "attacker.test", ...(origin ? { origin } : {}) },
+      body: JSON.stringify({ action: "publish", id: initial.id, expectedVersion: 3 }),
+    }));
+    assert.equal((await send("https://portal.biohubnet.ca")).status, 200);
+    for (const origin of [undefined, "null", "https://attacker.test", "https://portal.biohubnet.ca.attacker.test",
+      "http://portal.biohubnet.ca", "https://127.0.0.1:3003"]) {
+      assert.equal((await send(origin)).status, 403);
+    }
+    assert.equal(state.creates, 1);
+  } finally {
+    if (old === undefined) Reflect.deleteProperty(process.env, "NODE_ENV");
+    else Object.assign(process.env, { NODE_ENV: old });
+  }
+});
+
 test("publishing requires admin, same origin, approval, exact version, connection and LinkedIn length", async () => {
   const { state, route, send } = harness();
   state.authorized = false;

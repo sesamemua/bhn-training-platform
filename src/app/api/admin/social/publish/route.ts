@@ -41,7 +41,9 @@ export async function POST(req: NextRequest) {
   const session = await requireRole("admin").catch(() => null);
   const actorId = (session?.user as { id?: string } | undefined)?.id;
   if (!actorId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  if (req.headers.get("origin") && req.headers.get("origin") !== req.nextUrl.origin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  // In production Next sees the local rollout worker, not the public browser origin.
+  const origin = process.env.NODE_ENV === "production" ? "https://portal.biohubnet.ca" : req.nextUrl.origin;
+  if (req.headers.get("origin") !== origin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const input = Input.safeParse(await req.json().catch(() => null));
   if (!input.success) return NextResponse.json({ error: "Invalid input." }, { status: 400 });
   const dueAt = input.data.action === "schedule" ? input.data.at : undefined;
