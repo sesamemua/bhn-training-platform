@@ -1,6 +1,7 @@
 "use client";
 
 import { calendarBounds } from "@/lib/calendar-input";
+import { PlacementDate } from "./PlacementDate";
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Download, Save, Trash2 } from "lucide-react";
 import { Field, Input, Select, Textarea } from "@/components/ui/Field";
@@ -72,7 +73,14 @@ export function ExperienceForm({
   const stored = record.files.filter((f) => !remove.includes(f.slot));
   const quote = stored.find((file) => file.slot === listingSlot);
   const attached = [...stored.map((f) => f.slot), ...Object.keys(uploads)];
-  const errors = checking ? errorsFor(stream, answers, attached, expansion, attested) : {};
+  const short = stream === "short-term";
+  const selectContrast = short ? "bg-white! text-slate-950! [color-scheme:light] [&>option]:bg-white [&>option]:text-slate-950" : "";
+  const validation = checking || short ? errorsFor(stream, answers, attached, expansion, attested) : {};
+  const errors: Record<string, string> = checking ? validation : {};
+  const dates = groups.flatMap(g => g.fields.filter(f => short && f.type === "date"));
+  for (const { id } of dates) {
+    if (validation[id] && (touched[id] || answers[id]?.length === 10)) errors[id] = validation[id];
+  }
   const capturing =
     !!listingKey(answers) &&
     !!groups.some((g) => g.fields.some((f) => f.id === "listing")) &&
@@ -96,7 +104,8 @@ export function ExperienceForm({
     steps.findIndex((s) => s.title === stepTitle),
   );
   const filled = (f: Question) =>
-    !!f.optional || (f.type === "email" ? !emailIssue(answers[f.id] ?? "") : !!answers[f.id]?.trim());
+    !!f.optional || (short && f.type === "date" ? !validation[f.id] :
+      f.type === "email" ? !emailIssue(answers[f.id] ?? "") : !!answers[f.id]?.trim());
   const idsOf = (step: (typeof steps)[number]) =>
     step.title === "Documents"
       ? slots.map((d) => d.slot)
@@ -118,6 +127,14 @@ export function ExperienceForm({
         setTouched((t) => ({ ...t, ...Object.fromEntries(invalid.map((f) => [f.id, true])) }));
         setStepTitle(steps.find((s) => idsOf(s).includes(invalid[0].id))!.title);
         requestAnimationFrame(() => document.getElementById(invalid[0].id)?.focus());
+        return;
+      }
+      const badDate = dates.find(f => validation[f.id] &&
+        steps.slice(0, destination).some(s => idsOf(s).includes(f.id)));
+      if (badDate) {
+        setTouched(t => ({ ...t, [badDate.id]: true }));
+        setStepTitle(steps.find(s => idsOf(s).includes(badDate.id))!.title);
+        requestAnimationFrame(() => document.getElementById(badDate.id)?.focus());
         return;
       }
     }
@@ -260,13 +277,11 @@ export function ExperienceForm({
           {expires ? draftDeadline(expires) : draftNotice}
         </p>
       )}
-      <p className="text-sm text-muted">
-        {stream === "short-term"
-          ? "Up to one month at another institution. Travel and accommodation are included here, not in a separate application."
-          : stream === "long-term"
+      {!short && <p className="text-sm text-muted">
+        {stream === "long-term"
             ? "Four or six months at another institution. Include a Mobility request here if needed."
             : "For an EXPERIENCE internship. For Knowledge Exchange, request travel and accommodation directly in your exchange application."}
-      </p>
+      </p>}
       <div className="sticky top-0 z-10 mt-5 flex flex-wrap items-center justify-between gap-2 border-y border-line-strong bg-bg bg-linear-to-r from-brand-50 to-transparent px-3 py-2">
         <span className="text-sm font-medium" role="status">
           {message || (record.revision ? "Saved draft" : "New application")}
@@ -299,7 +314,7 @@ export function ExperienceForm({
             />
           </span>
           <Select
-            className="lg:hidden"
+            className={"lg:hidden " + selectContrast}
             aria-label="Application step"
             value={step.title}
             onChange={(e) => go(e.target.value)}
@@ -424,8 +439,13 @@ export function ExperienceForm({
                             </>
                           }
                         >
-                          {f.type === "select" ? (
-                            <Select {...common} value={value} onChange={(e) => change(f.id, e.target.value)}>
+                          {short && f.type === "date" ? (
+                            <PlacementDate {...common} label={f.label} value={value}
+                              start={f.id === "end" ? answers.start : undefined}
+                              onBlur={() => setTouched(t => ({ ...t, [f.id]: true }))}
+                              onDate={date => change(f.id, date)} />
+                          ) : f.type === "select" ? (
+                            <Select {...common} className={"scroll-mt-24 " + selectContrast} value={value} onChange={(e) => change(f.id, e.target.value)}>
                               <option value="">Select</option>
                               {f.options?.map((o) => (
                                 <option key={o}>{o}</option>

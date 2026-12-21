@@ -122,7 +122,7 @@ export function amounts(s: Stream, a: Answers) {
   };
 }
 
-export function sections(s: Stream, a: Answers, expansion: boolean): Section[] {
+export function sections(s: Stream, a: Answers, _expansion: boolean): Section[] {
   const ke = s !== "mobility",
     short = s === "short-term",
     long = s === "long-term";
@@ -141,7 +141,7 @@ export function sections(s: Stream, a: Answers, expansion: boolean): Section[] {
       select(
         "home",
         "Academic institution",
-        INSTITUTIONS.filter((i) => i.tier === "current" || (short && expansion))
+        INSTITUTIONS.filter((i) => short || i.tier === "current")
           .map((i) => i.name)
           .sort(),
       ),

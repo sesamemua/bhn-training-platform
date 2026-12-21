@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Logo } from "@/components/ui/Logo";
+import Image from "next/image";
 import { ExperienceForm } from "@/components/experience/ExperienceForm";
 import { RestrictedDownload } from "@/components/experience/Attestation";
 import { vaultReady, uploadScope } from "@/lib/experience/attestation";
@@ -78,7 +79,7 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
     const { full, placement, ...details } = view;
     return (
       <main className="flat-ui mx-auto max-w-3xl space-y-6 px-5 py-8 text-fg">
-        <Logo />
+        <ApplicationBrand stream={stream} />
         <h1 className="text-2xl font-bold">{titles[stream]}</h1>
         {full && expires && <p className="text-sm font-medium">{draftDeadline(expires)}</p>}
         {full ? (
@@ -100,7 +101,7 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
   }
   return (
     <main className="flat-ui mx-auto min-h-screen w-full max-w-6xl px-5 py-8 text-fg sm:px-10">
-      <Logo />
+      <ApplicationBrand stream={stream} />
       <p className="mb-1 mt-10 text-sm font-semibold text-brand-700">EXPERIENCE</p>
       <h1 className="mb-6 text-3xl font-bold">{titles[stream]}</h1>
       {gate.schedule && allowed && (
@@ -152,4 +153,11 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
       )}
     </main>
   );
+}
+
+function ApplicationBrand({ stream }: { stream: string }) {
+  return stream === "short-term"
+    ? <Image src="/biohubnet-logo.png" alt="BioHubNet" width={222} height={72}
+        className="h-auto w-56 max-w-full rounded bg-white p-2" unoptimized />
+    : <Logo />;
 }
