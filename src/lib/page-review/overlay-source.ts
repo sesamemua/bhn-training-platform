@@ -672,8 +672,8 @@ export function overlaySource(endpoint: string, title: string, accountRequired =
     var comparisonObserver = new ResizeObserver(fitComparison);
     canvases.forEach(function(canvas){ comparisonObserver.observe(canvas); });
     function closeWithEscape(e){ if (e.key === "Escape" && dialog.open) dialog.close(); }
-    window.addEventListener("keydown", closeWithEscape);
-    comparisonCleanup = function(){ window.removeEventListener("keydown", closeWithEscape); window.removeEventListener("message", resizeComparison); comparisonObserver.disconnect(); };
+    dialog.addEventListener("keydown", closeWithEscape);
+    comparisonCleanup = function(){ dialog.removeEventListener("keydown", closeWithEscape); window.removeEventListener("message", resizeComparison); comparisonObserver.disconnect(); };
     dialog.appendChild(grid);
     dialog.addEventListener("close", function(){
       var reopen = root.querySelector(".bhn-rv-compare-open");

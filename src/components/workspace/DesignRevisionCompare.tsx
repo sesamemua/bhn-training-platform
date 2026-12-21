@@ -15,8 +15,10 @@ export function DesignRevisionCompare({ artworkId, versions }: { artworkId: stri
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape") dialog.current?.close();
     };
-    document.addEventListener("keydown", escape);
-    return () => document.removeEventListener("keydown", escape);
+    const panel = dialog.current;
+    panel?.querySelector("input")?.focus({ preventScroll: true });
+    panel?.addEventListener("keydown", escape);
+    return () => panel?.removeEventListener("keydown", escape);
   }, [open]);
   const [selection, setSelection] = useState(versions.slice(-2).map(({ round }) => round));
   const [shown, setShown] = useState(selection);
