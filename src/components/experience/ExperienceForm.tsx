@@ -21,7 +21,7 @@ import {
 } from "@/lib/experience/applications";
 import { emailIssue, errorsFor, nights } from "@/lib/experience/validation";
 import { Funding } from "./ApplicationSummary";
-import { draftDeadline, draftNotice } from "@/lib/experience/draft-policy";
+import { draftInstructions } from "@/lib/experience/draft-policy";
 import { Attestation } from "./Attestation";
 import { listingKey, listingSlot, maxListing, type Capture } from "@/lib/experience/listing";
 import { ListingCapture } from "./ListingCapture";
@@ -274,7 +274,7 @@ export function ExperienceForm({
     <form noValidate onSubmit={(event) => event.preventDefault()} className="pb-8">
       {(expires || record.revision === 0) && (
         <p className="mb-3 text-sm font-medium" aria-live="polite">
-          {expires ? draftDeadline(expires) : draftNotice}
+          {draftInstructions(stream, expires)}
         </p>
       )}
       {!short && <p className="text-sm text-muted">

@@ -52,21 +52,30 @@ test("EXP only: accountless resume, expiry, isolated cleanup, protected records 
   for (const stream of streams) {
     await prisma.platformSetting.create({ data: { key: windowFor(stream)!.key, value: "open" } });
     await issueLink(stream, cycle, email, "Sample", ip, mail);
-    assert.match(messages.get(email)!, /21 days/);
+    const rolling = stream === "short-term";
+    assert.match(messages.get(email)!, rolling ? /28 days/ : /21 days/);
     const { session } = await redeem(link());
     await assert.rejects(redeem(link()), /expired/);
     const saved = await save(stream, session, 0);
     const row = await prisma.experienceApplication.findUniqueOrThrow({ where: { id: saved.id } });
-    assert.equal(+row.draftExpiresAt! - +row.createdAt, draftLifetime);
+    const lifetime = rolling ? 28 * 86400000 : draftLifetime;
+    assert.equal(+row.draftExpiresAt! - +row.createdAt, lifetime);
     await ageLinks();
     await issueLink(stream, cycle, email.toUpperCase(), "Different", ip, mail);
     assert.ok(messages.get(email)!.includes(draftDeadline(row.draftExpiresAt!.toISOString())));
     const next = (await redeem(link())).session;
     await assert.rejects(redeem(link()), /expired/);
+    const expiry = async () => (await prisma.experienceApplication.findUniqueOrThrow({ where: { id: saved.id } })).draftExpiresAt;
+    assert.deepEqual(await expiry(), row.draftExpiresAt);
+    const saving = Date.now();
     const resumed = await save(stream, next, 1);
     assert.equal(resumed.id, row.id);
     assert.equal(resumed.revision, 2);
-    assert.deepEqual(resumed.draftExpiresAt, row.draftExpiresAt);
+    if (rolling) {
+      assert.ok(+resumed.draftExpiresAt! >= saving + lifetime && +resumed.draftExpiresAt! <= Date.now() + lifetime);
+      await assert.rejects(save(stream, next, 1));
+      assert.deepEqual(await expiry(), resumed.draftExpiresAt);
+    } else assert.deepEqual(resumed.draftExpiresAt, row.draftExpiresAt);
     active[stream] = next;
     ids[stream] = row.id;
     await ageLinks();

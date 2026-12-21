@@ -16,7 +16,7 @@ import {
 import { advanceAttestation, readAttestation } from "./attestation";
 import { mailbox, ownerKey, emailOf } from "./mailbox";
 import { intake } from "./intake";
-import { draftExpired, draftLifetime } from "./draft-policy";
+import { draftExpired, draftLifetime, shortDraftLifetime } from "./draft-policy";
 import { cleanAnswers, errorsFor } from "./validation";
 import { listingKey, listingSlot, type Capture } from "./listing";
 import { listingProof } from "./listing-proof";
@@ -234,7 +234,13 @@ export async function persistApplication(stream: Stream, session: string, data: 
             submittedAt: null,
             OR: [{ draftExpiresAt: null }, { draftExpiresAt: { gt: new Date() } }],
           },
-          data: { ...values, revision: { increment: 1 } },
+          data: {
+            ...values,
+            ...(stream === "short-term" && action === "save"
+              ? { draftExpiresAt: new Date(Date.now() + shortDraftLifetime) }
+              : {}),
+            revision: { increment: 1 },
+          },
         });
         if (update.count !== 1) throw new InvalidApplication(conflict, 409);
         if (prior && previousAnswers && requiresAttestation(stream, previousAnswers))
@@ -247,7 +253,8 @@ export async function persistApplication(stream: Stream, session: string, data: 
         const createdAt = new Date();
         id = (
           await tx.experienceApplication.create({
-            data: { ...identity, ...values, createdAt, draftExpiresAt: new Date(+createdAt + draftLifetime) },
+            data: { ...identity, ...values, createdAt,
+              draftExpiresAt: new Date(+createdAt + (stream === "short-term" ? shortDraftLifetime : draftLifetime)) },
           })
         ).id;
       }

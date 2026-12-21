@@ -12,7 +12,7 @@ import { MailboxActions } from "@/components/experience/MailboxActions";
 import { isStream, titles, type Answers } from "@/lib/experience/applications";
 import { intake, testerCookie } from "@/lib/experience/intake";
 import { displayDate } from "@/lib/experience/rounds";
-import { draftDeadline, draftExpired, draftNotice } from "@/lib/experience/draft-policy";
+import { draftDeadline, draftExpired, draftInstructions } from "@/lib/experience/draft-policy";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -132,7 +132,7 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
         </>
       ) : !user ? (
         <>
-          <p className="mb-4 max-w-2xl text-sm">{draftNotice}</p>
+          <p className="mb-4 max-w-2xl text-sm">{draftInstructions(stream)}</p>
           <MailboxActions stream={stream} />
         </>
       ) : (

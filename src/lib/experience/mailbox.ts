@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { sendMail } from "@/lib/mail";
 import { isStream, titles, type Stream } from "./applications";
 import { intake } from "./intake";
-import { draftDeadline, draftExpired, draftNotice } from "./draft-policy";
+import { draftInstructions, draftExpired } from "./draft-policy";
 import { removeExpiredDraft } from "./retention";
 
 export class AccessError extends Error {
@@ -144,7 +144,7 @@ export async function issueLink(
       },
     });
     if (scope !== "applicant" || app?.submittedAt) return "";
-    return app?.draftExpiresAt ? draftDeadline(app.draftExpiresAt.toISOString()) : !app ? draftNotice : "";
+    return app && !app.draftExpiresAt ? "" : draftInstructions(s, app?.draftExpiresAt?.toISOString());
   });
   const task =
     scope === "applicant" ? "Start or resume your application" : "Review and countersign a placement";
