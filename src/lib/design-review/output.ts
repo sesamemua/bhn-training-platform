@@ -35,7 +35,7 @@ async function originalPdf(key: string) {
   }
 }
 
-async function pageImage(page: Page) {
+export async function pageImage(page: Page) {
   // Only access the stored design object, never fetch a URL provided by the client.
   if (!r2 || !/^design-review\/[a-zA-Z0-9_-]+\.(?:jpe?g|png|webp)$/i.test(page.key)
     || r2KeyFromPublicUrl(page.url) !== page.key) throw new Error("Invalid review page");

@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { ChevronDown, Loader2, MessageSquare } from "lucide-react";
 import { reviewSocialGraphic } from "@/lib/social/graphic-review";
 import { DesignArtworkView, type ArtworkViewData } from "./DesignArtworkView";
+import { DesignRevisionCompare } from "./DesignRevisionCompare";
 
 export function SocialGraphicReview({ postId, assetUrl, label, artwork, me }: {
   postId: string; assetUrl: string; label: string;
@@ -49,6 +50,8 @@ export function SocialGraphicReview({ postId, assetUrl, label, artwork, me }: {
   return (
     <div className="px-1 py-2 text-[13px]">
       {refresh > 0 && <RefreshPage key={refresh} />}
+      {artwork && !!artwork.versions?.length && <DesignRevisionCompare key={artwork.id + ":" + artwork.round} artworkId={artwork.id}
+        versions={[...artwork.versions, { round: artwork.round, pages: artwork.pages }]} />}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         {artwork ? (
           <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}

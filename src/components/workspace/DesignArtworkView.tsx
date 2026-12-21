@@ -170,6 +170,7 @@ export function DesignArtworkView({ artwork, me, approver, embedded = false, ful
   return (
     <div data-design-review-layout data-embedded={embedded ? "true" : "false"} className={embedded ? "flex flex-col gap-3" : "grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_20rem]"}>
       <div data-design-review-artwork className="min-w-0">
+        {!embedded && versions.length > 1 && <DesignRevisionCompare key={artwork.round} artworkId={artwork.id} versions={versions} />}
         <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px] text-muted">
           {archivedView ? <><span className="font-semibold text-fg">Viewing Round {archivedView.round}</span>
             <button type="button" onClick={() => { setViewRound(null); setOpenId(null); }} className="rounded-md border border-line px-2 py-1 font-semibold">Back to current artwork</button></> : locked
@@ -374,7 +375,6 @@ export function DesignArtworkView({ artwork, me, approver, embedded = false, ful
               </ConfirmPopover>
           </div>
           <div className="mt-2 space-y-2">
-            {versions.length > 1 && <DesignRevisionCompare key={artwork.round} artworkId={artwork.id} versions={versions} />}
             <ReviewGroupInvite key={artwork.round} disabled={locked} send={(ids) => sendDesignReviewGroup(artwork.id, artwork.round, ids)} />
             <ReviewSentHistory load={() => designReviewSentHistory(artwork.id)} />
           </div>

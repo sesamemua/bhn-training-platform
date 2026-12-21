@@ -50,6 +50,9 @@ async function main() {
     await page.getByRole("button", { name: "Before / after comparison" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(page.frameLocator('iframe[title="Before · Round 1"]').locator("mark").filter({ hasText: "Original" })).toBeVisible();
+    await page.getByLabel("Highlight changes").uncheck();
+    await expect(page.frameLocator('iframe[title="Before · Round 1"]').locator("body")).toContainText("Original");
+    await expect(page.frameLocator('iframe[title="Before · Round 1"]').locator("mark")).toHaveCount(0);
     await page.getByRole("button", { name: /close/i }).click();
     await page.getByRole("link", { name: "Open post editor" }).click();
     assert.match(page.url(), /#editor$/);
@@ -121,6 +124,10 @@ async function main() {
     const bundle = await build({
       stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
         import {createRoot} from "react-dom/client";
+        import {SocialPostEditor} from "./src/components/workspace/SocialPostEditor";
+        createRoot(document.body.appendChild(document.createElement("div"))).render(<SocialPostEditor
+          label="Test" post={{id:"sample",body:"Current copy",trackChanges:true,status:"draft",editVersion:3}}
+          onSaved={()=>{}} onDraftState={()=>{}}/>);
         import {DesignArtworkView} from "./src/components/workspace/DesignArtworkView";
         const page = (round) => ({url:"/asset-"+round+".png",key:"design-review/"+round+".png",w:560,h:320});
         createRoot(document.getElementById("root")).render(<DesignArtworkView fullPage me={{id:"author", name:"Author", admin:true}}
@@ -141,13 +148,33 @@ async function main() {
     await page.route(root + "/design", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: '<!doctype html><div id="root"></div><script src="/design.js"></script>' }));
     await page.route(root + "/design.js", (route) => route.fulfill({ contentType: "application/javascript", body: bundle.outputFiles[0].text }));
     await page.route(root + "/asset-*.png", (route) => route.fulfill({ status: 204 }));
+    await page.route("**/fixture/changes?*", route => route.fulfill({ json: [[20,30,40]] }));
+    await page.route("**/posts/sample/history", route => route.fulfill({ json: {changes:[
+      {id:"two",version:3,author:"A",before:"Previous copy",after:"Current copy"},
+      {id:"one",version:2,author:"B",before:"First copy",after:"Previous copy"}
+    ]} }));
     await page.goto(root + "/design");
+    await page.getByRole("button", { name: "Compare copy" }).click();
+    const drafts = page.getByRole("region", { name: "Draft comparison" });
+    await expect(drafts.locator("del")).toHaveText("Previous");
+    await expect(drafts.locator("ins")).toHaveText("Current");
+    await drafts.getByRole("combobox").selectOption("one");
+    await expect(drafts.locator("del")).toHaveText("First");
+    await page.getByLabel("Highlight changes").uncheck();
+    await expect(drafts.locator("del,ins")).toHaveCount(0);
+    await page.getByRole("button", { name: "Compare copy" }).click();
     const dialog = page.getByRole("dialog", { name: "Artwork comparison" });
     const openArtworkCompare = page.getByRole("button", { name: "Before / after comparison", exact: true });
     await expect(openArtworkCompare).toBeVisible();
     await expect(dialog).toBeHidden();
     await openArtworkCompare.click();
     await expect(dialog).toBeVisible();
+    expect(await dialog.evaluate(el => el.matches(":modal"))).toBe(false);
+    await expect(dialog.getByRole("heading", {name:/Previous draft/})).toHaveCount(1);
+    await expect(dialog.getByRole("heading", {name:/Current draft/})).toHaveCount(1);
+    await expect(dialog.locator('svg[aria-label$="changed areas"] path')).toHaveCount(2);
+    await dialog.getByLabel("Highlight changes").uncheck();
+    await expect(dialog.locator('svg[aria-label$="changed areas"]')).toHaveCount(0);
     await dialog.getByLabel("Round 1", { exact: true }).check();
     await dialog.getByLabel("Round 2", { exact: true }).check();
     await dialog.getByRole("button", { name: "Compare selected rounds" }).click();

@@ -58,6 +58,9 @@ export function SocialPostEditor({ post, label, onSaved, onDraftState, taggable 
 }) {
   const [value, setValue] = useState(post.body);
   const [tracking, setTracking] = useState(post.trackChanges);
+  const [comparing, setComparing] = useState(false);
+  const [highlight, setHighlight] = useState(true);
+  const [baseline, setBaseline] = useState("");
   const [state, setState] = useState<"saved" | "pending" | "saving" | "error">("saved");
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<SavedSocialText | null>(null);
@@ -149,7 +152,7 @@ export function SocialPostEditor({ post, label, onSaved, onDraftState, taggable 
   }, [state]);
 
   useEffect(() => {
-    if (!historyOpen && !showChanges) return;
+    if (!historyOpen && !showChanges && !comparing) return;
     let active = true;
     const bodyAtLoad = saved.current.body;
     fetch(`/api/admin/social/posts/${post.id}/history`, { cache: "no-store" })
@@ -166,7 +169,7 @@ export function SocialPostEditor({ post, label, onSaved, onDraftState, taggable 
       .catch((e) => { if (active) setHistoryError(e instanceof Error ? e.message : "Couldn't load changes."); })
       .finally(() => { if (active) setHistoryLoading(false); });
     return () => { active = false; };
-  }, [historyOpen, showChanges, post.id]);
+  }, [historyOpen, showChanges, comparing, post.id]);
 
   function changeText(body: string) {
     latest.current.body = body; setValue(body);
@@ -185,7 +188,35 @@ export function SocialPostEditor({ post, label, onSaved, onDraftState, taggable 
     } else { void save(); }
   }
 
+  const previous = changes.find(c => c.id === baseline) ?? changes.find(c => c.after === value) ?? changes[0];
+  const parts = comparing && previous ? diffWordsWithSpace(previous.before, value) : [];
   return <div>
+    <div className="mb-2 flex flex-wrap items-center gap-3 text-sm">
+      <button type="button" className="rounded-md border border-line px-3 py-2 font-semibold" aria-expanded={comparing}
+        onClick={() => {
+          if (!comparing) { setHistoryLoading(true); setHistoryError(null); setBaseline(""); }
+          setComparing(!comparing);
+        }}>Compare copy</button>
+      {comparing && <label className="flex items-center gap-2"><input type="checkbox" checked={highlight} onChange={e => setHighlight(e.target.checked)}/>Highlight changes</label>}
+    </div>
+    {comparing && <section aria-label="Draft comparison" className="mb-4">
+      {historyLoading ? <p role="status">Loading edits…</p> : historyError ? <p role="alert">{historyError}</p> : !previous ? <p>No tracked changes yet.</p> : <>
+        <select className="mb-3 w-full rounded border border-line bg-card p-2 text-sm" aria-label="Compare with text before edit"
+          value={previous.id} onChange={e => setBaseline(e.target.value)}>
+          {changes.map(c => <option key={c.id} value={c.id}>Before edit {c.version} · {c.author} · {new Date(c.at).toLocaleString()}</option>)}
+        </select>
+        <div className="grid grid-cols-2 gap-3">
+          {["Previous draft", "Current draft"].map((title,i) => <div key={title} className="min-w-0">
+            <h3 className="mb-2 text-2xl font-extrabold">{title}</h3>
+            <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{parts.map((p,j) => {
+              if (i ? p.removed : p.added) return null;
+              if (!highlight || !(p.added || p.removed)) return p.value;
+              return i ? <ins key={j} className="bg-green-100 text-green-950">{p.value}</ins> : <del key={j} className="bg-rose-100 text-rose-950">{p.value}</del>;
+            })}</p>
+          </div>)}
+        </div>
+      </>}
+    </section>}
     {!readOnly && !!options?.length && <CopyOptions options={options} value={value}
       locked={!!conflict || state !== "saved"} onChoose={body => { changeText(body); void save(); }} />}
     {showChanges ? <SocialMarkedText value={value} before={markupBase} label={label} readOnly={readOnly} onChange={changeText} onBlur={() => { void save(); }} /> : <textarea

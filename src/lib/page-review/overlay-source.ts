@@ -503,10 +503,16 @@ export function overlaySource(endpoint: string, title: string, accountRequired =
 
   ${comparisonSource()}
 
-  function openComparison() {
+  function openComparison(showChanges) {
     if (!state.comparison) return;
-    if (comparisonDialog) { comparisonDialog.showModal(); return; }
+    if (comparisonDialog) {
+      if (comparisonDialog.open) comparisonDialog.close();
+      else { comparisonDialog.show(); comparisonDialog.scrollIntoView({block:"start"}); }
+      return;
+    }
     var dialog = make("dialog");
+    dialog.dataset.bhnReviewUi = "true";
+    dialog.style.cssText = "position:relative;inset:auto;max-width:100%;scroll-margin-top:70px;height:min(82dvh,1200px);";
     comparisonDialog = dialog;
     dialog.id = ID + "-compare";
     dialog.setAttribute("aria-labelledby", ID + "-compare-title");
@@ -514,6 +520,15 @@ export function overlaySource(endpoint: string, title: string, accountRequired =
     var title = make("h2", "", savedVersionLabel(state.review.round) + " · Before / after");
     title.id = ID + "-compare-title";
     head.appendChild(title);
+    var highlight = make("input");
+    highlight.type = "checkbox"; highlight.checked = showChanges !== false;
+    var toggle = make("label"); toggle.append(highlight, " Highlight changes");
+    head.appendChild(toggle);
+    highlight.onchange = function(){
+      if (comparisonCleanup) comparisonCleanup();
+      dialog.remove(); comparisonDialog = null; comparisonCleanup = null;
+      openComparison(highlight.checked);
+    };
     head.appendChild(addButton("Close comparison", "", function(){ dialog.close(); }));
     dialog.appendChild(head);
     var controls = make("form", "bhn-rv-compare-controls");
@@ -556,14 +571,14 @@ export function overlaySource(endpoint: string, title: string, accountRequired =
         state.comparison = data.comparison;
         if (comparisonCleanup) comparisonCleanup();
         dialog.remove(); comparisonDialog = null; comparisonCleanup = null;
-        openComparison();
+        openComparison(highlight.checked);
       } catch (error) { notice.textContent = error.message; picker.disabled = false; updatePicker(); }
     });
     dialog.appendChild(controls);
     var legend = make("div", "bhn-rv-compare-legend");
     legend.appendChild(make("span", "bhn-rv-diff-removed", "− Removed between first and last selected round"));
     legend.appendChild(make("span", "bhn-rv-diff-added", "+ Added since first selected round"));
-    dialog.appendChild(legend);
+    if (highlight.checked) dialog.appendChild(legend);
     var grid = make("div", "bhn-rv-compare-grid");
     grid.setAttribute("tabindex", "0");
     grid.setAttribute("role", "region");
@@ -571,6 +586,7 @@ export function overlaySource(endpoint: string, title: string, accountRequired =
     grid.style.gridTemplateColumns = "repeat(" + selectedVersions.length + ",minmax(0,1fr))";
     if (reportCommentEndpoint) grid.style.setProperty("grid-template-columns", "repeat(" + selectedVersions.length + ",minmax(270px,1fr))", "important");
     var versions = selectedVersions.map(function(version, index){
+      if (!highlight.checked) return comparisonDocuments(version.html, version.html)[0];
       return index === 0 ? comparisonDocuments(version.html, selectedVersions[selectedVersions.length - 1].html)[0] : comparisonDocuments(selectedVersions[0].html, version.html)[1];
     });
     var frames = [];
@@ -607,7 +623,11 @@ export function overlaySource(endpoint: string, title: string, accountRequired =
     selectedVersions.forEach(function(version, index){
       var label = (index === 0 ? "Before" : "After") + " · " + savedVersionLabel(version.round);
       var pane = make("section");
-      pane.appendChild(make("h3", "", label));
+      var heading = make("h3", "", version.round === state.review.round ? "Current draft" : version.round === state.review.round - 1 ? "Previous draft" : "Earlier draft");
+      heading.style.cssText = "font:800 26px/1.15 system-ui;color:#102e42";
+      var sub = make("small", "", savedVersionLabel(version.round));
+      sub.style.cssText = "display:block;font:600 13px/1.6 system-ui";
+      heading.appendChild(sub); pane.appendChild(heading);
       var frame = make("iframe");
       frame.title = label;
       // Opaque origin; CSP permits only our sizing bridge, never newsletter scripts.
@@ -651,14 +671,17 @@ export function overlaySource(endpoint: string, title: string, accountRequired =
     window.addEventListener("message", resizeComparison);
     var comparisonObserver = new ResizeObserver(fitComparison);
     canvases.forEach(function(canvas){ comparisonObserver.observe(canvas); });
-    comparisonCleanup = function(){ window.removeEventListener("message", resizeComparison); comparisonObserver.disconnect(); };
+    function closeWithEscape(e){ if (e.key === "Escape" && dialog.open) dialog.close(); }
+    window.addEventListener("keydown", closeWithEscape);
+    comparisonCleanup = function(){ window.removeEventListener("keydown", closeWithEscape); window.removeEventListener("message", resizeComparison); comparisonObserver.disconnect(); };
     dialog.appendChild(grid);
     dialog.addEventListener("close", function(){
       var reopen = root.querySelector(".bhn-rv-compare-open");
       if (reopen) reopen.focus();
     });
-    document.body.appendChild(dialog);
-    dialog.showModal();
+    document.body.prepend(dialog);
+    dialog.show();
+    dialog.scrollIntoView({block:"start"});
   }
 
   async function loadComparison() {
@@ -1192,10 +1215,12 @@ export function overlaySource(endpoint: string, title: string, accountRequired =
 
       }
       if ((!state.pickingElement || contextualReview) && (state.comparison || state.comparisonError)) {
-        (contextualReview?commonTools:body).appendChild(addButton(state.comparisonError || "Before / after comparison", "bhn-rv-btn bhn-rv-compare-open", function(){
+        var compareButton = addButton(state.comparisonError || "Compare", "bhn-rv-btn bhn-rv-compare-open", function(){
           if (state.comparisonError) { state.comparisonRound = null; loadComparison(); }
           else openComparison();
-        }));
+        });
+        if (!state.comparisonError) compareButton.setAttribute("aria-label","Before / after comparison");
+        (contextualReview?commonTools:body).prepend(compareButton);
       }
       if(commonTools.childNodes.length){commonTools.setAttribute("role","group");commonTools.setAttribute("aria-label","Review controls");body.appendChild(commonTools);}
       if (!state.pickingElement || contextualReview) {
