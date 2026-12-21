@@ -424,6 +424,9 @@
     "src/app/api/workspace/code-review/route.ts": {
       "workflow": "paste"
     },
+    "src/app/api/workspace/design-review/[id]/changes/route.ts": {
+      "workflow": "design"
+    },
     "src/app/api/workspace/design-review/[id]/output/route.ts": {
       "workflow": "design"
     },
