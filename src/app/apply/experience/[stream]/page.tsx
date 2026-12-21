@@ -103,12 +103,6 @@ export default async function ExperienceApplyPage({ params }: { params: Promise<
       <Logo />
       <p className="mb-1 mt-10 text-sm font-semibold text-brand-700">EXPERIENCE</p>
       <h1 className="mb-6 text-3xl font-bold">{titles[stream]}</h1>
-      {allowed && !gate.listed && (
-        <p className="mb-4 border-y border-amber-300 bg-linear-to-r from-amber-50 to-transparent px-3 py-2 text-sm text-amber-950">
-          Staff testing. This application is closed to the public; it is a real application, so staff can mark
-          it as a test on the dashboard.
-        </p>
-      )}
       {gate.schedule && allowed && (
         <p className="mb-4 text-sm font-medium">
           Round {gate.schedule.round} · {displayDate(gate.schedule.startsAt)} to{" "}
