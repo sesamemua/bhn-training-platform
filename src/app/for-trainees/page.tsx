@@ -13,7 +13,9 @@ import { isRegistrationOpen } from "@/lib/auth/registration";
 export const dynamic = "force-dynamic";
 
 export default async function ForTraineesPage() {
-  const [courseCount, postingCount, employerCount, certCount] = await Promise.all([
+  // No courses on this deployment: say what is here, and skip the numbers.
+  const coursesGone = isPausedPath("/courses");
+  const [courseCount, postingCount, employerCount, certCount] = coursesGone ? [0, 0, 0, 0] : await Promise.all([
     prisma.course.count({ where: { status: "published" } }).catch(() => 0),
     prisma.internshipPosting.count({ where: { status: "active" } }).catch(() => 0),
     prisma.user.count({ where: { role: "employer", isActive: true, accountKind: "real" } }).catch(() => 0),
@@ -55,10 +57,13 @@ export default async function ForTraineesPage() {
             <GraduationCap size={12} /> BHN Portal · For trainees
           </p>
           <h1 className="text-5xl md:text-6xl font-bold tracking-tight leading-[1.05] mt-3 max-w-3xl">
-            Train for the job. <span className="gradient-text">See it land.</span>
+            {coursesGone ? <>Events and funding. <span className="gradient-text">In one place.</span></>
+              : <>Train for the job. <span className="gradient-text">See it land.</span></>}
           </h1>
           <p className="mt-6 text-white/90 leading-relaxed max-w-2xl text-lg">
-            BHN Portal builds your skill profile as you learn. Take a course, complete a pathway — your verified skills connect you to internships and roles where they actually count.
+            {coursesGone
+              ? "BHN Portal is where trainees sign up for BioHubNet events and apply for EQUIP funding: VentureConnect, VentureLift and the Innovation Fellowship."
+              : "BHN Portal builds your skill profile as you learn. Take a course, complete a pathway — your verified skills connect you to internships and roles where they actually count."}
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <Link
@@ -68,23 +73,26 @@ export default async function ForTraineesPage() {
               {registrationOpen ? "Sign up free" : "Request access"} <ArrowRight size={14} />
             </Link>
             <Link
-              href="#how"
+              href={coursesGone ? "/events" : "#how"}
               className="inline-flex items-center gap-2 bg-white/10 backdrop-blur border border-white/25 text-white hover:bg-white/20 text-sm font-semibold px-6 py-3 organic-card-alt"
             >
-              How it works
+              {coursesGone ? "See events" : "How it works"}
             </Link>
           </div>
 
+          {!coursesGone && (
           <div className="mt-12 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-3xl">
             <Pulse label="Published courses" value={courseCount} />
             <Pulse label="Active postings" value={postingCount} />
             <Pulse label="Employer partners" value={employerCount} />
             <Pulse label="Certificates issued" value={certCount} />
           </div>
+          )}
         </div>
         <div className="curve-down" />
       </section>
 
+      {!coursesGone && (<>
       {/* How it works */}
       <section id="how" className="max-w-7xl mx-auto px-6 py-20">
         <div className="text-center max-w-2xl mx-auto mb-12">
@@ -143,15 +151,18 @@ export default async function ForTraineesPage() {
           </div>
         </div>
       </section>
+      </>)}
 
       {/* CTA */}
       <section className="max-w-3xl mx-auto px-6 py-20 text-center">
         {registrationOpen ? (
           <>
             <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-brand-700">Free to start</p>
-            <h2 className="text-3xl md:text-4xl font-bold text-fg mt-2">Ready to train for the role you want?</h2>
+            <h2 className="text-3xl md:text-4xl font-bold text-fg mt-2">{coursesGone ? "Create your account" : "Ready to train for the role you want?"}</h2>
             <p className="mt-3 text-muted leading-relaxed max-w-xl mx-auto">
-              200 BHN credits to begin. Browse the catalog, build your skill profile, get matched to internships from real industry partners.
+              {coursesGone
+                ? "One account for events, funding and applications."
+                : "200 BHN credits to begin. Browse the catalog, build your skill profile, get matched to internships from real industry partners."}
             </p>
           </>
         ) : (

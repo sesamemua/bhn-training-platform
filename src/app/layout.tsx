@@ -24,11 +24,11 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "BHN Portal",
   description:
-    "BioHubNet's training, internship-matching, and venture-funding platform for the next generation of life-science talent.",
+    "BioHubNet's portal for events, funding and program applications.",
   openGraph: {
     title: "BioHubNet — Transformative Talent Development",
     description:
-      "Training pathways, internship matching, and EQUIP micro-grants for biotech trainees, postdocs, and the partner labs that hire them.",
+      "Events, EQUIP funding and program applications for biomanufacturing trainees, postdocs and partner labs.",
     siteName: "BioHubNet",
     type: "website",
     // Auto-discovered from src/app/opengraph-image.tsx. Listing it
@@ -51,7 +51,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "BioHubNet — Transformative Talent Development",
     description:
-      "Training pathways, internship matching, and EQUIP micro-grants for biotech trainees, postdocs, and the partner labs that hire them.",
+      "Events, EQUIP funding and program applications for biomanufacturing trainees, postdocs and partner labs.",
   },
 };
 

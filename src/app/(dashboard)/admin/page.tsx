@@ -58,6 +58,8 @@ export default async function AdminPage() {
     totalEnrollments > 0 ? Math.round((completedEnrollments / totalEnrollments) * 100) : 0;
   const totalCredits = totalCreditsGranted._sum.credits ?? 0;
 
+  const hasCourses = !isPausedPath("/courses");
+
   return (
     <div className="space-y-8">
       <div>
@@ -66,14 +68,18 @@ export default async function AdminPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+      <div className={cn("grid grid-cols-2 gap-4", hasCourses && "lg:grid-cols-3 xl:grid-cols-6")}>
         {[
-          { label: "Total Users", value: totalUsers, sub: `${activeUsers} active`, icon: Users, color: "blue" },
+          { label: "Total Users", value: totalUsers, sub: hasCourses ? `${activeUsers} active` : undefined, icon: Users, color: "blue" },
+          ...(hasCourses ? [
           { label: "Published Courses", value: publishedCourses, icon: BookOpen, color: "green" },
           { label: "Total Enrollments", value: totalEnrollments, icon: ClipboardList, color: "indigo" },
           { label: "Completion Rate", value: `${completionRate}%`, sub: `${completedEnrollments} completed`, icon: TrendingUp, color: "amber" },
           { label: "Certificates", value: totalCerts, icon: Award, color: "purple" },
           { label: "Credits in Circulation", value: totalCredits.toLocaleString(), icon: Coins, color: "orange" },
+          ] : [
+            { label: "Active Users", value: activeUsers, icon: TrendingUp, color: "green" },
+          ]),
         ].map((stat) => {
           const Icon = stat.icon;
           const colors: Record<string, string> = {
@@ -119,8 +125,9 @@ export default async function AdminPage() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className={cn("grid grid-cols-1 gap-6", hasCourses && "lg:grid-cols-2")}>
         {/* Recent Enrollments */}
+        {hasCourses && (
         <div className="bg-card rounded-xl border border-line overflow-hidden">
           <div className="px-5 py-4 border-b border-line flex items-center justify-between">
             <h2 className="font-semibold text-fg">Recent Enrollments</h2>
@@ -147,6 +154,7 @@ export default async function AdminPage() {
             ))}
           </div>
         </div>
+        )}
 
         {/* New Users */}
         <div className="bg-card rounded-xl border border-line overflow-hidden">
@@ -173,7 +181,7 @@ export default async function AdminPage() {
                     {u.role}
                   </span>
                   <p className="text-xs text-subtle mt-1">
-                    {u.credits.toLocaleString()} credits
+                    {hasCourses ? `${u.credits.toLocaleString()} credits` : `Joined ${new Date(u.createdAt).toLocaleDateString()}`}
                   </p>
                 </div>
               </div>

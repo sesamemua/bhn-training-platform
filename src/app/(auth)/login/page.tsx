@@ -14,6 +14,7 @@ import { ThemeCycler } from "@/components/ui/ThemePicker";
 import { LoginAmbientMenu } from "@/components/branding/LoginAmbientMenu";
 import { useRegistrationOpen } from "@/components/auth/RegistrationStatus";
 import { inviteTokenFromPath } from "@/lib/auth/invite-path";
+import { isPausedPath } from "@/lib/deploy/paused";
 import {
   campaignAttributionFromSearchParams,
   campaignAuthUrl,
@@ -365,8 +366,9 @@ function LoginPageInner() {
           </span>
         </h1>
         <p className="mt-4 text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
-          BioHubNet is amplifying. New pathways, fresh internship rounds, and a cohort
-          that keeps growing.{" "}
+          {isPausedPath("/courses")
+            ? "BioHubNet is amplifying. Events, EQUIP funding and program applications, all in one place."
+            : "BioHubNet is amplifying. New pathways, fresh internship rounds, and a cohort that keeps growing."}{" "}
           {registrationOpen
             ? "Sign in to watch the lights come on — or pull up a pipette and join the next round."
             : "Sign in to watch the lights come on — new seats are by invitation for now."}{" "}
@@ -408,17 +410,23 @@ function LoginPageInner() {
             {registrationOpen ? (
               <>
                 <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white leading-tight">
-                  Start training{" "}
+                  {isPausedPath("/courses") ? "Get started" : "Start training"}{" "}
                   <span className="font-serif italic font-normal text-white/85">with us</span>
                 </h2>
 
                 <p className="mt-4 text-sm text-slate-300 leading-relaxed">
-                  Free to start.{" "}
-                  <span className="inline-flex items-center gap-1 text-white font-semibold">
-                    <Coins size={11} aria-hidden className="text-amber-300" /> 200 BHN credits
-                  </span>{" "}
-                  on the house — most courses cost 50–200, with 4,800 more available
-                  after admin review.
+                  {isPausedPath("/courses") ? (
+                    "One free account for events, funding and applications."
+                  ) : (
+                    <>
+                      Free to start.{" "}
+                      <span className="inline-flex items-center gap-1 text-white font-semibold">
+                        <Coins size={11} aria-hidden className="text-amber-300" /> 200 BHN credits
+                      </span>{" "}
+                      on the house — most courses cost 50–200, with 4,800 more available
+                      after admin review.
+                    </>
+                  )}
                 </p>
               </>
             ) : inviteSignup ? (
@@ -448,9 +456,15 @@ function LoginPageInner() {
             )}
 
             <ul className="mt-6 space-y-3 border-t border-white/10 pt-5">
-              <Bullet icon={GraduationCap}>Industry-led training across biomanufacturing, regulatory, and analytical tracks</Bullet>
-              <Bullet icon={Layers}>Pathways stack courses into focused career tracks (MSL, entrepreneurship, more)</Bullet>
-              <Bullet icon={Briefcase}>Internship + full-time matching with vetted employer partners</Bullet>
+              {isPausedPath("/courses") ? (
+                <Bullet icon={GraduationCap}>Events: the Annual Symposium, Training Week and industry sessions</Bullet>
+              ) : (
+                <>
+                  <Bullet icon={GraduationCap}>Industry-led training across biomanufacturing, regulatory, and analytical tracks</Bullet>
+                  <Bullet icon={Layers}>Pathways stack courses into focused career tracks (MSL, entrepreneurship, more)</Bullet>
+                  <Bullet icon={Briefcase}>Internship + full-time matching with vetted employer partners</Bullet>
+                </>
+              )}
               <Bullet icon={Rocket}>EQUIP funding — VentureConnect + VentureLift micro-grants for innovators, up to $25K</Bullet>
             </ul>
 

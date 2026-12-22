@@ -9,6 +9,7 @@ import { Field, Input, Textarea, Select } from "@/components/ui/Field";
 import { Badge } from "@/components/ui/Badge";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { LOCALES, type LocaleId } from "@/lib/i18n/dictionaries";
+import { isPausedPath } from "@/lib/deploy/paused";
 import { useConsent } from "@/components/consent/ConsentProvider";
 import { DemoFiller } from "@/components/demo/DemoFiller";
 import { TRAINEE_PROFILE_PRESETS } from "@/lib/demo/presets";
@@ -39,8 +40,8 @@ interface RoleReq {
 }
 
 const ROLE_TARGETS: { id: string; label: string; description: string }[] = [
-  { id: "evaluating", label: "Evaluating",  description: "Trial-tier learner with extended access" },
-  { id: "instructor", label: "Instructor", description: "Author courses, modules, and assessments" },
+  { id: "evaluating", label: "Evaluating",  description: "Trial account with extended access" },
+  { id: "instructor", label: "Instructor", description: isPausedPath("/courses") ? "Staff access without admin tools" : "Author courses, modules, and assessments" },
   { id: "admin",      label: "Admin",      description: "Full platform administration (superadmin approval required)" },
 ];
 
@@ -170,7 +171,7 @@ export function ProfileClient({ user, latestRoleRequest }: {
           </div>
           <p className="text-sm text-muted truncate">{user.email}</p>
           <p className="text-xs text-subtle mt-1">
-            {user.credits.toLocaleString()} credits · joined {new Date(user.createdAt).toLocaleDateString()}
+            {!isPausedPath("/credits") && `${user.credits.toLocaleString()} credits · `}joined {new Date(user.createdAt).toLocaleDateString()}
           </p>
         </div>
       </Card>

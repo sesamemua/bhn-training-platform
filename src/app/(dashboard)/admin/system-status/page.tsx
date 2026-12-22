@@ -1,3 +1,4 @@
+import { isPausedPath } from "@/lib/deploy/paused";
 import {
   ShieldCheck, Database, Activity, AlertTriangle, CheckCircle2, KeyRound,
   Users, Sparkles, Clock, GitCommit, Cpu, ServerCrash, UserCog, Building2,
@@ -35,6 +36,7 @@ export default async function SystemStatusPage() {
     dbOk = false;
   }
 
+  const coursesGone = isPausedPath("/courses");
   // -- Core counts in parallel ----------------------------------------
   const [
     userCount, activeUserCount, deactivatedCount, inactive90dCount,
@@ -146,8 +148,8 @@ export default async function SystemStatusPage() {
 
   const tables: RowCount[] = [
     { table: "User",                count: userCount },
-    { table: "Course",              count: courseCount },
-    { table: "Enrollment",          count: enrollCount },
+    ...(coursesGone ? [] : [{ table: "Course",              count: courseCount }]),
+    ...(coursesGone ? [] : [{ table: "Enrollment",          count: enrollCount }]),
     { table: "AIInteraction",       count: aiTotal },
     { table: "AuditLog",            count: auditTotal },
     { table: "EventFormSubmission", count: submissionCount },

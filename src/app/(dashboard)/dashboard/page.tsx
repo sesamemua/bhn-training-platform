@@ -796,10 +796,9 @@ export default async function DashboardPage() {
           <SectionEyebrow tone="brand">A note from the team</SectionEyebrow>
           <p className="mt-3 font-serif italic text-base sm:text-lg text-fg leading-relaxed">
             Welcome, <span className="not-italic font-bold">{firstName}</span>. We hope
-            BHN does what we built it for — keeps the next move within reach. We hope a
-            course re-frames something you thought you knew, a placement that opens a
-            door, a funding round that gets your idea moving, and a few people whose
-            company you&apos;d keep beyond the platform.{" "}
+            BHN does what we built it for — keeps the next move within reach. {trainingPaused
+              ? "We hope an event re-frames something you thought you knew, a funding round gets your idea moving, and you meet a few people whose company you'd keep beyond the platform."
+              : "We hope a course re-frames something you thought you knew, a placement that opens a door, a funding round that gets your idea moving, and a few people whose company you'd keep beyond the platform."}{" "}
             <span className="not-italic font-bold">We&apos;re rooting for you.</span>
           </p>
           <div className="mt-4 flex items-center gap-2.5">
@@ -982,7 +981,7 @@ export default async function DashboardPage() {
 
       {/* Recent activity — small ledger of latest course sessions.
           Optional, drops out when nothing's logged yet. */}
-      {recentActivity.length > 0 && (
+      {!trainingPaused && recentActivity.length > 0 && (
         <section className="border-t border-line py-4 sm:py-6 px-5 sm:px-8">
           <SectionEyebrow>Recent</SectionEyebrow>
           <ul className="mt-3 divide-y divide-line border-y border-line">
@@ -1017,7 +1016,7 @@ export default async function DashboardPage() {
       >
         <SectionEyebrow>For you</SectionEyebrow>
         <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-6">
-          <CreditUsageScoreboard userId={userId} />
+          {!creditsPaused && <CreditUsageScoreboard userId={userId} />}
           <LatestNewsCard role={role} />
           <div className="lg:col-span-2"><PageUsageCard userId={userId} /></div>
         </div>

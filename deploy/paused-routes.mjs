@@ -98,6 +98,10 @@ export const PAUSED_ROUTE_FOLDERS = Object.freeze([
   "src/app/(dashboard)/admin/cover-art",
   "src/app/(dashboard)/admin/reports",
   "src/app/(dashboard)/admin/lti",
+  // ── Staff pages about building and demoing the training platform
+  "src/app/(dashboard)/admin/demo",
+  "src/app/(dashboard)/admin/launch-readiness",
+  "src/app/(dashboard)/roadmap",
   // ── EXPERIENCE: learner pages
   "src/app/(dashboard)/experience",
   "src/app/(dashboard)/internships",
@@ -160,6 +164,7 @@ export const PAUSED_ROUTE_FOLDERS = Object.freeze([
   "src/app/api/admin/enrollments",
   "src/app/api/admin/groups",
   "src/app/api/admin/lti",
+  "src/app/api/admin/launch-readiness",
   "src/app/api/admin/modules",
   "src/app/api/admin/pathway-enrollments",
   "src/app/api/admin/pathways",

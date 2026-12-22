@@ -23,6 +23,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    title: "Courses and training modules are off BHN Portal",
+    body: "What was left of the old training platform is gone from the live portal. Course, enrolment, certificate and credit numbers no longer show on Overview, Users, Analytics, Announcements, Settings, System status, profiles or the trainee dashboard. **Platform Demo Hub**, **Launch Readiness** and **Roadmap** are out of the menu. The sign-in and For trainees pages now describe events and EQUIP funding, and old course links open a short page saying they were removed. Past records are kept. Events, Training Week, EQUIP, EXPERIENCE applications and the Workspace are unchanged.",
+    kind: "improvement",
+    visibleTo: ADMINS,
+    daysAgo: 0,
+  },
+  {
     title: "EXPERIENCE: every application is real; delete and PDF package",
     body: "Every application is treated as a real one. **Mark as test** and the Test tag are gone, and so is the conflict-of-interest block: any staff member can claim and review any submitted application. Each application, drafts included, now has a **PDF** link that downloads everything in one file (answers, funding, signatures and each uploaded PDF), and the same protected **DELETE** switch as VentureConnect, in the dashboard rows and on the application page.",
     kind: "feature",

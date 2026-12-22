@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pin, Trash2, Edit2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { isPausedPath } from "@/lib/deploy/paused";
 import { useConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 interface Announcement {
@@ -144,6 +145,7 @@ export function AnnouncementsClient({
                 onChange={(e) => setBody(e.target.value)}
                 className="w-full border border-line rounded-lg px-3 py-2 text-sm"
               />
+              {!isPausedPath("/courses") && (
               <select
                 value={courseId}
                 onChange={(e) => setCourseId(e.target.value)}
@@ -154,6 +156,7 @@ export function AnnouncementsClient({
                   <option key={c.id} value={c.id}>{c.title}</option>
                 ))}
               </select>
+              )}
               <label className="flex items-center gap-2 text-sm text-muted cursor-pointer">
                 <input
                   type="checkbox"

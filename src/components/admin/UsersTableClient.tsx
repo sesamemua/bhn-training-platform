@@ -6,6 +6,10 @@ import {
   ShieldCheck, ShieldOff, Coins, UserCheck, UsersRound, Loader2, Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { isPausedPath } from "@/lib/deploy/paused";
+
+/** Credits, enrolments and certificates only mean something where courses exist. */
+const hasCourses = !isPausedPath("/courses");
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Select } from "@/components/ui/Field";
@@ -254,13 +258,13 @@ export function UsersTableClient({ users, groups, kind, initialQuery }: Props) {
           >
             <UserCheck size={13} /> Change role
           </button>
-          <button
+          {hasCourses && <button
             onClick={() => setModal("credits")}
             disabled={busy}
             className="text-xs font-medium px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors flex items-center gap-1.5"
           >
             <Coins size={13} /> Adjust credits
-          </button>
+          </button>}
           {groups.length > 0 && (
             <button
               onClick={() => setModal("group")}
@@ -315,9 +319,11 @@ export function UsersTableClient({ users, groups, kind, initialQuery }: Props) {
                 <th className="px-5 py-3">User</th>
                 <th className="px-5 py-3">Role</th>
                 <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3">Credits</th>
-                <th className="px-5 py-3">Enrolls</th>
-                <th className="px-5 py-3">Certs</th>
+                {hasCourses && <>
+                  <th className="px-5 py-3">Credits</th>
+                  <th className="px-5 py-3">Enrolls</th>
+                  <th className="px-5 py-3">Certs</th>
+                </>}
                 <th className="px-5 py-3">Last Login</th>
                 <th className="px-5 py-3">Joined</th>
                 <th className="px-5 py-3">Actions</th>
@@ -374,11 +380,13 @@ export function UsersTableClient({ users, groups, kind, initialQuery }: Props) {
                         {user.isActive ? "active" : "inactive"}
                       </span>
                     </td>
-                    <td className="px-5 py-3 text-muted font-mono text-xs">
-                      {user.credits.toLocaleString()}
-                    </td>
-                    <td className="px-5 py-3 text-muted">{user._count.enrollments}</td>
-                    <td className="px-5 py-3 text-muted">{user._count.certificates}</td>
+                    {hasCourses && <>
+                      <td className="px-5 py-3 text-muted font-mono text-xs">
+                        {user.credits.toLocaleString()}
+                      </td>
+                      <td className="px-5 py-3 text-muted">{user._count.enrollments}</td>
+                      <td className="px-5 py-3 text-muted">{user._count.certificates}</td>
+                    </>}
                     <td className="px-5 py-3 text-subtle text-xs">
                       {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleDateString() : "—"}
                     </td>

@@ -25,7 +25,7 @@ export interface PhantomRow {
 }
 
 const ROLE_OPTIONS: { value: string; label: string; hint: string }[] = [
-  { value: "trainee",    label: "Trainee",    hint: "200 starter credits — can enroll in courses immediately" },
+  { value: "trainee",    label: "Trainee",    hint: "The normal applicant view" },
   { value: "evaluating", label: "Evaluating", hint: "Same as trainee — for testing the evaluating-role flow" },
   { value: "employer",   label: "Employer",   hint: "0 credits — for testing employer portal flows" },
   { value: "instructor", label: "Instructor", hint: "0 credits — for testing instructor flows" },
@@ -239,8 +239,8 @@ export function PhantomUsersClient({
           </button>
           <p className="text-xs text-muted leading-snug">
             Each gets a random name, a <code className="font-mono text-fg bg-elevated px-1 rounded">phantom-xxxx@bhn.test</code>{" "}
-            email, and a magic-token sign-in link. Trainees + evaluating roles
-            start with 200 credits so they can enroll in courses immediately.
+            email, and a magic-token sign-in link. Use one to
+            see the portal as that role.
           </p>
         </div>
       </section>
@@ -285,7 +285,7 @@ export function PhantomUsersClient({
             <p className="text-sm font-medium text-muted">No phantoms alive right now.</p>
             <p className="text-xs text-subtle mt-1.5 max-w-md mx-auto leading-relaxed">
               Spawn a batch above. Use them anywhere a real user would
-              work — Manage Enrollments, registrations, etc.
+              work: event registrations, applications, etc.
             </p>
           </div>
         ) : (

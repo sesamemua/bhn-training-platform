@@ -1,4 +1,5 @@
 "use client";
+import { isPausedPath } from "@/lib/deploy/paused";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -94,13 +95,13 @@ export function UserRowClient({ user }: { user: UserData }) {
       >
         {user.isActive ? "Deactivate" : "Activate"}
       </button>
-      <button
+      {!isPausedPath("/credits") && <button
         onClick={grantCredits}
         disabled={loading}
         className="text-xs px-2 py-1 rounded border border-amber-200 text-amber-700 hover:bg-amber-50"
       >
         +Credits
-      </button>
+      </button>}
       <button
         onClick={resetPassword}
         disabled={loading}

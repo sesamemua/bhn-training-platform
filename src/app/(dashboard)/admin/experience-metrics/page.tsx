@@ -141,7 +141,7 @@ export default async function AdminExperienceMetricsPage() {
           </p>
           <h2 className="text-lg font-bold text-fg tracking-tight mt-1 inline-flex items-center gap-2">
             <Clock size={16} className="text-brand-600" />
-            Trainee arrival → enrollment under 5 minutes
+            Access and event registration handled within 24 hours
           </h2>
         </header>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -195,13 +195,6 @@ export default async function AdminExperienceMetricsPage() {
               href: "/admin/events",
               label: "Open events admin",
             }}
-          />
-          <MetricTile
-            label="Trainee in-session arrival time"
-            value="not yet measured"
-            sub="needs page_view → first enrollment funnel instrumentation"
-            target="P75 ≤ 5 minutes"
-            status="unmeasured"
           />
           <MetricTile
             label="Activated-account dropoff"
@@ -312,11 +305,6 @@ export default async function AdminExperienceMetricsPage() {
           What's missing
         </h3>
         <ul className="space-y-1.5 text-muted">
-          <li>
-            <ArrowUpRight size={11} className="inline-block text-brand-600 mr-1" />
-            Funnel: time-to-first-enrollment (page_view → enroll). Will need
-            stitching across the <code className="font-mono text-fg bg-elevated px-1 rounded">Event</code> table.
-          </li>
           <li>
             <ArrowUpRight size={11} className="inline-block text-brand-600 mr-1" />
             Admin per-queue time-to-clear medians. Audit-log timestamps support

@@ -59,9 +59,8 @@ export default async function AdminPhantomUsersPage() {
           Phantom users
         </h1>
         <p className="text-sm text-muted mt-2 leading-snug max-w-3xl">
-          Spawn ephemeral test accounts for one-day testing. Enroll them in
-          courses, register them for events, exercise admin queues — they
-          auto-delete after their TTL expires (default {PHANTOM_TTL_DEFAULT_HOURS} h, max{" "}
+          Spawn ephemeral test accounts for one-day testing. Register them
+          for events, exercise admin queues — they auto-delete after their TTL expires (default {PHANTOM_TTL_DEFAULT_HOURS} h, max{" "}
           {Math.round(PHANTOM_TTL_MAX_HOURS / 24)} d). The hourly cron sweep
           handles cleanup, so you don't have to remember.
         </p>

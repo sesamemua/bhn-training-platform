@@ -26,8 +26,8 @@ const LOGO_COLOUR = { src: "/biohubnet-logo.png", width: 2357, height: 619 } as 
 export const dynamic = "force-static";
 
 export const metadata: Metadata = {
-  title: "Paused for now · BioHubNet",
-  description: "This part of BioHubNet is paused for now.",
+  title: "Page removed · BHN Portal",
+  description: "This page is no longer on BHN Portal.",
   robots: { index: false, follow: false },
 };
 
@@ -71,18 +71,17 @@ export default function PausedPage() {
         </Link>
 
         <p className="mt-12 text-[11px] font-bold uppercase tracking-[0.18em] text-brand-700">
-          Paused for now
+          Page removed
         </p>
         <h1 className="mt-3 text-3xl sm:text-4xl font-bold text-fg tracking-tight" style={{ textWrap: "balance" }}>
-          This part of BioHubNet is paused for now
+          This page is no longer on BHN Portal
         </h1>
         <p className="mt-4 text-base text-muted leading-relaxed">
-          Training courses and pathways (ENGAGE) and placements, internships and the employer
-          portal (EXPERIENCE) are taking a break on this site. The page you were heading to is
-          part of one of them.
+          BHN Portal no longer offers online courses, learning pathways, credits, the internship
+          board or the employer portal. The page you were heading to was part of one of them.
         </p>
         <p className="mt-3 text-base text-muted leading-relaxed">
-          Nothing has been deleted. Events and EQUIP funding are not affected.
+          Your account still works, and events and EQUIP funding are not affected.
         </p>
 
         <ul className="mt-10 divide-y divide-line border-y border-line">

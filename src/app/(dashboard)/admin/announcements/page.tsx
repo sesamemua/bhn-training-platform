@@ -7,6 +7,7 @@
  * course-scoped) before walking a stakeholder through the surface,
  * and reverse the seed in one click.
  */
+import { isPausedPath } from "@/lib/deploy/paused";
 import { redirect } from "next/navigation";
 import { Megaphone } from "lucide-react";
 import { requireRole } from "@/lib/auth";
@@ -53,7 +54,9 @@ export default async function AdminAnnouncementsPage() {
                 Announcements
               </span>
             }
-            description="Post platform-wide or course-scoped announcements. Pinned items surface on the trainee dashboard; course-scoped items appear inside the relevant course shell. Real announcements stay live until you delete them."
+            description={isPausedPath("/courses")
+              ? "Post announcements to everyone on the portal. Pinned items show on the trainee dashboard. They stay live until you delete them."
+              : "Post platform-wide or course-scoped announcements. Pinned items surface on the trainee dashboard; course-scoped items appear inside the relevant course shell. Real announcements stay live until you delete them."}
           />
         </div>
         <div className="h-px bg-gradient-to-r from-transparent via-brand-200/70 to-transparent" />

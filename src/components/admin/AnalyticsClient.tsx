@@ -11,6 +11,9 @@ import {
   ArrowDownRight, RefreshCw, Download,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { isPausedPath } from "@/lib/deploy/paused";
+
+const hasCourses = !isPausedPath("/courses");
 
 interface AnalyticsData {
   range: { days: number; since: string; allTime?: boolean };
@@ -189,12 +192,12 @@ export function AnalyticsClient() {
         </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className={cn("grid grid-cols-2 gap-4", hasCourses && "lg:grid-cols-4")}>
         {[
           { label: "Total users",     value: data.summary.totalUsers,    sub: `+${data.summary.newUsers} new`,             icon: Users,         tone: "brand" },
           { label: "Active users",    value: data.summary.activeUsers,   sub: "in window",                                  icon: Activity,      tone: "emerald" },
-          { label: "Enrollments",     value: data.summary.enrollments,   sub: `${data.summary.completions} completed`,      icon: ClipboardList, tone: "violet" },
-          { label: "Certificates",    value: data.summary.certificates,  sub: "issued",                                     icon: Award,         tone: "amber" },
+          ...(hasCourses ? [{ label: "Enrollments",     value: data.summary.enrollments,   sub: `${data.summary.completions} completed`,      icon: ClipboardList, tone: "violet" },
+          { label: "Certificates",    value: data.summary.certificates,  sub: "issued",                                     icon: Award,         tone: "amber" }] : []),
         ].map((k) => {
           const Icon = k.icon;
           const tones: Record<string, string> = {
@@ -275,8 +278,8 @@ export function AnalyticsClient() {
       </div>
 
       {/* Funnel + Top paths */}
-      <div className="grid lg:grid-cols-3 gap-4">
-        <Card className="p-5 lg:col-span-1">
+      <div className={cn("grid gap-4", hasCourses && "lg:grid-cols-3")}>
+        {hasCourses && <Card className="p-5 lg:col-span-1">
           <h2 className="font-semibold text-fg flex items-center gap-2 mb-4">
             <ArrowDownRight size={16} className="text-violet-600" /> Conversion funnel
           </h2>
@@ -307,7 +310,7 @@ export function AnalyticsClient() {
               );
             })}
           </div>
-        </Card>
+        </Card>}
 
         <Card className="p-5 lg:col-span-2">
           <h2 className="font-semibold text-fg mb-3">Top pages</h2>
@@ -337,8 +340,8 @@ export function AnalyticsClient() {
       </div>
 
       {/* Top courses + Event names */}
-      <div className="grid lg:grid-cols-2 gap-4">
-        <Card className="p-5">
+      <div className={cn("grid gap-4", hasCourses && "lg:grid-cols-2")}>
+        {hasCourses && <Card className="p-5">
           <h2 className="font-semibold text-fg mb-3">Top courses</h2>
           {data.topCourses.length === 0 ? (
             <p className="text-sm text-subtle py-8 text-center">No course traffic yet.</p>
@@ -362,7 +365,7 @@ export function AnalyticsClient() {
               </tbody>
             </table>
           )}
-        </Card>
+        </Card>}
 
         <Card className="p-5">
           <h2 className="font-semibold text-fg mb-3">Top events</h2>

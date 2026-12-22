@@ -159,7 +159,7 @@ test("an inactive build config adds no redirects and hides nothing", () => {
   const on = pausedPillarsBuildConfig({ VERCEL: "1", VERCEL_PROJECT_ID: PRODUCTION_PROJECT_ID }, OTHER_DIR);
   assert.equal(on.active, true);
   assert.equal(on.redirects.length, (PAUSED_PAGE_PREFIXES.length + EXACT_PAUSED_PAGE_PATHS.length) * 2);
-  assert.equal(on.redirects.length, 122);
+  assert.equal(on.redirects.length, 128);
   assert.equal(on.env.NEXT_PUBLIC_PAUSED_PREFIXES, pausedPagePrefixesEnvValue());
   assert.equal(on.env.NEXT_PUBLIC_PAUSED_API_PREFIXES, pausedApiPrefixesEnvValue());
   for (const r of on.redirects) {
@@ -229,6 +229,9 @@ const EXPECTED_PREFIXES: [string, string][] = [
   ["src/app/(dashboard)/admin/cover-art", "/admin/cover-art"],
   ["src/app/(dashboard)/admin/reports", "/admin/reports"],
   ["src/app/(dashboard)/admin/lti", "/admin/lti"],
+  ["src/app/(dashboard)/admin/demo", "/admin/demo"],
+  ["src/app/(dashboard)/admin/launch-readiness", "/admin/launch-readiness"],
+  ["src/app/(dashboard)/roadmap", "/roadmap"],
   ["src/app/(dashboard)/experience", "/experience"],
   ["src/app/(dashboard)/internships", "/internships"],
   ["src/app/(dashboard)/interviews", "/interviews"],
@@ -287,6 +290,7 @@ const EXPECTED_PREFIXES: [string, string][] = [
   ["src/app/api/admin/enrollments", "/api/admin/enrollments"],
   ["src/app/api/admin/groups", "/api/admin/groups"],
   ["src/app/api/admin/lti", "/api/admin/lti"],
+  ["src/app/api/admin/launch-readiness", "/api/admin/launch-readiness"],
   ["src/app/api/admin/modules", "/api/admin/modules"],
   ["src/app/api/admin/pathway-enrollments", "/api/admin/pathway-enrollments"],
   ["src/app/api/admin/pathways", "/api/admin/pathways"],
@@ -329,7 +333,7 @@ const EXPECTED_PREFIXES: [string, string][] = [
 ];
 
 test("every listed folder maps to the URL prefix it serves", () => {
-  assert.equal(PAUSED_ROUTE_FOLDERS.length, 121);
+  assert.equal(PAUSED_ROUTE_FOLDERS.length, 125);
   assert.deepEqual(
     [...PAUSED_ROUTE_FOLDERS].sort(),
     EXPECTED_PREFIXES.map(([f]) => f).sort(),
@@ -678,7 +682,7 @@ test("the prune script removes exactly the listed folders when told to", () => {
   try {
     const res = runPrune(dir, { BHN_PAUSE_LOCAL_COPY: dir });
     assert.equal(res.status, 0, res.stderr);
-    assert.match(res.stdout, /removed 2 of 121 folders \(2 files\)/);
+    assert.match(res.stdout, /removed 2 of 125 folders \(2 files\)/);
     for (const gone of ["src/app/(dashboard)/courses", "src/app/api/adaptive"]) {
       assert.equal(fs.existsSync(path.join(dir, gone)), false, gone);
     }
@@ -693,7 +697,7 @@ test("the prune script removes exactly the listed folders when told to", () => {
     // Running twice is harmless.
     const again = runPrune(dir, { BHN_PAUSE_LOCAL_COPY: dir });
     assert.equal(again.status, 0, again.stderr);
-    assert.match(again.stdout, /removed 0 of 121 folders/);
+    assert.match(again.stdout, /removed 0 of 125 folders/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -706,7 +710,7 @@ test("on Vercel the prune script needs every listed folder, and removes them all
     // The fake repo holds only 2 of the listed folders: list drift. Fail, remove nothing.
     const res = runPrune(dir, prod);
     assert.equal(res.status, 1, res.stdout);
-    assert.match(res.stderr, /119 of 121 listed folders do not exist/);
+    assert.match(res.stderr, /123 of 125 listed folders do not exist/);
     assert.match(res.stderr, /Nothing was removed/);
     assert.ok(fs.existsSync(path.join(dir, "src/app/(dashboard)/courses/[id]/page.tsx")));
     assert.ok(fs.existsSync(path.join(dir, "src/app/api/adaptive/route.ts")));
@@ -718,7 +722,7 @@ test("on Vercel the prune script needs every listed folder, and removes them all
     }
     const ok = runPrune(dir, prod);
     assert.equal(ok.status, 0, ok.stderr);
-    assert.match(ok.stdout, /removed 121 of 121 folders/);
+    assert.match(ok.stdout, /removed 125 of 125 folders/);
     assert.match(ok.stdout, /0 already absent/);
     for (const folder of PAUSED_ROUTE_FOLDERS) assert.equal(fs.existsSync(path.join(dir, folder)), false, folder);
     for (const kept of [

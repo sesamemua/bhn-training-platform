@@ -1995,7 +1995,7 @@ export function Sidebar({
           <SectionGroup
             title="ENGAGE"
             tone="engage"
-            description="Industry-led training, workshops, and mentorship."
+            description={isPausedPath("/courses") ? "BioHubNet events: the Annual Symposium, Training Week and more." : "Industry-led training, workshops, and mentorship."}
             programs={pausedPillarsActive() ? undefined : [
               {
                 title: "Medical Affairs Learning Pathway",
@@ -2137,7 +2137,7 @@ export function Sidebar({
           <SectionGroup
             title={t("nav.administration").toUpperCase()}
             tone="electric"
-            description="Privileged territory — manage learners, employers, the EQUIP pillar, the platform itself, and security. Sub-grouped into ENGAGE / EXPERIENCE / EQUIP / Insights / Platform / Security & compliance / System so each list stays scannable."
+            description="Privileged territory — manage users, applications, the EQUIP pillar, the platform itself, and security. Sub-grouped into ENGAGE / EXPERIENCE / EQUIP / Insights / Platform / Security & compliance / System so each list stays scannable."
           >
             {/* Overview sits at the top, ungrouped — single canonical link. */}
             <NavLink item={adminOverview} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
@@ -2547,7 +2547,7 @@ export function Sidebar({
        */}
 
       {/* Credits chip */}
-      {!isStaff && credits !== undefined && (
+      {!isStaff && credits !== undefined && !isPausedPath("/credits") && (
         <div className="px-3 py-1.5 border-t border-line">
           <div className="flex items-center gap-1.5 bg-amber-50 rounded-md px-2 py-1">
             <Coins size={11} className="text-amber-500 shrink-0" />
