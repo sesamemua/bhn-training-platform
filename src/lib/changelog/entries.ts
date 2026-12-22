@@ -23,6 +23,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    title: "Short-term exchange form: white BioHubNet logo",
+    body: "The short-term Knowledge Exchange application page now uses the official **white** BioHubNet logo directly on its dark background. The white box around the colour logo is gone.",
+    kind: "improvement",
+    visibleTo: ADMINS,
+    daysAgo: 0,
+  },
+  {
     title: "Courses and training modules are off BHN Portal",
     body: "What was left of the old training platform is gone from the live portal. Course, enrolment, certificate and credit numbers no longer show on Overview, Users, Analytics, Announcements, Settings, System status, profiles or the trainee dashboard. **Platform Demo Hub**, **Launch Readiness** and **Roadmap** are out of the menu. The sign-in and For trainees pages now describe events and EQUIP funding, and old course links open a short page saying they were removed. Past records are kept. Events, Training Week, EQUIP, EXPERIENCE applications and the Workspace are unchanged.",
     kind: "improvement",
