@@ -1,10 +1,11 @@
 "use client";
-import { useRef, useState, useEffect, useSyncExternalStore } from "react";
+import { createContext, useContext, useRef, useState, useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import type { AnyQueueBadgeKey } from "@/lib/admin/badge-keys";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { cn } from "@/lib/utils";
+import { moveSection, orderSections, type MenuSection } from "@/lib/preferences/sections";
 import { adminPath as experienceDashboard, pathFor as experienceFormPath } from "@/lib/experience/applications";
 import { LogoMark } from "@/components/ui/Logo";
 import { ThemePicker } from "@/components/ui/ThemePicker";
@@ -22,7 +23,7 @@ import {
   Users,
   Settings,
   LogOut,
-  ChevronRight, ChevronDown,
+  ChevronRight, ChevronDown, ArrowUp, ArrowDown,
   Coins,
   FileText,
   Megaphone,
@@ -1017,6 +1018,8 @@ interface SidebarProps {
    *  /profile/preferences switchboard. Items in this set are filtered
    *  out of the sidebar before render. */
   hiddenFeatures?: Set<string>;
+  /** Main sections in the order this person saved; absent = the usual order. */
+  sectionOrder?: string[];
   /** Unread notification count — rendered as a badge on the bell icon
    *  in the logo header. Only meaningful for signed-in users with
    *  employer/hiring-team activity. */
@@ -1127,6 +1130,32 @@ function writeCollapsed(s: Set<string>) {
     // click in one collapses just that one without forcing the
     // others to re-read. Minor — they each own their own state.
   } catch { /* quota / private-mode — silent, the collapse still works in-memory */ }
+}
+
+/** Move up / down for the section being rendered. Null inside sections
+ *  that keep their place (committees, "other tabs"). */
+const SectionMoveContext = createContext<{ up: (() => void) | null; down: (() => void) | null } | null>(null);
+
+function SectionMoveButtons({ title }: { title: string }) {
+  const move = useContext(SectionMoveContext);
+  if (!move) return null;
+  return (
+    <span className="inline-flex shrink-0 border border-line bg-card-solid">
+      {([["up", ArrowUp, move.up], ["down", ArrowDown, move.down]] as const).map(([way, Icon, onClick]) => (
+        <button
+          key={way}
+          type="button"
+          onClick={onClick ?? undefined}
+          disabled={!onClick}
+          aria-label={`Move ${title} ${way}`}
+          title={`Move ${title} ${way} in your menu`}
+          className="inline-flex h-[22px] w-[22px] items-center justify-center text-subtle hover:bg-elevated hover:text-fg disabled:opacity-30 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+        >
+          <Icon size={11} aria-hidden />
+        </button>
+      ))}
+    </span>
+  );
 }
 
 function SectionGroup({
@@ -1319,6 +1348,9 @@ function SectionGroup({
             </div>
           </div>
         )}
+      </div>
+      <div className={cn("absolute right-2 z-20", collapsed ? "top-0" : "-top-[11px]")}>
+        <SectionMoveButtons title={title} />
       </div>
       {/* Collapse animation — the grid-rows trick.
        *
@@ -1788,6 +1820,7 @@ export function Sidebar({
   queueCounts,
   committees = [],
   hiddenFeatures,
+  sectionOrder,
   initialUnreadCount = 0,
 }: SidebarProps) {
   // Helper used wherever the sidebar iterates an item list — drops
@@ -1803,6 +1836,7 @@ export function Sidebar({
   };
   const pathname = usePathname();
   const t = useT();
+  const [savedSections, setSavedSections] = useState<string[]>(sectionOrder ?? []);
   // Effective role for visibility gating. When a superadmin is acting
   // as another role via RoleSwitcher (`actingAs`), the sidebar should
   // only show what the acted-as role can see — otherwise "act as
@@ -1987,11 +2021,13 @@ export function Sidebar({
         )}
     </>
   );
+  const showEngage = showLearnerNav && (!pausedPillarsActive() || isEngageHqpAdvisor || visibleByPrefs(engageItems).length > 0);
+  const showLearnerExperience = showLearnerNav && withoutPaused(experienceItems).length > 0;
   const engageSection = (
     <>
         {/* Where the pillars are paused only Events is left here: drop the
             header when that is hidden too, and the pathway programmes. */}
-        {showLearnerNav && (!pausedPillarsActive() || isEngageHqpAdvisor || visibleByPrefs(engageItems).length > 0) && (
+        {showEngage && (
           <SectionGroup
             title="ENGAGE"
             tone="engage"
@@ -2034,7 +2070,7 @@ export function Sidebar({
   );
   const experienceSection = (
     <>
-        {showLearnerNav && withoutPaused(experienceItems).length > 0 && (
+        {showLearnerExperience && (
           <SectionGroup
             title={isAdmin ? "Internship tools" : "EXPERIENCE"}
             tone="experience"
@@ -2228,6 +2264,171 @@ export function Sidebar({
     </>
   );
 
+  // The main sections, which each person can put in their own order.
+  const sections: Partial<Record<MenuSection, React.ReactNode>> = {
+    engage: !isAdmin && showEngage && engageSection,
+    experience: isAdmin ? (
+          <SectionGroup title="EXPERIENCE" tone="experience" description="Knowledge Exchange and Mobility Award applications.">
+            {([
+              { label: "Admin dashboard", href: experienceDashboard, icon: LayoutDashboard },
+              { label: "Intake windows", href: "/admin/workspace/knowledge-exchange/intake", icon: Calendar },
+              { label: "Short-term exchange", href: experienceFormPath("short-term"), icon: FileText },
+              { label: "Long-term exchange", href: experienceFormPath("long-term"), icon: ClipboardList },
+              { label: "Mobility Award", href: experienceFormPath("mobility"), icon: Award },
+            ] satisfies NavItem[]).map((item) => (
+              <NavLink key={item.href} item={item} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+            ))}
+          </SectionGroup>
+    ) : showLearnerExperience && experienceSection,
+    equip: showLearnerNav && equipItems.length > 0 && (
+          <SectionGroup
+            title="EQUIP"
+            tone="equip"
+            description="Funding for trainee-entrepreneurs commercializing biomanufacturing innovations."
+            programs={[
+              {
+                title: "VentureConnect — up to $5,000",
+                body: "Conferences, demo days, pitch competitions. Monthly funding cycle.",
+              },
+              {
+                title: "VentureLift — up to $25,000",
+                body: "Accelerator participation, IP filings, prototype builds, commercialization roadmap. Quarterly cycle.",
+              },
+              {
+                title: "Innovation Fellowship",
+                body: "Apply through the dedicated online workflow and submit the required supporting documents.",
+              },
+            ]}
+          >
+            {/* Admin+ always see the EQUIP learner section regardless of
+                their per-user preferences. The registry has both equip
+                learner items (`equip-funding`, `equip-tracker`) at
+                `defaultEnabled: false` because most trainees don't apply
+                for funding — but admins need the menu to navigate the
+                trainee-side funding surfaces (review queues, deadlines
+                management, application context for the review pillar)
+                without having to flip individual toggles in
+                /profile/preferences first.
+                Non-admin roles keep the preference-respecting
+                `visibleByPrefs(equipItems)` behaviour. */}
+            {(isAdmin ? equipItems : visibleByPrefs(equipItems)).map((item) => {
+              const labeled = { ...item, label: t(item.labelKey) };
+              return <NavLink key={item.href} item={labeled} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />;
+            })}
+            <NavLink item={innovationFellowshipItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+            <NavLink item={ventureConnectDirectItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+            {isAdmin && (
+              <>
+                <NavLink item={equipRecipientTrackerItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+                <NavLink item={equipDeadlinesItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              </>
+            )}
+            {effectiveRole === "superadmin" && (
+              <NavLink item={equipAdminDashboardItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+            )}
+          </SectionGroup>
+        ),
+    workspace: isAdmin && (
+          <SectionGroup
+            title="WORKSPACE"
+            tone="neutral"
+            description="Internal team tooling for campaigns, content, events, website review and operational planning."
+          >
+            {/* Home sits at the top, ungrouped — the section's single front door. */}
+            <NavLink item={workspaceHomeItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+            <NavLink item={workspaceBrainPickerItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+            {/* Grouped by the THING, not by the department. Running the
+                symposium meant visiting Marketing for the plan and
+                Process for the form and the seats — three subgroups for
+                one job, none of which was about the symposium. */}
+            {/* Training Week (26–28 Oct) before the Symposium (29 Oct) —
+                chronological, and its own subgroup because it is a
+                different event on different days. The form and the dashboard that runs it
+                were filed under "2026 Symposium", where "Registration
+                Form" did not say which registration and "Admin
+                Dashboard" did not say which admin. Under this heading
+                they are a pair and neither label has to carry the
+                event's name. */}
+            {/* One subgroup for the two October events. Each keeps its own
+                left bar (amber for Training Week, fuchsia for the Symposium)
+                so you can still tell at a glance which a link belongs to. */}
+            <AdminSubgroup tone={ADMIN_SUBGROUP_TONES.symposium} label="2026 Symposium & Training Week">
+              <ToneRun bar={ADMIN_SUBGROUP_TONES.experience.bar}>
+              <EventRunTitle icon={GraduationCap} color={ADMIN_SUBGROUP_TONES.experience.text} dates="26–28 Oct">Training Week</EventRunTitle>
+              <NavLink item={workspaceTrainingFormItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceTrainingAdminItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceTrainingCheckInItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              </ToneRun>
+              <ToneRun bar={ADMIN_SUBGROUP_TONES.symposium.bar} className="mt-4">
+              <EventRunTitle icon={Mic} color={ADMIN_SUBGROUP_TONES.symposium.text} dates="29 Oct">Symposium</EventRunTitle>
+              <NavLink item={workspaceSymposiumReportItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceSymposiumItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceLogoVoteItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceSpeakersItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceSymposiumLinkedinItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspacePrintItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceSymposiumRegistrationPilotItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceEventAppsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceAvItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceMerchItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              </ToneRun>
+            </AdminSubgroup>
+            {/* Straight after the events still being run: upcoming, then
+                past. Neutral tone, because nothing in it is waiting on
+                anybody. */}
+            <AdminSubgroup tone={ADMIN_SUBGROUP_TONES.operations} label="Past events">
+              <PastEventCaption>Industry Insights · 24 Sep</PastEventCaption>
+              <NavLink item={pastInsightsStatsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceInsightsSpeakersItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+            </AdminSubgroup>
+            <AdminSubgroup tone={ADMIN_SUBGROUP_TONES.experience} label="Knowledge Exchange">
+              <NavLink item={workspaceKeAwardeesItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+            </AdminSubgroup>
+            <AdminSubgroup tone={ADMIN_SUBGROUP_TONES.insights} label="Marketing">
+              <NavLink item={workspaceGoogleAdsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceVideoItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceSponsorshipItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceNewsletterItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceSocialItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              {userRank >= ROLE_RANK.superadmin && <NavLink item={workspaceAssetsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />}
+            </AdminSubgroup>
+            <AdminSubgroup tone={ADMIN_SUBGROUP_TONES.engage} label="Review">
+              <NavLink item={workspaceWebsiteReviewItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceDesignReviewItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+            </AdminSubgroup>
+            {/* The general tools. Admin moved to 2026 Symposium — it is
+                only ever about that event — and is deliberately NOT
+                listed twice: a link in two places is two things to keep
+                in step and one of them is always the stale one. */}
+            <AdminSubgroup tone={ADMIN_SUBGROUP_TONES.equip} label="Process">
+              <NavLink item={workspaceFlowChartsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceFormsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+            </AdminSubgroup>
+            <AdminSubgroup tone={ADMIN_SUBGROUP_TONES.experience} label="Outreach">
+              <NavLink item={workspaceOutreachDashboardItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceOutreachContactsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceOutreachDealsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceOutreachTasksItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+              <NavLink item={workspaceOutreachCampaignsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
+            </AdminSubgroup>
+          </SectionGroup>
+        ),
+  };
+  const shown = orderSections(
+    (Object.keys(sections) as MenuSection[]).filter((id) => sections[id]),
+    savedSections,
+  );
+  function move(id: MenuSection, by: -1 | 1) {
+    const before = savedSections;
+    const next = moveSection(shown, id, by);
+    setSavedSections(next);
+    fetch("/api/profile/preferences", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sections: next }),
+    }).then((r) => { if (!r.ok) setSavedSections(before); }, () => setSavedSections(before));
+  }
+
   return (
     <>
       {/* Mobile hamburger — fixed to the top-left of the viewport when
@@ -2350,72 +2551,17 @@ export function Sidebar({
           </SectionGroup>
         )}
 
-        {!isAdmin && engageSection}
-
-        {!isAdmin && experienceSection}
-
-        {isAdmin && (
-          <SectionGroup title="EXPERIENCE" tone="experience" description="Knowledge Exchange and Mobility Award applications.">
-            {([
-              { label: "Admin dashboard", href: experienceDashboard, icon: LayoutDashboard },
-              { label: "Intake windows", href: "/admin/workspace/knowledge-exchange/intake", icon: Calendar },
-              { label: "Short-term exchange", href: experienceFormPath("short-term"), icon: FileText },
-              { label: "Long-term exchange", href: experienceFormPath("long-term"), icon: ClipboardList },
-              { label: "Mobility Award", href: experienceFormPath("mobility"), icon: Award },
-            ] satisfies NavItem[]).map((item) => (
-              <NavLink key={item.href} item={item} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-            ))}
-          </SectionGroup>
-        )}
-
-        {showLearnerNav && equipItems.length > 0 && (
-          <SectionGroup
-            title="EQUIP"
-            tone="equip"
-            description="Funding for trainee-entrepreneurs commercializing biomanufacturing innovations."
-            programs={[
-              {
-                title: "VentureConnect — up to $5,000",
-                body: "Conferences, demo days, pitch competitions. Monthly funding cycle.",
-              },
-              {
-                title: "VentureLift — up to $25,000",
-                body: "Accelerator participation, IP filings, prototype builds, commercialization roadmap. Quarterly cycle.",
-              },
-              {
-                title: "Innovation Fellowship",
-                body: "Apply through the dedicated online workflow and submit the required supporting documents.",
-              },
-            ]}
+        {shown.map((id, i) => (
+          <SectionMoveContext.Provider
+            key={id}
+            value={shown.length > 1 ? {
+              up: i > 0 ? () => move(id, -1) : null,
+              down: i < shown.length - 1 ? () => move(id, 1) : null,
+            } : null}
           >
-            {/* Admin+ always see the EQUIP learner section regardless of
-                their per-user preferences. The registry has both equip
-                learner items (`equip-funding`, `equip-tracker`) at
-                `defaultEnabled: false` because most trainees don't apply
-                for funding — but admins need the menu to navigate the
-                trainee-side funding surfaces (review queues, deadlines
-                management, application context for the review pillar)
-                without having to flip individual toggles in
-                /profile/preferences first.
-                Non-admin roles keep the preference-respecting
-                `visibleByPrefs(equipItems)` behaviour. */}
-            {(isAdmin ? equipItems : visibleByPrefs(equipItems)).map((item) => {
-              const labeled = { ...item, label: t(item.labelKey) };
-              return <NavLink key={item.href} item={labeled} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />;
-            })}
-            <NavLink item={innovationFellowshipItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-            <NavLink item={ventureConnectDirectItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-            {isAdmin && (
-              <>
-                <NavLink item={equipRecipientTrackerItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-                <NavLink item={equipDeadlinesItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              </>
-            )}
-            {effectiveRole === "superadmin" && (
-              <NavLink item={equipAdminDashboardItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-            )}
-          </SectionGroup>
-        )}
+            {sections[id]}
+          </SectionMoveContext.Provider>
+        ))}
 
         {/* Committees: in place for committee members who aren't staff;
             the team reaches it under "See other available tabs". */}
@@ -2429,92 +2575,6 @@ export function Sidebar({
             the sidebar already routes to /profile, so this section
             was duplicated affordance. The /profile route still
             works (Feature switcher board lives there). */}
-
-        {isAdmin && (
-          <SectionGroup
-            title="WORKSPACE"
-            tone="neutral"
-            description="Internal team tooling for campaigns, content, events, website review and operational planning."
-          >
-            {/* Home sits at the top, ungrouped — the section's single front door. */}
-            <NavLink item={workspaceHomeItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-            <NavLink item={workspaceBrainPickerItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-            {/* Grouped by the THING, not by the department. Running the
-                symposium meant visiting Marketing for the plan and
-                Process for the form and the seats — three subgroups for
-                one job, none of which was about the symposium. */}
-            {/* Training Week (26–28 Oct) before the Symposium (29 Oct) —
-                chronological, and its own subgroup because it is a
-                different event on different days. The form and the dashboard that runs it
-                were filed under "2026 Symposium", where "Registration
-                Form" did not say which registration and "Admin
-                Dashboard" did not say which admin. Under this heading
-                they are a pair and neither label has to carry the
-                event's name. */}
-            {/* One subgroup for the two October events. Each keeps its own
-                left bar (amber for Training Week, fuchsia for the Symposium)
-                so you can still tell at a glance which a link belongs to. */}
-            <AdminSubgroup tone={ADMIN_SUBGROUP_TONES.symposium} label="2026 Symposium & Training Week">
-              <ToneRun bar={ADMIN_SUBGROUP_TONES.experience.bar}>
-              <EventRunTitle icon={GraduationCap} color={ADMIN_SUBGROUP_TONES.experience.text} dates="26–28 Oct">Training Week</EventRunTitle>
-              <NavLink item={workspaceTrainingFormItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceTrainingAdminItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceTrainingCheckInItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              </ToneRun>
-              <ToneRun bar={ADMIN_SUBGROUP_TONES.symposium.bar} className="mt-4">
-              <EventRunTitle icon={Mic} color={ADMIN_SUBGROUP_TONES.symposium.text} dates="29 Oct">Symposium</EventRunTitle>
-              <NavLink item={workspaceSymposiumReportItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceSymposiumItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceLogoVoteItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceSpeakersItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceSymposiumLinkedinItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspacePrintItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceSymposiumRegistrationPilotItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceEventAppsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceAvItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceMerchItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              </ToneRun>
-            </AdminSubgroup>
-            {/* Straight after the events still being run: upcoming, then
-                past. Neutral tone, because nothing in it is waiting on
-                anybody. */}
-            <AdminSubgroup tone={ADMIN_SUBGROUP_TONES.operations} label="Past events">
-              <PastEventCaption>Industry Insights · 24 Sep</PastEventCaption>
-              <NavLink item={pastInsightsStatsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceInsightsSpeakersItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-            </AdminSubgroup>
-            <AdminSubgroup tone={ADMIN_SUBGROUP_TONES.experience} label="Knowledge Exchange">
-              <NavLink item={workspaceKeAwardeesItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-            </AdminSubgroup>
-            <AdminSubgroup tone={ADMIN_SUBGROUP_TONES.insights} label="Marketing">
-              <NavLink item={workspaceGoogleAdsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceVideoItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceSponsorshipItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceNewsletterItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceSocialItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              {userRank >= ROLE_RANK.superadmin && <NavLink item={workspaceAssetsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />}
-            </AdminSubgroup>
-            <AdminSubgroup tone={ADMIN_SUBGROUP_TONES.engage} label="Review">
-              <NavLink item={workspaceWebsiteReviewItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceDesignReviewItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-            </AdminSubgroup>
-            {/* The general tools. Admin moved to 2026 Symposium — it is
-                only ever about that event — and is deliberately NOT
-                listed twice: a link in two places is two things to keep
-                in step and one of them is always the stale one. */}
-            <AdminSubgroup tone={ADMIN_SUBGROUP_TONES.equip} label="Process">
-              <NavLink item={workspaceFlowChartsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceFormsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-            </AdminSubgroup>
-            <AdminSubgroup tone={ADMIN_SUBGROUP_TONES.experience} label="Outreach">
-              <NavLink item={workspaceOutreachDashboardItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceOutreachContactsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceOutreachDealsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceOutreachTasksItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-              <NavLink item={workspaceOutreachCampaignsItem} pathname={pathname} onNavigate={() => setMobileOpen(false)} queueCounts={queueCounts} />
-            </AdminSubgroup>
-          </SectionGroup>
-        )}
 
         {/* The team's menu ends with Workspace. Everything else they can
             reach (learner pillars, HR preview, buddies, changelog,

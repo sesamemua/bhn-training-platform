@@ -5,7 +5,8 @@
  *     → { ok, prefs: { hidden, order } }
  *
  *   PATCH /api/profile/preferences
- *     body: { hidden?: string[]; order?: string[]; preset?: "minimal"|"default"|"full" }
+ *     body: { hidden?: string[]; order?: string[]; preset?: "minimal"|"default"|"full";
+ *             sections?: string[]; resetBadge?: badge key }
  *     → { ok, prefs }
  *
  * Self-only. Each user's prefs only affect their own UI; nobody
@@ -15,7 +16,9 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
-import { parsePrefs, savePrefs, applyPreset, type PresetName } from "@/lib/preferences/active";
+import { parsePrefs, savePrefs, applyPreset, resetBadge, type PresetName } from "@/lib/preferences/active";
+import { cleanSections } from "@/lib/preferences/sections";
+import { WORKSPACE_BADGE_KEYS } from "@/lib/admin/workspace-queue-rules";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -45,6 +48,8 @@ export async function PATCH(req: NextRequest) {
     hidden?: unknown;
     order?: unknown;
     preset?: unknown;
+    sections?: unknown;
+    resetBadge?: unknown;
   };
 
   // Preset wins — when set, replace prefs wholesale.
@@ -56,7 +61,14 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true, prefs });
   }
 
-  const patch: { hidden?: string[]; order?: string[] } = {};
+  if (body.resetBadge !== undefined) {
+    const key = WORKSPACE_BADGE_KEYS.find((k) => k === body.resetBadge);
+    if (!key) return NextResponse.json({ error: "Unknown number." }, { status: 400 });
+    return NextResponse.json({ ok: true, prefs: await resetBadge(userId, key) });
+  }
+
+  const patch: { hidden?: string[]; order?: string[]; sections?: string[] } = {};
+  if (Array.isArray(body.sections)) patch.sections = cleanSections(body.sections);
   if (Array.isArray(body.hidden)) {
     patch.hidden = body.hidden.filter((s): s is string => typeof s === "string");
   }

@@ -19,6 +19,7 @@
  * is called from client components (e.g. EventFormView).
  */
 import { createContext, useContext, type ReactNode } from "react";
+import type { WorkspaceQueueCounts } from "@/lib/admin/workspace-queue-rules";
 import { ImpersonationBanner } from "@/components/admin/ImpersonationBanner";
 import { DemoBanner } from "@/components/admin/DemoBanner";
 import { UnverifiedEmailBanner } from "@/components/auth/UnverifiedEmailBanner";
@@ -30,6 +31,12 @@ export interface LayoutBannerData {
   demoExpiresAt: string | null;
   showUnverifiedBanner: boolean;
   email: string | null;
+  /** Workspace numbers, for the header's reset button. Staff only. */
+  badgeCounts?: WorkspaceQueueCounts;
+}
+
+export function useBadgeCounts(): WorkspaceQueueCounts | undefined {
+  return useContext(LayoutBannerContext)?.badgeCounts;
 }
 
 const LayoutBannerContext = createContext<LayoutBannerData | null>(null);

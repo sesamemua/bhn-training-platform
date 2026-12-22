@@ -22,6 +22,7 @@ import {
   type LayoutBannerData,
 } from "@/components/layout/LayoutBanners";
 import { resolveSidebarHiddenSet, parsePrefs } from "@/lib/preferences/active";
+import { parseBadgeResets } from "@/lib/admin/workspace-queue-rules";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
@@ -52,6 +53,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
       })
     : null;
 
+  const prefs = parsePrefs(userRow?.featurePrefs);
+
   // Compute banner state for the LayoutBannerProvider.
   // "Verify your email" only shows for real accounts — demo / sandbox
   // accounts deliberately bypass email verification.
@@ -59,7 +62,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     !!userRow &&
     !userRow.emailVerified &&
     (userRow.accountKind === "real" || userRow.accountKind == null);
-  const bannerData: LayoutBannerData = {
+  const bannerBase: LayoutBannerData = {
     actingAs: actingAs ?? null,
     isDemo: userRow?.accountKind === "demo",
     demoExpiresAt: userRow?.demoExpiresAt?.toISOString() ?? null,
@@ -84,7 +87,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     canSeeAdminQueues ? getAdminQueueCounts() : Promise.resolve(undefined),
     // Workspace lanes (EQUIP review, social, speakers, seats, newsletter)
     // — same gate, same round trip.
-    canSeeAdminQueues ? getWorkspaceQueueCounts(new Date(), userId) : Promise.resolve(undefined),
+    canSeeAdminQueues ? getWorkspaceQueueCounts(new Date(), userId, parseBadgeResets(prefs.badgeResets)) : Promise.resolve(undefined),
     userId ? getTraineeQueueCounts(userId) : Promise.resolve(undefined),
     // Employer join-request badge — only fetched for employer accounts
     // (and admins acting as employer) to avoid an unnecessary DB query
@@ -107,6 +110,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
       ? { ...traineeCounts, ...adminCounts, ...workspaceCounts, ...employerCounts }
       : undefined;
 
+  const bannerData: LayoutBannerData = { ...bannerBase, badgeCounts: workspaceCounts };
+
   return (
     <div className="dashboard-layout flex h-screen bg-page">
       <Sidebar
@@ -124,8 +129,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
           // sidebar item their role allows — see active.ts for the
           // rationale and the centralised rule.
           realRole ?? role,
-          parsePrefs(userRow?.featurePrefs),
+          prefs,
         )}
+        sectionOrder={prefs.sections}
         initialUnreadCount={unreadCount}
       />
       {/* scrollbar-gutter: stable — this <main> is the ONLY vertical

@@ -23,6 +23,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    title: "Reset notification numbers, and put your menu in your own order",
+    body: "**Reset notifications** sits under Pause snow at the top of Newsletter, Social, Brain Picker, the Training Week dashboard and the EQUIP admin dashboard. It clears that page's number. **Reset all notifications** on Workspace home clears every Workspace number at once. It only affects your own numbers: nothing is deleted, colleagues still see theirs, and new items count again.\n\n**Your menu order.** EXPERIENCE, EQUIP and WORKSPACE each have small up and down arrows in the menu. Move the one you use most to the top; the order is saved to your account and follows you to any computer.",
+    kind: "feature",
+    visibleTo: ADMINS,
+    daysAgo: 0,
+  },
+  {
     title: "Short-term exchange form: white BioHubNet logo",
     body: "The short-term Knowledge Exchange application page now uses the official **white** BioHubNet logo directly on its dark background. The white box around the colour logo is gone.",
     kind: "improvement",

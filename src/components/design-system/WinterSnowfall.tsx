@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Pause, Play } from "lucide-react";
+import { ResetNumbersButton } from "@/components/layout/ResetNumbersButton";
 import styles from "./winter-snowfall.module.css";
 
 /**
@@ -34,9 +35,12 @@ export function WinterSnowfall({ paused: pausedFromScene, controls = true }: { p
         {i % 4 === 0 ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3M9 20l3-3 3 3M3.57 10.6l4.1-1.1-1.1-4.1M17.43 18.6l-1.1-4.1 4.1-1.1M6.57 18.6l1.1-4.1-4.1-1.1M20.43 10.6l-4.1-1.1 1.1-4.1" /></svg> : <span className={styles.dot} />}
       </span>)}
     </div>
-    {controls && <button type="button" className={styles.pause} onClick={() => setPaused(!paused)} aria-label={paused ? "Resume snowfall" : "Pause snowfall"}>
+    {controls && <div className={styles.controls}>
+    <button type="button" className={`${styles.control} ${styles.pause}`} onClick={() => setPaused(!paused)} aria-label={paused ? "Resume snowfall" : "Pause snowfall"}>
       {paused ? <Play size={12} aria-hidden="true" /> : <Pause size={12} aria-hidden="true" />}
       <span>{paused ? "Resume snow" : "Pause snow"}</span>
-    </button>}
+    </button>
+    <ResetNumbersButton className={styles.control} />
+    </div>}
   </div>;
 }

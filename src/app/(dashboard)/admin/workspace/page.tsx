@@ -24,9 +24,11 @@ import { DSPageHeader } from "@/components/design-system/DSPageHeader";
 import { DSSection } from "@/components/design-system/DSSection";
 import { QueueLane, type LaneTone } from "@/components/admin/QueueLane";
 import { ActivityFeed, type ActivityRow } from "@/components/admin/ActivityFeed";
+import { getEffectivePrefs } from "@/lib/preferences/active";
 import { getWorkspaceQueueCounts } from "@/lib/admin/workspace-queue";
 import {
   type WorkspaceBadgeKey,
+  parseBadgeResets,
   INSIGHTS_EVENT_SLUG,
   SYMPOSIUM_EVENT_SLUG,
   EQUIP_STALLED_SUBMITTED_DAYS,
@@ -79,6 +81,9 @@ export default async function WorkspaceHomePage() {
   if (!session) redirect(await deniedRedirect(HERE));
 
   const now = new Date();
+  const userId = (session.user as { id?: string }).id;
+  const resets = userId ? parseBadgeResets((await getEffectivePrefs(userId)).raw.badgeResets) : {};
+  const wasReset = Object.keys(resets).length > 0;
   const today = torontoToday(now);
   const window = comingUpWindow(now, 30);
   const thisMonth = `${today.slice(0, 7)}-01`;
@@ -88,7 +93,7 @@ export default async function WorkspaceHomePage() {
     recentEquip, recentSpeakers, recentSocial, recentBookings, recentReminders,
     deadlines, events, cycles, scheduledPosts,
   ] = await Promise.all([
-    getWorkspaceQueueCounts(now),
+    getWorkspaceQueueCounts(now, null, resets),
     rosterState().catch(() => ({ total: 0, lastImportAt: null })),
     prisma.equipApplication.count({ where: equipStalledWhere(now) }).catch(() => 0),
     prisma.socialPost
@@ -265,10 +270,10 @@ export default async function WorkspaceHomePage() {
           <h2 className="text-sm font-semibold text-fg">Queues</h2>
           {total === 0 ? (
             <p className="inline-flex items-center gap-1 text-xs text-emerald-600">
-              <CheckCircle2 size={13} /> All caught up
+              <CheckCircle2 size={13} /> {wasReset ? "Nothing new since your last reset" : "All caught up"}
             </p>
           ) : (
-            <p className="text-xs text-subtle">{plural(total, "item")} waiting</p>
+            <p className="text-xs text-subtle">{plural(total, "item")} {wasReset ? "new since your last reset" : "waiting"}</p>
           )}
         </div>
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">

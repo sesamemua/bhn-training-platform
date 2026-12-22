@@ -60,6 +60,76 @@ export function torontoToday(now: Date): string {
   return now.toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 }
 
+// ── Resetting the numbers ──────────────────────────────────────────────
+// A person can reset a page's number for themselves. The reset is a
+// timestamp per badge key in User.featurePrefs; from then on the badge
+// counts only what arrived after it. Nothing underneath changes: the page
+// still lists every item, and colleagues' numbers are untouched.
+
+/** Badge key → when this person last reset it. */
+export type BadgeResets = Partial<Record<WorkspaceBadgeKey, Date>>;
+
+/** Pages that carry a number, and the number their reset button clears.
+ *  "workspace-total" stands for every key. */
+const PAGE_BADGES: Record<string, WorkspaceBadgeKey> = {
+  "/admin/workspace": "workspace-total",
+  "/admin/workspace/brain-picker": "brain-picks-open",
+  "/admin/workspace/training-admin": "training-bookings-pending",
+  "/admin/workspace/marketing/newsletter": "newsletter-attention",
+  "/admin/workspace/marketing/newsletter/calendar": "newsletter-attention",
+  "/admin/workspace/marketing/social": "social-attention",
+  "/admin/equip": "equip-review",
+};
+
+export function badgeForPage(pathname: string | null): WorkspaceBadgeKey | null {
+  return (pathname && PAGE_BADGES[pathname]) || null;
+}
+
+/** Stored JSON → dates; unknown keys and bad dates are dropped. */
+export function parseBadgeResets(raw: unknown): BadgeResets {
+  const out: BadgeResets = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const key of WORKSPACE_BADGE_KEYS) {
+    const value = (raw as Record<string, unknown>)[key];
+    const at = typeof value === "string" ? new Date(value) : null;
+    if (at && !Number.isNaN(at.getTime())) out[key] = at;
+  }
+  return out;
+}
+
+/** The later of the two, either of which may be missing. */
+export function latest(a: Date | null | undefined, b: Date | null | undefined): Date | null {
+  if (!a || !b) return a ?? b ?? null;
+  return a > b ? a : b;
+}
+
+/** Started needing a person after `at`. A Stage 2 submission is new work
+ *  on an old application, so it counts again. */
+export function equipSince(at: Date): Prisma.EquipApplicationWhereInput {
+  return { OR: [{ submittedAt: { gt: at } }, { fullAppSubmittedAt: { gt: at } }, { createdAt: { gt: at } }] };
+}
+
+/** A new draft, or an approved post whose send time passed after `at`. */
+export function socialSince(at: Date): Prisma.SocialPostWhereInput {
+  return {
+    OR: [
+      { createdAt: { gt: at } },
+      { status: { in: ["approved", "scheduled"] }, OR: [{ scheduledFor: { gt: at } }, { approvedAt: { gt: at } }] },
+    ],
+  };
+}
+
+/** Came due on a later day than the reset, was added since, or failed since. */
+export function remindersSince(at: Date): Prisma.NewsletterReminderWhereInput {
+  return {
+    OR: [
+      { scheduledFor: { gt: torontoToday(at) } },
+      { createdAt: { gt: at } },
+      { status: "failed", updatedAt: { gt: at } },
+    ],
+  };
+}
+
 // ── Speakers: "new since an admin last opened the page" ────────────────
 // Speaker has no reviewed column and the manager has no per-row review
 // action to hang one on, so "new" is the pattern employer-intake already

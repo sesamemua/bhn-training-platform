@@ -39,9 +39,19 @@ export interface TourStep {
 
 /** Bump this whenever a new step is added below — used to re-trigger
  *  the tour for returning users with a friendlier "what's new" hint. */
-export const TOUR_VERSION = "2026.11.30b";
+export const TOUR_VERSION = "2026.12.22";
 
 export const TOUR_STEPS: TourStep[] = [
+  {
+    id: "nav.reset-and-reorder",
+    title: "Quieter numbers, your own menu order",
+    body: "Reset all notifications, under Pause snow on Workspace home, clears every Workspace number for you. Newsletter and Social have their own. In the menu, the small arrows beside EXPERIENCE, EQUIP and WORKSPACE move the one you use most to the top.",
+    path: "/admin/workspace",
+    placement: "center",
+    roles: ["admin", "superadmin"],
+    cta: { label: "Open Workspace home", href: "/admin/workspace" },
+    since: "2026.12.22",
+  },
   {
     id: "home.ice-fishing-shop",
     title: "The lake goes deeper",

@@ -21,6 +21,8 @@ import { ROLE_RANK } from "@/lib/auth";
 import {
   FEATURES, FEATURES_BY_ID, MINIMAL_PRESET, DEFAULT_PRESET, FULL_PRESET,
 } from "./registry";
+import { parseBadgeResets, WORKSPACE_BADGE_KEYS, type WorkspaceBadgeKey } from "@/lib/admin/workspace-queue-rules";
+import { cleanSections } from "./sections";
 
 /** Staff (admin + superadmin) always see every sidebar item their role
  *  allows — the preferences switchboard never hides menu items from
@@ -49,6 +51,10 @@ export function isPlatformStaffRole(role: string | null | undefined): boolean {
 export interface FeaturePrefs {
   hidden: string[];
   order: string[];
+  /** Menu sections in the order this person put them (./sections.ts). */
+  sections?: string[];
+  /** Badge key → ISO time this person last reset its number. */
+  badgeResets?: Partial<Record<WorkspaceBadgeKey, string>>;
 }
 
 export interface EffectivePrefs {
@@ -74,7 +80,16 @@ export function parsePrefs(raw: unknown): FeaturePrefs {
   const order = Array.isArray(obj.order)
     ? obj.order.filter((s): s is string => typeof s === "string")
     : [];
-  return { hidden, order };
+  const sections = cleanSections(obj.sections);
+  const badgeResets = Object.fromEntries(
+    Object.entries(parseBadgeResets(obj.badgeResets)).map(([key, at]) => [key, at.toISOString()]),
+  );
+  return {
+    hidden,
+    order,
+    ...(sections.length > 0 && { sections }),
+    ...(Object.keys(badgeResets).length > 0 && { badgeResets }),
+  };
 }
 
 /** Compute the user's effective prefs. Reads the row once. */
@@ -154,6 +169,16 @@ export async function savePrefs(userId: string, patch: Partial<FeaturePrefs>): P
     data: { featurePrefs: merged as unknown as object },
   });
   return merged;
+}
+
+/** Reset one page's number for this person, or every number when `key` is
+ *  the Workspace home total. Hides nothing but the count. */
+export async function resetBadge(userId: string, key: WorkspaceBadgeKey, now = new Date()): Promise<FeaturePrefs> {
+  const { raw } = await getEffectivePrefs(userId);
+  const keys = key === "workspace-total" ? WORKSPACE_BADGE_KEYS : [key];
+  return savePrefs(userId, {
+    badgeResets: { ...raw.badgeResets, ...Object.fromEntries(keys.map((k) => [k, now.toISOString()])) },
+  });
 }
 
 /** Replace the user's prefs wholesale with a preset. */
