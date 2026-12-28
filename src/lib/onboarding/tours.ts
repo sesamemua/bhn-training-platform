@@ -43,6 +43,15 @@ export const TOUR_VERSION = "2026.12.22";
 
 export const TOUR_STEPS: TourStep[] = [
   {
+    id: "home.happy-holidays",
+    title: "Happy Holidays",
+    body: "The home page header has a small holiday greeting now. Pause snow pauses it too.",
+    path: "/dashboard",
+    placement: "center",
+    roles: ["instructor", "admin", "superadmin"],
+    since: "2026.12.28",
+  },
+  {
     id: "nav.reset-and-reorder",
     title: "Quieter numbers, your own menu order",
     body: "Reset all notifications, under Pause snow on Workspace home, clears every Workspace number for you. Newsletter and Social have their own. In the menu, the small arrows beside EXPERIENCE, EQUIP and WORKSPACE move the one you use most to the top.",
@@ -51,42 +60,6 @@ export const TOUR_STEPS: TourStep[] = [
     roles: ["admin", "superadmin"],
     cta: { label: "Open Workspace home", href: "/admin/workspace" },
     since: "2026.12.22",
-  },
-  {
-    id: "home.ice-fishing-shop",
-    title: "The lake goes deeper",
-    body: "Click the lake on the home page to open it. Shop & market, top right, has lures, fuel, gear, a lure lab and things to build on the ice. Photograph the ancient creatures, and never hook a diver.",
-    path: "/dashboard",
-    placement: "center",
-    roles: ["instructor", "admin", "superadmin"],
-    since: "2026.11.30b",
-  },
-  {
-    id: "home.ice-fishing-plants",
-    title: "Sea vegetables, and Plants only",
-    body: "Seaweed, sea grapes and sea lettuce now grow in the lake. Vegetarian? Turn on Plants only next to Pause: fish are left alone and only sea vegetables come up.",
-    path: "/dashboard",
-    placement: "center",
-    roles: ["instructor", "admin", "superadmin"],
-    since: "2026.11.30",
-  },
-  {
-    id: "home.ice-fishing-game",
-    title: "Go ice fishing",
-    body: "The lake on the home page is a game now. Click a line when a fish swims close, fill the bucket, and ship it by snowmobile for BHN credit. Prices move with the seafood market, so watch for a good moment to sell.",
-    path: "/dashboard",
-    placement: "center",
-    roles: ["instructor", "admin", "superadmin"],
-    since: "2026.11.29b",
-  },
-  {
-    id: "home.ice-fishing",
-    title: "Ice fishing on the home page",
-    body: "The home page header is a frozen lake now. Watch the water under it: a sonar pings, and fish swim through now and then.",
-    path: "/dashboard",
-    placement: "center",
-    roles: ["instructor", "admin", "superadmin"],
-    since: "2026.11.29",
   },
   {
     id: "newsletter.review-redesign",

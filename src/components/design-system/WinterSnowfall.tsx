@@ -1,17 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Pause, Play } from "lucide-react";
 import { ResetNumbersButton } from "@/components/layout/ResetNumbersButton";
 import styles from "./winter-snowfall.module.css";
 
 /**
  * Deterministic CSS particles: no random hydration values, canvas or animation-frame loop.
- * A scene that has its own Pause (the home-page ice-fishing game) passes `paused` and hides this control.
+ * Anything animated passed as children pauses with the snow.
  */
-export function WinterSnowfall({ paused: pausedFromScene, controls = true }: { paused?: boolean; controls?: boolean } = {}) {
-  const [pausedHere, setPaused] = useState(false);
-  const paused = pausedFromScene ?? pausedHere;
+export function WinterSnowfall({ children }: { children?: ReactNode }) {
+  const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(true);
   const scene = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -35,12 +34,13 @@ export function WinterSnowfall({ paused: pausedFromScene, controls = true }: { p
         {i % 4 === 0 ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3M9 20l3-3 3 3M3.57 10.6l4.1-1.1-1.1-4.1M17.43 18.6l-1.1-4.1 4.1-1.1M6.57 18.6l1.1-4.1-4.1-1.1M20.43 10.6l-4.1-1.1 1.1-4.1" /></svg> : <span className={styles.dot} />}
       </span>)}
     </div>
-    {controls && <div className={styles.controls}>
+    {children}
+    <div className={styles.controls}>
     <button type="button" className={`${styles.control} ${styles.pause}`} onClick={() => setPaused(!paused)} aria-label={paused ? "Resume snowfall" : "Pause snowfall"}>
       {paused ? <Play size={12} aria-hidden="true" /> : <Pause size={12} aria-hidden="true" />}
       <span>{paused ? "Resume snow" : "Pause snow"}</span>
     </button>
     <ResetNumbersButton className={styles.control} />
-    </div>}
+    </div>
   </div>;
 }

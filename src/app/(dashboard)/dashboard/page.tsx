@@ -110,7 +110,7 @@ export default async function DashboardPage() {
     const newsletter = await loadNewsletterDashboardReview().catch(() => null);
     return (
       <div className="space-y-6 pb-12">
-        <PageHero eyebrow={role === "instructor" ? "Instructor desk" : "Admin desk"} title={<>Hi, {firstName}.</>} scene="icefishing"
+        <PageHero eyebrow={role === "instructor" ? "Instructor desk" : "Admin desk"} title={<>Hi, {firstName}.</>} scene="holidays"
           description="Your shortcuts, and the pages you and the team use most." />
         <NewsletterReviewCard initial={newsletter} />
         <ShortcutBar userId={userId} />

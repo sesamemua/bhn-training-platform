@@ -23,6 +23,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    title: "Happy Holidays on the staff home page",
+    body: "The header on the staff home page now has a short **Happy Holidays** animation. The game that used to be there is gone. **Pause snow** pauses the greeting too.",
+    kind: "improvement",
+    visibleTo: STAFF,
+    daysAgo: 0,
+  },
+  {
     title: "Reset notification numbers, and put your menu in your own order",
     body: "**Reset notifications** sits under Pause snow at the top of Newsletter, Social, Brain Picker, the Training Week dashboard and the EQUIP admin dashboard. It clears that page's number. **Reset all notifications** on Workspace home clears every Workspace number at once. It only affects your own numbers: nothing is deleted, colleagues still see theirs, and new items count again.\n\n**Your menu order.** EXPERIENCE, EQUIP and WORKSPACE each have small up and down arrows in the menu. Move the one you use most to the top; the order is saved to your account and follows you to any computer.",
     kind: "feature",
@@ -104,34 +111,6 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     body: "BHN Training is now **BHN Portal**, at **portal.biohubnet.ca**; the old address forwards there. Forgot your password? Click **Forgot?** on the sign-in page: we email you a 6-digit code, you choose a new password, and you're signed in.",
     kind: "feature",
     visibleTo: ALL,
-    daysAgo: 0,
-  },
-  {
-    title: "Ice fishing: a deeper lake, a shop, a lure lab and things to build",
-    body: "The home-page lake now starts folded to a strip of shallows; **click it** to open the depths. There are **30 kinds** of catch down there: herring and mackerel schools, salmon, cod, tuna and sturgeon, squid, octopus, shrimp, flounder and sea urchins, plus 13 sea vegetables (kelp, wakame, dulse, Irish moss, sea grapes, sea lettuce, nori, sea spaghetti, bladderwrack, hijiki, arame, agar weed and samphire) that drift in slowly from the side. **Hover over anything** to see its name, what it's worth right now and a fun fact. **Shop & market** in the panel at top right opens one card with everything to spend on: plain jigs and fuel, ready-made lures, gear (more holes, a faster snowmobile, a trailer for more buckets per trip, extra buckets, a better shack and a **double hook** that can land two at once), and things to build on the ice (snowmen, a snow castle, an igloo, a hockey rink, an ice sculpture). In the **lure lab**, mix two or three odd baits real anglers use, such as SPAM, garlic, marshmallows or salted fish eyes, and see how much each recipe raises your bite chance. A fish that bites and gets away takes your lure. About one lake in five, an **ancient creature** swims through: photograph it for a museum grant. And never hook a **diver**: the police come, and bail costs everything you have.",
-    kind: "feature",
-    visibleTo: STAFF,
-    daysAgo: 0,
-  },
-  {
-    title: "Ice fishing: sea vegetables and a Plants only option",
-    body: "The lake now grows **seaweed** and **sea grapes** on the bed beside the lines, and **sea lettuce** drifts past. Jig next to one and the lure snags it; they sell at their own market prices on the new **Sea vegetables** tab. For the team\u2019s vegetarians there is a **Plants only** switch next to Pause: with it on, fish, crabs and lobsters are left alone, more plants grow, and only sea vegetables come up. It is saved on your own record and never shown on the team board.",
-    kind: "feature",
-    visibleTo: STAFF,
-    daysAgo: 0,
-  },
-  {
-    title: "Home page: ice fishing is now a game",
-    body: "The frozen lake on the staff home page is playable. **Click a line** when something swims close and the angler jigs the lure. Fish are wary: about half the time they bite and get hooked, sometimes they steal the bait, and sometimes they aren\u2019t fooled. Catches go in the **bucket** (it holds 10); click it and the snowmobile carries it to market. Each sale pays **BHN credit** at the current **seafood market price**, shown top right. A perch is about $1, a crab up to $15, a lobster up to $20, and a **jellyfish stings for \u2212$1**. Spend credit on **more holes**, a **faster snowmobile** and a **better shack** (more bites, more rare catches). Everyone keeps their own record, with a team leaderboard under the ice. Game money only: it never touches your real training credits.",
-    kind: "feature",
-    visibleTo: STAFF,
-    daysAgo: 0,
-  },
-  {
-    title: "Home page: an ice-fishing scene",
-    body: "The header on the staff home page is now a frozen lake at dusk \u2014 a shack with a smoking chimney, an auger and drill on the ice, and anglers in parkas with their lines down two holes. Under the header, the lines carry on into the water, where light fades with depth, a sonar pings, and now and then a perch swims through and sends an echo back. The sonar pill names the depth of the last fish it found. Nothing moves for anyone who has reduced motion turned on.",
-    kind: "feature",
-    visibleTo: STAFF,
     daysAgo: 0,
   },
   {

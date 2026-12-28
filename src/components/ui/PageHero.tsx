@@ -13,8 +13,8 @@ interface Props {
   side?: ReactNode;
   /** Optional icon — passes through to DSPageHeader. */
   icon?: ReactNode;
-  /** Illustrated header scene — passes through to DSPageHeader. */
-  scene?: "icefishing";
+  /** Seasonal header greeting — passes through to DSPageHeader. */
+  scene?: "holidays";
 }
 
 /**

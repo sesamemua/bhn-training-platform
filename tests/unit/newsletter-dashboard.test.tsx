@@ -197,8 +197,10 @@ test("winter decoration has bounded deterministic particles, a pause control, an
   assert.match(component, /aria-hidden="true"/); assert.match(component, /Pause snowfall/);
   assert.match(css, /animation-play-state: paused/); assert.match(css, /prefers-reduced-motion: reduce/); assert.match(css, /animation: none/); assert.match(css, /@media print/);
   const header = readFileSync("src/components/design-system/DSPageHeader.tsx", "utf8");
-  assert.match(header, /<WinterSnowfall \/>/); assert.doesNotMatch(header, /<MicrofluidicEtching/);
+  assert.match(header, /<WinterSnowfall>/); assert.doesNotMatch(header, /<MicrofluidicEtching/);
   const page = readFileSync("src/app/(dashboard)/dashboard/page.tsx", "utf8");
+  assert.match(page, /scene="holidays"/);
+  assert.match(readFileSync("src/components/design-system/happy-holidays.module.css", "utf8"), /prefers-reduced-motion: reduce/);
   assert.ok(page.indexOf('<NewsletterReviewCard') > page.indexOf('if (role === "admin"'));
   assert.ok(page.indexOf('<NewsletterReviewCard') < page.indexOf('<ShortcutBar'));
 });

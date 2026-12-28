@@ -3,7 +3,7 @@
 .lane { position: absolute; top: -24px; bottom: -24px; animation: snowfall linear infinite; }
 .lane svg { display: block; width: 100%; }
 .dot { display: block; aspect-ratio: 1; width: 100%; border-radius: 50%; background: currentColor; }
-.scene[data-paused="true"] .lane { animation-play-state: paused; }
+.scene[data-paused="true"] * { animation-play-state: paused; }
 .controls { position: absolute; right: 20px; bottom: 12px; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .control { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 9px; border: 1px solid #ffffff30; background: #101a25d9; color: #e1edf7; font-size: 11px; pointer-events: auto; touch-action: manipulation; }
 .control:disabled { opacity: .6; }
